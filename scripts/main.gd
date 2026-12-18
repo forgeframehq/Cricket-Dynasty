@@ -61,10 +61,10 @@ var pressing := false
 func _ready():
 	UI.main = self
 	var ua = OS.get_cmdline_user_args()
-	if "--mock" in ua or "--mock2" in ua:
+	if "--mock" in ua or "--mock2" in ua or "--mock3" in ua:
 		_build()
 		root("menu")
-		dev = load("res://dev/mock2.gd" if "--mock2" in ua else "res://dev/mock.gd").new()
+		dev = load("res://dev/mock3.gd" if "--mock3" in ua else ("res://dev/mock2.gd" if "--mock2" in ua else "res://dev/mock.gd")).new()
 		dev.run(self)
 		return
 	if "--seasontest" in ua:
