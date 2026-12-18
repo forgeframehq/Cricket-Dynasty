@@ -4,6 +4,7 @@ extends Control
 
 const SN = preload("res://scripts/season.gd")
 const ST = preload("res://scripts/staff.gd")
+const TIPS = preload("res://scripts/tips.gd")
 
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
@@ -69,6 +70,8 @@ func _ready():
 		UI.music(true)
 	elif not _play_intro():
 		UI.music(true)
+	if "--tips" in ua:
+		G.settings.erase("tips_seen")
 	if "--shots" in ua:
 		dev = load("res://dev/shots.gd").new()
 		dev.run(self)
@@ -342,6 +345,30 @@ func _enter(scr: Control, dx := 26.0):
 	tw.tween_property(scr, "position:x", 0.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+func _tip(sname: String, scr: Control):
+	# each screen explains itself the first time it opens
+	if not TIPS.has(sname) or not G.active:
+		return
+	if dev != null and not ("--tips" in OS.get_cmdline_user_args()):
+		return
+	var seen: Array = G.settings.get("tips_seen", [])
+	if sname in seen:
+		return
+	await get_tree().create_timer(0.45).timeout
+	if not is_instance_valid(scr) or stack.is_empty() or stack[-1] != scr or sheet_node != null:
+		return
+	seen = G.settings.get("tips_seen", []).duplicate()
+	seen.append(sname)
+	G.settings["tips_seen"] = seen
+	G.save_settings()
+	var t = TIPS.TIPS[sname]
+	open_sheet(t[0], func(v):
+		for line in t[1]:
+			v.add_child(UI.wrap("•  " + line, 21, UI.TEXT))
+		v.add_child(UI.sp(0, 6))
+		v.add_child(UI.btn("Got it", close_sheet, "primary", "check", 60)))
+
+
 func uses_chrome() -> bool:
 	return G.active and G.live == null and stack.size() > 0 and stack[-1].chrome
 
@@ -366,6 +393,7 @@ func root(sname: String, args := {}):
 	holder.add_child(scr)
 	_enter(scr, 0.0)
 	_update_chrome()
+	_tip(sname, scr)
 
 
 func open(sname: String, args := {}):
@@ -381,6 +409,7 @@ func open(sname: String, args := {}):
 	holder.add_child(scr)
 	_enter(scr)
 	_update_chrome()
+	_tip(sname, scr)
 
 
 func back():

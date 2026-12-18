@@ -9,7 +9,8 @@ const AU = preload("res://scripts/auction.gd")
 const NM = preload("res://scripts/names.gd")
 const ST = preload("res://scripts/staff.gd")
 
-const SAVE_V = 1
+const SAVE_V = 2          # saves from older test builds (lower numbers) are not loaded
+var load_err := ""
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const WDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -819,6 +820,7 @@ func sign_replacement(pid: int) -> String:
 	var c = uc()
 	var price = AU.base_price(p, ul())
 	p.club = c.id
+	p["unsold"] = 0
 	p.price = price
 	p.years = 1
 	c.players.append(pid)
@@ -968,7 +970,7 @@ func _season_end():
 	var delta = 0.0
 	for x in u.get("goals", []):
 		var st = SN.goal_status(x)[0]
-		delta += [-24.0, 12.0, 18.0][st]
+		delta += [-18.0, 12.0, 18.0][st]
 	u.conf = clampf(u.conf + delta, 0, 100)
 	var verdict = ["missed", "met", "beaten"][met]
 	u.misses = u.misses + 1 if met == 0 else 0
@@ -1105,8 +1107,10 @@ func _new_year():
 		var a = age(p)
 		if a >= 36 or (a >= 33 and W.ovr(p) < 55 and rng.randf() < 0.5):
 			gone.append(p.id)
-		elif p.club == -1 and not p.get("retired", false) and (a >= 31 or (a >= 25 and W.ovr(p) < 56 and rng.randf() < 0.5)):
-			gone.append(p.id)     # unsold and not getting younger: leaves the professional game
+		elif p.club == -1 and not p.get("retired", false):
+			p["unsold"] = int(p.get("unsold", 0)) + 1
+			if a >= 31 or (a >= 25 and W.ovr(p) < 56 and rng.randf() < 0.5) or (p.unsold >= 3 and W.ovr(p) < 70):
+				gone.append(p.id)     # unsold and not getting younger: leaves the professional game
 	for pid in gone:
 		var p = s.players[pid]
 		if p.club >= 0:
@@ -1416,8 +1420,13 @@ func load_game(i = null) -> bool:
 		slot = i
 	if not has_save():
 		return false
+	load_err = ""
 	var d = read_save(save_path())
 	if typeof(d) != TYPE_DICTIONARY or not d.has("players"):
+		load_err = "unreadable"
+		return false
+	if int(d.get("v", 0)) < SAVE_V:
+		load_err = "old"
 		return false
 	s = d
 	set_date()

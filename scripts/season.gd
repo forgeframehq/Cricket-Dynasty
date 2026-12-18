@@ -246,7 +246,7 @@ static func set_goal():
 	var goals = [{"kind": "finish", "text": g[1], "need": g[2]}]
 	match ow:
 		"money":
-			goals.append({"kind": "profit", "text": "Don't lose money this season", "start": int(c.get("bal_jan", c.balance))})
+			goals.append({"kind": "profit", "text": "Make a profit this season (building work not counted)", "start": int(c.get("bal_jan", c.balance))})
 		"youth":
 			goals.append({"kind": "youth", "text": "Play youngsters (23 or under): 25 appearances", "need": 25})
 		_:
@@ -275,7 +275,11 @@ static func goal_status(x: Dictionary) -> Array:
 			var w = lg.table[c.id].w
 			return [2 if w >= x.need + 2 else (1 if w >= x.need else 0), "%d won" % w]
 		"profit":
-			var d = c.balance - int(x.start)
+			# running profit for the year: building work is an investment, so it does not count against you
+			var d = 0
+			for k in c.fin.income: d += int(c.fin.income[k])
+			for k in c.fin.spend:
+				if k != "Building work": d -= int(c.fin.spend[k])
 			return [2 if d > 2000000 else (1 if d >= 0 else 0), "%s %s" % [G.money(abs(d)), "up" if d >= 0 else "down"]]
 		"youth":
 			var n = 0

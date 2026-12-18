@@ -221,6 +221,7 @@ static func close_lot():
 	if a.leader >= 0:
 		var c = s.clubs[a.leader]
 		p.club = c.id
+		p["unsold"] = 0
 		p.price = a.price
 		p.years = 1 + (G.rng.randi() % 3)
 		p["since"] = s.year
@@ -319,6 +320,7 @@ static func finish():
 				break
 			var p2 = s.players[best]
 			p2.club = cid
+			p2["unsold"] = 0
 			p2.price = 20000
 			p2.years = 1
 			c.players.append(best)

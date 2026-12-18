@@ -211,6 +211,10 @@ func _slot_row(i: int, meta: Dictionary, cb: Callable, can_delete: bool) -> Cont
 func _continue(i: int):
 	if G.load_game(i):
 		UI.main.root("home")
+	elif G.load_err == "old":
+		UI.confirm("Older test build", "This career was started in an earlier test build and can't be loaded in this one. Delete it and start a new career?", "Delete it", func():
+			G.delete_save(i)
+			refresh(), true)
 	elif G.backups(i).size() > 0:
 		UI.toast("That save could not be read. Pick a backup to restore.", UI.RED)
 		backups_sheet(i)

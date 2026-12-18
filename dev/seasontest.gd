@@ -33,6 +33,13 @@ func run(main):
 			print("  SACKED on ", G.fmt_date(s.day, true), " jobs ", s.user.jobs)
 			G.take_job(s.user.jobs[0])
 			print("  new job: ", G.uc().name, " in ", G.ul().name)
+		if "upgrade" in OS.get_cmdline_user_args() and G.uc().upgrade == null:
+			var best = ""
+			for k in G.FAC:
+				if G.uc().fac[k] < 5 and (best == "" or G.upgrade_cost(G.uc(), k) < G.upgrade_cost(G.uc(), best)):
+					best = k
+			if best != "" and G.uc().balance > G.upgrade_cost(G.uc(), best) * 1.2:
+				G.start_upgrade(best)
 		var f = G.user_fixture_today()
 		if f != null:
 			G.play_fixture(f)
@@ -98,4 +105,6 @@ func _report_season():
 	var aw = s.awards
 	for a in aw:
 		print("  %s: top bat %s %d runs, top bowl %s %d wkts, MVP %s" % [s.leagues[a.lg].short, G.pname(s.players[a.bat]), a.runs, G.pname(s.players[a.bowl]), a.wkts, G.pname(s.players[a.mvp])])
+	var fi = G.uc().fin
+	print("  money in ", fi.income, "\n  money out ", fi.spend, "\n  facilities ", G.uc().fac)
 	print("  user: %s finish %d, goal %s -> %s, conf %.0f, rep %.0f, sacked %s, balance %s, jobs %s" % [G.uc().name, s.review.finish, s.user.goal.get("text", ""), s.review.verdict, s.user.conf, s.user.rep, s.user.sacked, G.money(G.uc().balance), s.user.jobs])

@@ -243,16 +243,22 @@ func _look(row: Control):
 		_put("club_accent", i == 1)
 		UI.main.reskin(), 19, 5))
 	v.add_child(UI.sp(0, 2))
-	_head(v, "Currency  ·  €1 = £0.85 = $1.15")
-	var curs = ["€", "£", "$"]
-	v.add_child(UI.seg(curs, max(0, curs.find(G.settings.get("cur", "€"))), func(i):
+	_head(v, "Currency")
+	var curs = ["$", "€", "£"]
+	v.add_child(UI.seg(curs, max(0, curs.find(G.settings.get("cur", "$"))), func(i):
 		_put("cur", curs[i])
 		refresh(), 19, 5))
 	v.add_child(UI.sp(0, 2))
-	_head(v, "Match speed at kick-off")
-	v.add_child(UI.seg(["1x", "2x", "4x", "Key"], int(G.settings.get("speed", 0)), func(i):
-		_put("speed", i)
+	_head(v, "Match speed")
+	v.add_child(UI.seg(["Slow", "Normal", "Fast"], int(G.settings.get("mspeed", 1)), func(i):
+		_put("mspeed", i)
 		refresh(), 19, 5))
+	v.add_child(UI.sp(0, 2))
+	_head(v, "Tips")
+	var tb = UI.btn("Show the tips again", func():
+		_put("tips_seen", [])
+		UI.toast("Tips will show again on each screen", UI.GREEN), "ghost", "", 42)
+	v.add_child(tb)
 
 
 func _show_errors():
