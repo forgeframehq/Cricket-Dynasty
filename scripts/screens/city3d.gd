@@ -89,9 +89,6 @@ func build():
 		tod = (tod + 1) % 3
 		refresh(), true)
 	bar.add_child(tchip)
-	var hchip = UI.chip("MY HOME", Color(UI.BG, 0.82), UI.TEXT, 15, 100)
-	UI.tap(hchip, func(): UI.main.root("home3d", {"grp": "manager"}), true)
-	bar.add_child(hchip)
 	var classic = UI.chip("CLASSIC VIEW", Color(UI.BG, 0.82), UI.TEXT, 15, 130)
 	UI.tap(classic, func(): UI.main.root("campus"), true)
 	bar.add_child(classic)
@@ -259,7 +256,7 @@ func _world(c: Dictionary):
 			sl2.light_energy = 1.1
 			sl2.light_color = Color("ffcf8a")
 			vp.add_child(sl2)
-	# traffic on the ring road and the avenues, and the manager's own car outside the ground
+	# traffic on the ring road and the avenues
 	var crng = RandomNumberGenerator.new()
 	crng.seed = c.id * 31 + G.s.day
 	var kinds = ["sedan", "taxi", "van", "suv", "hatchback-sports", "delivery", "truck", "police", "sedan-sports"]
@@ -268,25 +265,6 @@ func _world(c: Dictionary):
 		var cn = _put("res://assets/cars3d/%s.glb" % kinds[crng.randi() % kinds.size()], 0, 0, 0.0, 0.16)
 		if cn != null:
 			traffic.append([cn, i % LOOPS.size(), crng.randf_range(0.0, 40.0), crng.randf_range(0.9, 1.5) * (1.0 if i % 2 == 0 else -1.0)])
-	var lf = G.s.user.get("life", {})
-	var mine = G.OPS.car_node(int(lf.get("car", 0)))
-	if mine != null:
-		mine.scale = Vector3.ONE * 0.19
-		mine.position = Vector3(6.0, 0.03, 8.35)
-		mine.rotation_degrees.y = 90
-		vp.add_child(mine)
-		var cl = Label3D.new()
-		cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		cl.text = "YOUR CAR"
-		cl.font = UI.fonts["semi"]
-		cl.font_size = 30
-		cl.fixed_size = true
-		cl.pixel_size = 0.00055
-		cl.outline_size = 10
-		cl.modulate = UI.GOLD
-		cl.no_depth_test = true
-		cl.position = Vector3(6.0, 0.55, 8.35)
-		vp.add_child(cl)
 	# the other facilities: one more building per level; training and academy also get pitches
 	var grass: Texture2D = load("res://assets/m3d/pitch.jpg")
 	for key in BUILD:

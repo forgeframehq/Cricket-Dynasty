@@ -124,12 +124,6 @@ func run(m):
 	for i in 6:
 		await visit("Player page %d" % (i + 1), func(): main.open("player", {"pid": pid, "page": i}))
 		main.back()
-	main.root("life")
-	for i in 5:
-		await visit("Lifestyle tab %d" % (i + 1), func():
-			main.stack[-1].tab = i
-			main.stack[-1].pick = -1
-			main.stack[-1].refresh())
 	await visit("Settings", func(): main.root("settings", {"grp": "options"}))
 	await visit("Kit & Sponsors", func(): main.root("kit"))
 	await visit("Calendar", func(): main.root("calendar"))
@@ -149,7 +143,6 @@ func run(m):
 			main.stack[-1].cust = true
 			main.stack[-1].ctab = i
 			main.stack[-1].refresh())
-	await visit("My Home 3D", func(): main.root("home3d"))
 	for i in 5:
 		await visit("My Home room %d" % (i + 1), func():
 			main.stack[-1].room = i

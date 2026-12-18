@@ -1,3 +1,11 @@
+# Cricket Dynasty
+
+A T20 franchise cricket manager for Android by ForgeFrame (Godot 4.7). Fictional franchise leagues around the world: no real teams, leagues or players.
+
+This repository started as a copy of Football Dynasty (v1.4.1) on 18 Dec 2026, with the manager's lifestyle features removed (home, cars, investments, club ownership). The football code is being converted to cricket; until then most of what follows describes the football game.
+
+---
+
 # Football Dynasty
 
 A landscape football career-manager for Android, built with Godot 4.7 (GDScript, GL Compatibility renderer).

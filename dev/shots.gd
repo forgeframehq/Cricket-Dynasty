@@ -210,17 +210,6 @@ func run(m):
 		for ti in [2, 3]:
 			main.root("tactics", {"tab": ti})
 			await snap("tac_overlay_%d" % ti)
-	if want.call("home3d"):
-		main.root("home3d")
-		await snap("home3d", 1.0)
-		for ri in [0, 1, 2, 3, 4]:
-			main.stack[-1].room = ri
-			main.stack[-1].refresh()
-			await snap("home3d_room%d" % ri, 0.6)
-		G.OPS.life().home = 4
-		main.stack[-1].room = -1
-		main.stack[-1].refresh()
-		await snap("home3d_mansion", 0.8)
 	if want.call("cal"):
 		main.root("calendar")
 		await snap("calendar")
@@ -424,29 +413,8 @@ func run(m):
 		ib.sel = 0
 		ib.refresh()
 		await snap("story", 0.5)
-	if want.call("invest"):
-		var lfi = G.OPS.life()
-		lfi.cash = max(lfi.cash, 3000000)
-		G.OPS.invest_week(lfi)
-		G.OPS.market_init(lfi)
-		G.OPS.trade(lfi, 4, 2000)
-		G.OPS.trade(lfi, 9, 5000)
-		G.OPS.trade(lfi, 13, 3000)
-		for d in 25:
-			G.advance_day()
-		main.root("invest", {"grp": "manager"})
-		await snap("invest", 2.0)
-		var iv = main.stack[-1]
-		iv.side = 1
-		iv.refresh()
-		await snap("invest_news")
-		iv.side = 3
-		iv.rng_i = 4
-		iv.sel = 9
-		iv.refresh()
-		await snap("invest_prop")
 	if want.call("hub"):
-		for k in ["press", "doc", "invest", "owner", "life", "contract", "dressing", "fans", "sponsors", "request", "report", "identity", "analysis", "timeline", "philosophy", "tcentre", "awards", "scores", "standards", "findclub", "rolefinder", "status", "manual", "achieve", "fame", "editor"]:
+		for k in ["press", "doc", "contract", "dressing", "fans", "sponsors", "request", "report", "identity", "analysis", "timeline", "philosophy", "tcentre", "awards", "scores", "standards", "findclub", "rolefinder", "status", "manual", "achieve", "fame", "editor"]:
 			main.root("hub", {"kind": k, "grp": "club"})
 			await snap("hub_" + k)
 		main.root("lists", {"kind": "similar", "pid": c.xi[9], "grp": "search"})
@@ -535,14 +503,6 @@ func run(m):
 			await snap("deal_sell")
 		main.root("nego", {"pid": c.xi[3], "mode": "renew"})
 		await snap("deal_renew")
-	if want.call("life"):
-		G.OPS.life().cash = 2400000
-		main.root("life")
-		for i in 5:
-			main.stack[-1].tab = i
-			main.stack[-1].pick = -1
-			main.stack[-1].refresh()
-			await snap("life_%d" % i)
 	if want.call("mycontract"):
 		main.root("hub", {"kind": "contract", "grp": "manager"})
 		await snap("mycontract")

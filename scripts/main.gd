@@ -5,7 +5,6 @@ extends Control
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
 	"calendar": preload("res://scripts/screens/calendar.gd"),
-	"invest": preload("res://scripts/screens/invest.gd"),
 	"staff": preload("res://scripts/screens/staff.gd"),
 	"staffsearch": preload("res://scripts/screens/staffsearch.gd"),
 	"scoutnet": preload("res://scripts/screens/scoutnet.gd"),
@@ -13,7 +12,6 @@ const SCREENS = {
 	"intl": preload("res://scripts/screens/intl.gd"),
 	"social": preload("res://scripts/screens/social.gd"),
 	"managers": preload("res://scripts/screens/managers.gd"),
-	"home3d": preload("res://scripts/screens/home3d.gd"),
 	"plans": preload("res://scripts/screens/plans.gd"),
 	"new_career": preload("res://scripts/screens/new_career.gd"),
 	"intro": preload("res://scripts/screens/intro.gd"),
@@ -24,7 +22,6 @@ const SCREENS = {
 	"club": preload("res://scripts/screens/club.gd"),
 	"player": preload("res://scripts/screens/player.gd"),
 	"nego": preload("res://scripts/screens/deal.gd"),
-	"life": preload("res://scripts/screens/life.gd"),
 	"match": preload("res://scripts/screens/match.gd"),
 	"table": preload("res://scripts/screens/table.gd"),
 	"fixtures": preload("res://scripts/screens/fixtures.gd"),
@@ -598,7 +595,7 @@ func _rail_key() -> String:
 	var nm = stack[0].sname
 	var groups = {"inbox": ["inbox"], "home": ["home"],
 		"club": ["squad", "tactics", "plans", "training", "fixtures", "calendar", "finances", "campus", "lists", "kit", "city3d"],
-		"manager": ["board", "trophies", "jobs", "life", "home3d"], "world": ["table", "comps", "stats", "clubview"],
+		"manager": ["board", "trophies", "jobs"], "world": ["table", "comps", "stats", "clubview"],
 		"search": ["search", "transfers", "scouting", "player", "nego", "compare"]}
 	if nm == "search" and stack[0].args.has("grp"):
 		return str(stack[0].args.grp)
@@ -1008,10 +1005,6 @@ func menu_items(key: String) -> Array:
 		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("trophies")))
 		a.append(_row("briefcase", "Jobs", "%d club%s interested" % [s.user.jobs.size(), "" if s.user.jobs.size() == 1 else "s"], func(): root("jobs")))
 		a.append(_row("megaphone", "Social", "%s followers" % G.OPS._thousands(G.SOC.data().followers), func(): root("social", {"grp": "manager"})))
-		a.append(_row("house", "Lifestyle", "%s in the bank" % G.money(G.OPS.life().cash), func(): root("life")))
-		a.append(_row("sofa", "My Home", "Walk round it in 3D", func(): root("home3d" if not G.settings.get("lowgfx", false) else "life")))
-		a.append(_row("trending-up", "Investments", "Savings, property, shares", func(): root("invest", {"grp": "manager"})))
-		a.append(_row("landmark", "Club Ownership", "Buy shares in clubs", func(): root("hub", {"kind": "owner", "grp": "manager"})))
 		a.append(_row("file-text", "My Contract", "%s a week" % G.money(G.OPS.salary()), func(): root("hub", {"kind": "contract", "grp": "manager"})))
 		a.append(_row("scroll-text", "Career Timeline", "%d season%s" % [s.history.size(), "" if s.history.size() == 1 else "s"], func(): root("hub", {"kind": "timeline", "grp": "manager"})))
 		a.append(_row("book-open", "Philosophy", "Your club identity", func(): root("hub", {"kind": "philosophy", "grp": "manager"})))
@@ -1075,7 +1068,7 @@ const MENU_GROUPS = {
 	"club": [["Squad", ["First Team", "Youth & Reserves", "Youth Academy", "Tactics", "Loan Watch"]], ["Players", ["Development Hub", "Medical Centre", "Contracts", "Dressing Room", "Staff"]], "|",
 		["Club", ["Kit & Sponsors", "Finances", "Club City", "Fans", "Club Records"]], ["Season", ["Calendar", "Fixtures", "Tactical Plans", "Team Report", "Match Analysis"]]],
 	"manager": [["Job", ["Manager Profile", "Board Confidence", "My Contract", "Board Request", "Jobs", "Philosophy"]], "|",
-		["Money and life", ["Lifestyle", "My Home", "Investments", "Club Ownership", "Social"]], ["Career", ["Trophy Cabinet", "Career Timeline", "Game Status"]]],
+		["Media", ["Social"]], ["Career", ["Trophy Cabinet", "Career Timeline", "Game Status"]]],
 	"world": [["Competitions", ["Club Division", "Cups & Continental", "World Leagues", "International"]], ["Leagues", []], "|",
 		["News", ["Live Scores", "Transfer Centre", "Manager Watch", "League Standards"]], ["Best players", ["Player Stats", "Team of the Week", "Awards", "Top 50 Players", "Wonderkids", "Risers"]]],
 	"search": [["Find", ["Player Search", "Staff Search", "Role Finder", "Find Club", "Scouting"]], ["Deals", ["Transfer Market", "Jobs"]], "|",
