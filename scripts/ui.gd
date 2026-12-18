@@ -5,20 +5,21 @@ const BADGE = preload("res://scripts/widgets/badge.gd")
 const BAR = preload("res://scripts/widgets/bar.gd")
 const FLAG = preload("res://scripts/widgets/flag.gd")
 
-# The default look comes from the Football Dynasty 26 logo: deep purple-navy surfaces, a purple accent,
-# gold for highlights. Settings offers other skins; these seven are the colours a skin changes.
-var BG: Color = Color("0a0816")
-var BG2: Color = Color("110d22")
-var CARD: Color = Color("17132b")
-var CARD2: Color = Color("201a3b")
-var BRAND: Color = Color("9a5cff")
-var MUTED: Color = Color("958fb0")
-var DIM: Color = Color("625c82")
-var RAIL: Color = Color("0b0919")
+# The default look is a T20 night game: deep navy surfaces under floodlights, an electric accent, gold for
+# highlights. Settings offers other skins; these seven are the colours a skin changes.
+var BG: Color = Color("060b18")
+var BG2: Color = Color("0a1124")
+var CARD: Color = Color("101a33")
+var CARD2: Color = Color("182647")
+var BRAND: Color = Color("38bdf8")
+var MUTED: Color = Color("8b9bbd")
+var DIM: Color = Color("56658a")
+var RAIL: Color = Color("070d1d")
 const SKINS = [
+	{"id": "floodlights", "name": "Floodlights", "sub": "Night navy, electric blue", "bg": "060b18", "bg2": "0a1124", "card": "101a33", "card2": "182647", "brand": "38bdf8", "muted": "8b9bbd", "dim": "56658a", "rail": "070d1d"},
 	{"id": "dynasty", "name": "Dynasty", "sub": "Purple, gold", "bg": "0a0816", "bg2": "110d22", "card": "17132b", "card2": "201a3b", "brand": "9a5cff", "muted": "958fb0", "dim": "625c82", "rail": "0b0919"},
 	{"id": "midnight", "name": "Midnight", "sub": "Navy and blue", "bg": "070b15", "bg2": "0c1220", "card": "121a2c", "card2": "1b2640", "brand": "4da3ff", "muted": "8c98b0", "dim": "5a657c", "rail": "080d18"},
-	{"id": "pitch", "name": "Pitch", "sub": "Dark green", "bg": "06110c", "bg2": "0a1912", "card": "10231a", "card2": "183326", "brand": "2ee59d", "muted": "8aa89a", "dim": "587265", "rail": "07140e"},
+	{"id": "outfield", "name": "Outfield", "sub": "Dark green", "bg": "06110c", "bg2": "0a1912", "card": "10231a", "card2": "183326", "brand": "2ee59d", "muted": "8aa89a", "dim": "587265", "rail": "07140e"},
 	{"id": "crimson", "name": "Crimson", "sub": "Deep red", "bg": "130608", "bg2": "1c0a0e", "card": "271016", "card2": "381720", "brand": "ff5c72", "muted": "b0909a", "dim": "7c5c66", "rail": "16070a"},
 	{"id": "graphite", "name": "Graphite", "sub": "Black, gold", "bg": "0b0b0d", "bg2": "121215", "card": "1a1a1f", "card2": "26262d", "brand": "e9c46a", "muted": "9a9aa6", "dim": "66666f", "rail": "0d0d10"},
 ]
@@ -31,7 +32,7 @@ const AMBER = Color("f6ad3c")
 const BLUE = Color("4da3ff")
 const LINE_COL = [Color("f6ad3c"), Color("4da3ff"), Color("2ee59d"), Color("ff6b81")]
 
-var accent: Color = Color("9a5cff")
+var accent: Color = Color("38bdf8")
 var fonts: Dictionary = {}
 var icon_src: Dictionary = {}
 var icon_cache: Dictionary = {}
@@ -73,7 +74,7 @@ var song_cached := false
 
 
 func skin() -> Dictionary:
-	var id = G.settings.get("skin", "dynasty")
+	var id = G.settings.get("skin", "floodlights")
 	for k in SKINS:
 		if k.id == id:
 			return k
@@ -520,13 +521,13 @@ func tap(c: Control, cb: Callable, stop := false):
 # Sudhi's gold icon set (assets/icons, ChatGPT): used where an icon stands on its own (rail, menu rows); small
 # inline icons stay the tinted line set
 const GOLD_ICON = {"mail": "inbox", "house": "home", "user": "manager", "globe": "world", "search": "search", "settings": "settings",
-	"shirt": "shirt", "graduation-cap": "youth", "layout-grid": "tactics", "dumbbell": "whistle", "stethoscope": "medical",
+	"shirt": "shirt", "graduation-cap": "youth", "layout-grid": "tactics", "dumbbell": "growth", "stethoscope": "medical",
 	"file-text": "contract", "scroll-text": "contract", "repeat": "transfer", "arrow-left-right": "transfer", "calendar-days": "calendar",
 	"calendar": "calendar", "layers": "clipboard", "clipboard-list": "clipboard", "wallet": "coins", "users": "chat", "megaphone": "mic",
 	"chart-bar": "chart", "shield": "badge", "trophy": "trophy", "award": "trophy", "crown": "star", "sparkles": "star", "binoculars": "binoculars",
 	"briefcase": "briefcase", "building": "stadium", "landmark": "board", "handshake": "handshake", "trending-up": "growth", "flag": "flag",
-	"list-ordered": "table", "list": "table", "save": "save", "play": "play", "goal": "ball", "target": "ball", "swords": "flag", "tags": "coins",
-	"book-open": "news", "clock": "stopwatch", "sofa": "key", "info": "bell", "circle-question-mark": "bell"}
+	"list-ordered": "table", "list": "table", "save": "save", "play": "play", "target": "star", "swords": "flag", "tags": "coins", "hammer": "handshake",
+	"book-open": "news", "clock": "stopwatch", "info": "bell", "circle-question-mark": "bell"}
 
 
 func gicon(nm: String, size := 28, color := TEXT) -> TextureRect:
@@ -622,97 +623,13 @@ func ovr(v: int, size := 26) -> PanelContainer:
 	return p
 
 
-func pos(pos_name: String, size := 20) -> PanelContainer:
-	var c = LINE_COL[G.LINE.get(pos_name, 2)]
-	return chip(pos_name, Color(c, 0.14), c, size, int(size * 2.9))
-
-
 func badge(c: Dictionary, size := 64) -> Control:
 	var b = BADGE.new()
 	b.setup(c, size)
 	return b
 
 
-# competition and league emblems (Sudhi's ChatGPT sheets): assets/comps, assets/leagues/<db index>, assets/leagues/w
-const COMP_KEYS = [["AFC Champions", "afc_champions_league"], ["CAF Champions", "caf_champions_league"], ["Asian Cup", "afc_asian_cup"],
-	["Champions League", "champions_league"], ["Europa League", "europa_league"], ["Conference League", "conference_league"],
-	["Libertadores", "copa_libertadores"], ["CONCACAF", "concacaf_champions_cup"], ["World Cup", "fifa_world_cup"],
-	["European Championship", "uefa_european_championship"], ["Euro", "uefa_european_championship"], ["Copa Am", "copa_america"],
-	["Africa Cup", "africa_cup_of_nations"], ["AFCON", "africa_cup_of_nations"], ["FA Cup", "fa_cup"], ["League Cup", "league_cup"],
-	["Copa del Rey", "copa_del_rey"], ["Coppa Italia", "coppa_italia"], ["DFB-Pokal", "dfb_pokal"], ["Coupe de France", "coupe_de_france"]]
-const DB_LEAGUES = ["Premier League", "Championship", "League One", "League Two", "LaLiga", "LaLiga 2", "Serie A", "Serie B", "Bundesliga",
-	"2. Bundesliga", "3. Liga", "Ligue 1", "Ligue 2"]
 var _emb := {}
-
-
-func comp_tex(name: String) -> Texture2D:
-	# the emblem for a cup, continental or international competition, or a league, by name; null if none
-	if _emb.has(name):
-		return _emb[name]
-	var path = ""
-	for k in COMP_KEYS:
-		if name.contains(k[0]):
-			path = "res://assets/comps/%s.png" % k[1]
-			break
-	if path == "":
-		var i = DB_LEAGUES.find(name)
-		if i >= 0:
-			path = "res://assets/leagues/%d.png" % i
-		else:
-			var t = load("res://scripts/screens/new_career.gd").cat_emblem(name)
-			_emb[name] = t
-			return t
-	_emb[name] = load(path) if ResourceLoader.exists(path) else null
-	return _emb[name]
-
-
-func fx_tex(f: Dictionary) -> Texture2D:
-	if f.get("fr", false):
-		return null
-	if f.get("comp", "") != "":
-		var cp = G.CP.get_comp(str(f.comp))
-		return comp_tex(str(cp.name)) if cp != null else null
-	if int(f.get("lg", -1)) >= 0:
-		return comp_tex(str(G.s.leagues[f.lg].name))
-	return null
-
-
-func stadium_tex(rep: float) -> Texture2D:
-	# five stadium pictures by size (assets/stadiums/tier1..5): non-league ground up to a mega stadium
-	var t = 1 if rep < 58 else (2 if rep < 66 else (3 if rep < 74 else (4 if rep < 82 else 5)))
-	var p = "res://assets/stadiums/tier%d.jpg" % t
-	return load(p) if ResourceLoader.exists(p) else null
-
-
-func stadium_banner(rep: float, h := 120.0) -> Control:
-	# a stadium picture strip with a fade at the bottom, for club headers
-	var t = stadium_tex(rep)
-	var c = Control.new()
-	c.custom_minimum_size = Vector2(0, h)
-	c.clip_contents = true
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if t == null:
-		return c
-	var r = TextureRect.new()
-	r.texture = t
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(r)
-	var g = TextureRect.new()
-	var gr = Gradient.new()
-	gr.set_color(0, Color(0, 0, 0, 0))
-	gr.set_color(1, Color(CARD, 0.95))
-	var gt = GradientTexture2D.new()
-	gt.gradient = gr
-	gt.fill_from = Vector2(0, 0.35)
-	gt.fill_to = Vector2(0, 1)
-	g.texture = gt
-	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(g)
-	return c
 
 
 func emblem(t: Texture2D, size := 28.0) -> Control:
@@ -737,54 +654,8 @@ func with_emblem(t: Texture2D, node: Control, size := 26.0, sep := 8) -> Control
 	return h
 
 
-func trophy(title: String, h := 96.0) -> Control:
-	# picture for a trophy, chosen from its name; falls back to the icon
-	var n = 5
-	# the world's competitions first: several of their names contain "Champions League", "Copa" or "Cup"
-	if title.contains("Libertadores"):
-		n = 11
-	elif title.contains("AFC Champions"):
-		n = 12
-	elif title.contains("CAF Champions"):
-		n = 13
-	elif title.contains("CONCACAF"):
-		n = 14
-	elif title.contains("World Cup"):
-		n = 15
-	elif title.contains("European Championship"):
-		n = 16
-	elif title.contains("Copa América"):
-		n = 17
-	elif title.contains("Africa Cup"):
-		n = 18
-	elif title.contains("Asian Cup"):
-		n = 19
-	elif title.contains("Champions League"):
-		n = 6
-	elif title.contains("Europa"):
-		n = 7
-	elif title.contains("Conference"):
-		n = 3
-	elif title.contains("League Cup") or title.contains("EFL"):
-		n = 3
-	elif title.contains("Cup") or title.contains("Copa") or title.contains("Coppa") or title.contains("Pokal") or title.contains("Coupe"):
-		n = 2
-	elif title.contains("Golden Boot"):
-		n = 8
-	elif title.contains("Player of"):
-		n = 9
-	elif title.contains("Manager of"):
-		n = 10
-	var path = "res://assets/trophies/trophy_%02d.png" % n
-	if not ResourceLoader.exists(path):
-		return icon("trophy", int(h * 0.6), GOLD)
-	var t = TextureRect.new()
-	t.texture = load(path)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.custom_minimum_size = Vector2(h, h)
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return t
+func trophy(_title: String, h := 96.0) -> Control:
+	return icon("trophy", int(h * 0.6), GOLD)
 
 
 func flag(nat: String, w := 34.0) -> Control:
@@ -877,31 +748,6 @@ func form_dots(form: Array, size := 14) -> HBoxContainer:
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(d)
 	return h
-
-
-func player_row(p: Dictionary, cb: Callable, extra := "") -> PanelContainer:
-	# standard list row: position, name, meta line, overall
-	var row = panel(CARD, 18, 16, 12, LINE)
-	var h = hb(14)
-	h.add_child(pos(p.pos))
-	var v = vb(0)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n = hb(8)
-	n.add_child(lbl_fill(G.pname(p), 26, TEXT, "semi"))
-	v.add_child(n)
-	var meta = extra if extra != "" else "%d yrs · %s" % [G.age(p), G.money(G.value(p))]
-	v.add_child(lbl_fill(meta, 20, MUTED))
-	h.add_child(v)
-	if p.inj > 0:
-		h.add_child(icon("bandage", 24, RED))
-	if p.susp > 0:
-		h.add_child(icon("square", 22, RED))
-	if p.listed:
-		h.add_child(icon("flag", 22, AMBER))
-	h.add_child(ovr(p.ovr))
-	row.add_child(h)
-	tap(row, cb)
-	return row
 
 
 func trow(cells: Array, widths: Array, opt := {}) -> PanelContainer:

@@ -4,47 +4,26 @@ extends Control
 
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
-	"calendar": preload("res://scripts/screens/calendar.gd"),
-	"staff": preload("res://scripts/screens/staff.gd"),
-	"staffsearch": preload("res://scripts/screens/staffsearch.gd"),
-	"scoutnet": preload("res://scripts/screens/scoutnet.gd"),
-	"worldmap": preload("res://scripts/screens/worldmap.gd"),
-	"intl": preload("res://scripts/screens/intl.gd"),
-	"social": preload("res://scripts/screens/social.gd"),
-	"managers": preload("res://scripts/screens/managers.gd"),
-	"plans": preload("res://scripts/screens/plans.gd"),
 	"new_career": preload("res://scripts/screens/new_career.gd"),
-	"intro": preload("res://scripts/screens/intro.gd"),
 	"home": preload("res://scripts/screens/home.gd"),
+	"inbox": preload("res://scripts/screens/inbox.gd"),
 	"squad": preload("res://scripts/screens/squad.gd"),
-	"tactics": preload("res://scripts/screens/tactics.gd"),
-	"transfers": preload("res://scripts/screens/transfers.gd"),
-	"club": preload("res://scripts/screens/club.gd"),
 	"player": preload("res://scripts/screens/player.gd"),
-	"nego": preload("res://scripts/screens/deal.gd"),
 	"match": preload("res://scripts/screens/match.gd"),
 	"table": preload("res://scripts/screens/table.gd"),
 	"fixtures": preload("res://scripts/screens/fixtures.gd"),
 	"stats": preload("res://scripts/screens/stats.gd"),
 	"finances": preload("res://scripts/screens/finances.gd"),
-	"board": preload("res://scripts/screens/board.gd"),
-	"inbox": preload("res://scripts/screens/inbox.gd"),
-	"jobs": preload("res://scripts/screens/jobs.gd"),
+	"club": preload("res://scripts/screens/club.gd"),
+	"owner": preload("res://scripts/screens/owner.gd"),
+	"auction": preload("res://scripts/screens/auction.gd"),
+	"retain": preload("res://scripts/screens/retain.gd"),
 	"review": preload("res://scripts/screens/review.gd"),
-	"clubview": preload("res://scripts/screens/clubview.gd"),
-	"compare": preload("res://scripts/screens/compare.gd"),
-	"comps": preload("res://scripts/screens/comps.gd"),
-	"campus": preload("res://scripts/screens/campus.gd"),
-	"training": preload("res://scripts/screens/training.gd"),
-	"trophies": preload("res://scripts/screens/trophies.gd"),
-	"scouting": preload("res://scripts/screens/scouting.gd"),
-	"deadline": preload("res://scripts/screens/deadline.gd"),
-	"settings": preload("res://scripts/screens/settings.gd"),
-	"kit": preload("res://scripts/screens/kit.gd"),
-	"city3d": preload("res://scripts/screens/city3d.gd"),
-	"lists": preload("res://scripts/screens/lists.gd"),
-	"hub": preload("res://scripts/screens/hub.gd"),
+	"jobs": preload("res://scripts/screens/jobs.gd"),
 	"search": preload("res://scripts/screens/search.gd"),
+	"clubview": preload("res://scripts/screens/clubview.gd"),
+	"history": preload("res://scripts/screens/history.gd"),
+	"settings": preload("res://scripts/screens/settings.gd"),
 }
 const RAIL_ICON = {"inbox": "mail", "home": "house", "club": "", "manager": "user", "world": "globe", "search": "search", "options": "settings"}
 const RAIL = [["inbox", "mail"], ["home", "house"], ["club", ""], ["manager", "user"], ["world", "globe"], ["search", "search"], ["options", "settings"]]
@@ -53,7 +32,6 @@ var hole := Vector2(-1, -1)   # top and bottom of the camera cut-out on the left
 var hole_x := Vector2(-1, -1) # left and right of that cut-out, in viewport units
 var notch_l := 0            # width of the camera cut-out strip on the left, in viewport units
 const TOP_H = 70
-const NATIONS = ["England", "Spain", "Italy", "Germany", "France"]
 
 var holder: Control
 var rail: PanelContainer
@@ -78,51 +56,28 @@ var pressing := false
 func _ready():
 	UI.main = self
 	var ua = OS.get_cmdline_user_args()
-	if "--prof" in ua:
-		load("res://dev/prof.gd").run(self)
-		return
-	if "--tactest" in ua:
-		load("res://dev/tactest.gd").run(self)
-		get_tree().quit()
-		return
-	if "--mktest" in ua:
-		load("res://dev/mktest.gd").run(self)
-		get_tree().quit()
-		return
-	if "--lvtest" in ua:
-		load("res://dev/lvtest.gd").run(self)
-		return
-	if "--selftest" in ua:
-		load("res://dev/selftest.gd").run(self)
+	if "--seasontest" in ua:
+		load("res://dev/seasontest.gd").new().run(self)
 		return
 	_build()
 	root("menu")
-	if ("--shots" in ua or "--uitest" in ua or "--audit" in ua) and not ("--intro" in ua):
+	if "--shots" in ua and not ("--intro" in ua):
 		UI.music(true)
 	elif not _play_intro():
 		UI.music(true)
-	if "--uitest" in ua:
-		dev = load("res://dev/uitest.gd").new()
-		dev.run(self)
-	if "--audit" in ua:
-		dev = load("res://dev/audit.gd").new()
-		dev.run(self)
-		return
 	if "--shots" in ua:
 		dev = load("res://dev/shots.gd").new()
 		dev.run(self)
 
 
-# ---------------------------------------------------------------- intro film
+# ---------------------------------------------------------------- studio card
 
-const INTRO_PATH = "res://assets/video/intro.ogv"
-const INTRO_LEN = 11.5
 var intro_node: Control = null
 
 
 func _play_intro() -> bool:
-	# studio card, then the film, the game's title over its last shot, then the menu. Skip at any time.
-	if not ResourceLoader.exists(INTRO_PATH) or not G.settings.get("intro", true):
+	# the ForgeFrame card, then the title screen. Tap to skip.
+	if not G.settings.get("intro", true):
 		return false
 	var o = Control.new()
 	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -133,20 +88,6 @@ func _play_intro() -> bool:
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	o.add_child(black)
-	var ar = AspectRatioContainer.new()
-	ar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ar.ratio = 736.0 / 400.0
-	ar.stretch_mode = AspectRatioContainer.STRETCH_COVER
-	ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp = VideoStreamPlayer.new()
-	vp.stream = load(INTRO_PATH)
-	vp.expand = true
-	vp.volume_db = UI.vol_db("vol_sfx", -1.0)
-	vp.modulate.a = 0.0
-	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ar.add_child(vp)
-	o.add_child(ar)
-	# studio card
 	var card = UI.vb(2)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -156,104 +97,26 @@ func _play_intro() -> bool:
 		sl.texture = load("res://assets/forgeframe.png")
 		sl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sl.custom_minimum_size = Vector2(460, 420)
+		sl.custom_minimum_size = Vector2(420, 384)
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(sl)
-	else:
-		var c1 = UI.lbl("FORGEFRAME", 54, UI.TEXT, "xbold")
-		c1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.add_child(c1)
 	var c2 = UI.caps("presents", 18, UI.MUTED)
 	c2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.add_child(c2)
 	card.modulate.a = 0.0
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	o.add_child(card)
-	# the title, shown over the last shot
-	var wm = TextureRect.new()
-	if ResourceLoader.exists("res://assets/wordmark.png"):
-		wm.texture = load("res://assets/wordmark.png")
-	wm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wm.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	wm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	wm.offset_left = 240
-	wm.offset_right = -240
-	wm.offset_top = 90
-	wm.offset_bottom = -170
-	wm.modulate.a = 0.0
-	wm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.add_child(wm)
-	var skip = UI.btn("Skip", _end_intro, "ghost", "fast-forward", 46)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	skip.offset_right = -28 - safe.get_theme_constant("margin_right")
-	skip.offset_bottom = -22
-	skip.offset_left = skip.offset_right - 150
-	skip.offset_top = skip.offset_bottom - 46
-	o.add_child(skip)
+	o.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_end_intro())
 	add_child(o)
 	intro_node = o
 	var tw = o.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.5)
-	tw.tween_interval(1.7)
+	tw.tween_interval(1.6)
 	tw.tween_property(card, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(func():
-		vp.play()
-		vp.modulate.a = 1.0)
-	tw.tween_interval(INTRO_LEN - 3.4)
-	tw.tween_property(wm, "modulate:a", 1.0, 0.9)
-	tw.tween_interval(3.0)
 	tw.tween_callback(_end_intro)
 	return true
-
-
-func play_pending_film():
-	# a trophy or promotion was won: play its film once, if one has been added to the game
-	if not G.active or intro_node != null:
-		return
-	var kind = str(G.s.user.get("film", ""))
-	if kind == "":
-		return
-	G.s.user.erase("film")
-	var path = "res://assets/video/win_%s.ogv" % kind
-	if not ResourceLoader.exists(path):
-		return
-	var o = Control.new()
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	o.mouse_filter = Control.MOUSE_FILTER_STOP
-	o.z_index = 100
-	var black = ColorRect.new()
-	black.color = Color.BLACK
-	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.add_child(black)
-	var ar = AspectRatioContainer.new()
-	ar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ar.ratio = 16.0 / 9.0
-	ar.stretch_mode = AspectRatioContainer.STRETCH_COVER
-	ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp = VideoStreamPlayer.new()
-	vp.stream = load(path)
-	vp.expand = true
-	vp.volume_db = UI.vol_db("vol_sfx", -1.0)
-	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ar.add_child(vp)
-	o.add_child(ar)
-	var skip = UI.btn("Skip", _end_intro, "ghost", "fast-forward", 46)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	skip.offset_right = -28 - safe.get_theme_constant("margin_right")
-	skip.offset_bottom = -22
-	skip.offset_left = skip.offset_right - 150
-	skip.offset_top = skip.offset_bottom - 46
-	o.add_child(skip)
-	add_child(o)
-	intro_node = o
-	UI.music(false)
-	vp.finished.connect(_end_intro)
-	vp.play()
 
 
 func _end_intro():
@@ -594,20 +457,18 @@ func _rail_key() -> String:
 		return ""
 	var nm = stack[0].sname
 	var groups = {"inbox": ["inbox"], "home": ["home"],
-		"club": ["squad", "tactics", "plans", "training", "fixtures", "calendar", "finances", "campus", "lists", "kit", "city3d"],
-		"manager": ["board", "trophies", "jobs"], "world": ["table", "comps", "stats", "clubview"],
-		"search": ["search", "transfers", "scouting", "player", "nego", "compare"]}
-	if nm == "search" and stack[0].args.has("grp"):
+		"club": ["squad", "fixtures", "finances", "club", "retain"],
+		"manager": ["owner", "history", "jobs"], "world": ["table", "stats", "clubview"],
+		"search": ["search", "auction", "player"]}
+	if stack[0].args.has("grp"):
 		return str(stack[0].args.grp)
-	if nm == "lists" or nm == "hub" or nm == "settings":
-		return str(stack[0].args.get("grp", "club"))
 	for k in groups:
 		if nm in groups[k]:
 			return k
 	return ""
 
 
-const RAIL_LABEL = {"inbox": "Inbox", "home": "Home", "club": "Club", "manager": "You", "world": "World", "search": "Market", "options": "Settings"}
+const RAIL_LABEL = {"inbox": "Inbox", "home": "Home", "club": "Franchise", "manager": "You", "world": "Leagues", "search": "Players", "options": "Settings"}
 const RAIL_GROUPS = [["inbox", "home"], ["club", "manager"], ["world", "search"]]   # Settings sits alone at the bottom
 
 
@@ -704,14 +565,26 @@ func cont_state() -> Dictionary:
 		return {"label": "Season review", "sub": "", "icon": "trophy"}
 	if s.user.sacked:
 		return {"label": "Find a job", "sub": "", "icon": "briefcase"}
+	if s.auction != null and s.auction.lg == G.uc().lg:
+		return {"label": "Auction", "sub": "%s is live" % G.ul().short, "icon": "hammer"}
 	var f = G.next_user_fixture()
 	if f != null and f.day == s.day:
-		return {"label": "Match day", "sub": "%s (%s)" % [s.clubs[f.a if f.h == s.user.club else f.h].short, "H" if f.h == s.user.club else "A"], "icon": "play"}
+		return {"label": "Match day", "sub": "v %s (%s)" % [s.clubs[f.a if f.h == s.user.club else f.h].short, "H" if f.h == s.user.club else "A"], "icon": "play"}
 	var sub = ""
-	if f != null:
+	if f != null and f.day - s.day <= 30:
 		var d = f.day - s.day
 		sub = "%s (%s) in %d day%s" % [s.clubs[f.a if f.h == s.user.club else f.h].short, "H" if f.h == s.user.club else "A", d, "" if d == 1 else "s"]
+	elif quiet():
+		return {"label": "Continue", "sub": "To %s" % G.short_date(G.next_event_day()), "icon": "fast-forward"}
 	return {"label": "Continue", "sub": sub, "icon": "fast-forward"}
+
+
+func quiet() -> bool:
+	# nothing for the user in the next fortnight: Continue jumps to the next event instead of one day
+	var f = G.next_user_fixture()
+	if f != null and f.day - G.s.day <= 14:
+		return false
+	return G.next_event_day() - G.s.day > 1
 
 
 func _build_top():
@@ -733,9 +606,9 @@ func _build_top():
 			t_right.get_parent().remove_child(t_right)
 		t_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(t_right)
-	if G.window_open():
-		var wc = UI.chip("WINDOW OPEN", Color(UI.GREEN, 0.14), UI.GREEN, 16)
-		h.add_child(wc)
+	var ph = phase_chip()
+	if ph != "":
+		h.add_child(UI.chip(ph, Color(UI.GREEN, 0.14), UI.GREEN, 16))
 	var d = G.date(G.s.day)
 	var dv = UI.vb(-6)
 	dv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -748,7 +621,7 @@ func _build_top():
 	var dp = UI.panel(Color(1, 1, 1, 0.05), 12, 14, 6)
 	dp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dp.add_child(dv)
-	UI.tap(dp, func(): root("calendar"), true)
+	UI.tap(dp, func(): root("fixtures"), true)
 	h.add_child(dp)
 	var st = cont_state()
 	var cb = UI.panel(UI.accent, 12, 18, 4)
@@ -808,17 +681,27 @@ func _build_top():
 	topbar.add_child(h)
 
 
+func phase_chip() -> String:
+	var s = G.s
+	if s.auction != null:
+		return "AUCTION LIVE"
+	var d = G.cur
+	if d.month == 3 and d.day >= 20 or d.month == 4 or (d.month == 5 and d.day < 21):
+		return "LEAGUE STAGE"
+	if d.month == 5:
+		return "PLAYOFFS"
+	if d.month == 1 or d.month == 2:
+		return "AUCTION SEASON"
+	return "OFF-SEASON"
+
+
 func _continue(to_match: bool):
 	_go("match" if to_match else "day")
 
 
-func travel(target_day: int):
-	close_sheet()
-	_go("date", target_day)
-
-
 func _go(mode: String, target := 0):
-	# Continue is one day. Fast travel (next match, a week, a chosen date) stops for matches and urgent things.
+	# Continue is one day, or a jump to the next event when nothing is happening.
+	# It stops for the user's match, the auction, the season review and anything urgent in the inbox.
 	if busy or not G.active:
 		return
 	var s = G.s
@@ -827,6 +710,9 @@ func _go(mode: String, target := 0):
 		return
 	if s.user.sacked:
 		root("jobs", {"sacked": true})
+		return
+	if s.auction != null and s.auction.lg == G.uc().lg:
+		root("auction")
 		return
 	var f = G.user_fixture_today()
 	if f != null:
@@ -837,11 +723,11 @@ func _go(mode: String, target := 0):
 	var days = 1
 	if mode == "match":
 		var nf = G.next_user_fixture()
-		days = clamp(nf.day - s.day, 1, 60) if nf != null else 14
+		days = clamp(nf.day - s.day, 1, 400) if nf != null else max(1, G.next_event_day() - s.day)
 	elif mode == "week":
 		days = 7
-	elif mode == "date":
-		days = clamp(target - s.day, 1, 120)
+	elif mode == "event" or (mode == "day" and quiet()):
+		days = max(1, G.next_event_day() - s.day)
 	if days > 1:
 		UI.toast("Moving on %d days…" % days, UI.MUTED)
 	await get_tree().process_frame
@@ -850,20 +736,15 @@ func _go(mode: String, target := 0):
 	var first_id = s.inbox[0].id if s.inbox.size() > 0 else -1
 	var why = ""
 	for i in days:
-		var mark = G.travel_mark()
 		G.stop_flag = false
 		G.advance_day()
-		if G.user_fixture_today() != null or s.review != null or s.user.sacked:
+		if G.user_fixture_today() != null or s.review != null or s.user.sacked or (s.auction != null and s.auction.lg == G.uc().lg):
 			break
-		if days > 1:
-			if G.stop_flag:
-				why = str(s.inbox[0].title) if s.inbox.size() > 0 else "Something needs you"
-				break
-			why = G.travel_stop(mark)
-			if why != "":
-				break
-			if i % 4 == 3:
-				await get_tree().process_frame
+		if days > 1 and G.stop_flag:
+			why = str(s.inbox[0].title) if s.inbox.size() > 0 else "Something needs you"
+			break
+		if i % 3 == 2:
+			await get_tree().process_frame
 	G.autosave()
 	busy = false
 	if s.review != null:
@@ -871,6 +752,9 @@ func _go(mode: String, target := 0):
 		return
 	if s.user.sacked:
 		root("jobs", {"sacked": true})
+		return
+	if s.auction != null and s.auction.lg == G.uc().lg:
+		root("auction")
 		return
 	if days > 1 and stack.size() > 0 and stack[0].sname != "home":
 		root("home")
@@ -885,16 +769,14 @@ func _go(mode: String, target := 0):
 		UI.toast("New message: %s" % s.inbox[0].title, UI.accent)
 
 
-const STOPS = [["offer", "An offer for one of your players"], ["injury", "A first-team injury"], ["scout", "A scouting report arriving"],
-	["board", "Board, sponsor and contract messages"], ["contract", "Player contract news"], ["any", "Any new message"]]
-
-
 func travel_menu():
 	UI.sheet("Move on", func(v):
 		var f = G.next_user_fixture()
 		var d = (f.day - G.s.day) if f != null else 0
+		var nd = G.next_event_day() - G.s.day
 		var row = UI.hb(8)
-		for o in [["One day", "day", "play", "The normal Continue"], ["Next match", "match", "skip-forward", "%d day%s away" % [d, "" if d == 1 else "s"] if f != null else "None scheduled"], ["One week", "week", "fast-forward", "Seven days"]]:
+		for o in [["One day", "day", "play", "The normal Continue"], ["Next match", "match", "skip-forward", "%d day%s away" % [d, "" if d == 1 else "s"] if f != null else "None scheduled"],
+				["One week", "week", "fast-forward", "Seven days"], ["Next event", "event", "calendar-days", "%d day%s away" % [nd, "" if nd == 1 else "s"]]]:
 			var b = UI.panel(Color(1, 1, 1, 0.06), 12, 14, 10, UI.LINE)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var bv = UI.vb(0)
@@ -911,45 +793,8 @@ func travel_menu():
 				close_sheet()
 				_go(md), true)
 			row.add_child(b)
-		var cb2 = UI.panel(Color(1, 1, 1, 0.06), 12, 14, 10, UI.LINE)
-		cb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cv2 = UI.vb(0)
-		cv2.add_child(UI.center(UI.icon("calendar-days", 26, UI.accent)))
-		var cl = UI.lbl("PICK A DATE", 20, UI.TEXT, "xbold")
-		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cv2.add_child(cl)
-		var cl2 = UI.lbl("Open the calendar", 14, UI.MUTED)
-		cl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cv2.add_child(cl2)
-		cb2.add_child(cv2)
-		UI.tap(cb2, func():
-			close_sheet()
-			root("calendar"), true)
-		row.add_child(cb2)
 		v.add_child(row)
-		v.add_child(UI.caps("Moving on more than a day always stops for a match. It also stops for:", 14, UI.DIM))
-		var st = G.settings.get("stops", {})
-		var grid = GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 6)
-		for k in STOPS:
-			var on = st.get(k[0], k[0] != "any")
-			var r = UI.panel(Color(UI.accent, 0.12) if on else Color(1, 1, 1, 0.04), 10, 10, 6)
-			r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var rh = UI.hb(8)
-			rh.add_child(UI.icon("square-check" if on else "square", 20, UI.accent if on else UI.DIM))
-			rh.add_child(UI.lbl_fill(k[1], 17, UI.TEXT if on else UI.MUTED))
-			r.add_child(rh)
-			var key = k[0]
-			UI.tap(r, func():
-				var d2 = G.settings.get("stops", {})
-				d2[key] = not d2.get(key, key != "any")
-				G.settings["stops"] = d2
-				G.save_settings()
-				travel_menu(), true)
-			grid.add_child(r)
-		v.add_child(grid))
+		v.add_child(UI.caps("Moving on always stops for your matches, the auction and urgent messages.", 14, UI.DIM)))
 
 
 # ---------------------------------------------------------------- slide-out menus
@@ -961,102 +806,45 @@ func _row(icon_name: String, label: String, info: String, cb: Callable, flag := 
 func menu_items(key: String) -> Array:
 	var s = G.s
 	var c = G.uc()
+	var lg = G.ul()
 	var a: Array = []
 	if key == "club":
-		var youth = 0
 		var inj = 0
-		var loaned = 0
-		var expiring = 0
+		var ending = 0
 		for pid in c.players:
 			var p = s.players[pid]
-			if p.get("youth", false): youth += 1
 			if p.inj > 0: inj += 1
-			if p.cend <= s.season + 1: expiring += 1
-		for p in s.players.values():
-			if p.get("loan", -1) == c.id and p.club != c.id: loaned += 1
+			if p.years <= 1: ending += 1
 		var f = G.next_user_fixture()
-		a.append(_row("shirt", "First Team", "%d players" % (c.players.size() - youth), func(): root("squad", {"tab": 0})))
-		a.append(_row("graduation-cap", "Youth & Reserves", "%d players" % youth, func(): root("squad", {"tab": 1})))
-		G.SN.ensure()
-		a.append(_row("graduation-cap", "Youth Academy", "%d prospect%s found by scouts" % [s.sn.prospects.size(), "" if s.sn.prospects.size() == 1 else "s"], func(): root("scoutnet", {"tab": 2, "grp": "club"})))
-		a.append(_row("layout-grid", "Tactics", "%s · %s" % [c.formation, G.MENTALITY[c.ment]], func(): root("tactics")))
-		a.append(_row("dumbbell", "Development Hub", "%s focus" % G.OPS.FOCUS[c.train.focus], func(): root("training")))
-		a.append(_row("stethoscope", "Medical Centre", "%d injured" % inj if inj > 0 else "All fit", func(): root("lists", {"kind": "medical", "grp": "club"})))
-		a.append(_row("file-text", "Contracts", "%d expiring" % expiring if expiring > 0 else "None expiring", func(): root("lists", {"kind": "contracts", "grp": "club"})))
-		a.append(_row("repeat", "Loan Watch", "%d out on loan" % loaned, func(): root("squad", {"tab": 2})))
-		a.append(_row("calendar-days", "Calendar", "Month view, sim to a date", func(): root("calendar")))
-		a.append(_row("calendar", "Fixtures", "Next: %s" % s.clubs[f.a if f.h == c.id else f.h].short if f != null else "Season over", func(): root("fixtures")))
-		a.append(_row("layers", "Tactical Plans", "Saved plans, team sheets, triggers", func(): root("plans")))
-		a.append(_row("wallet", "Finances", "%s budget" % G.money(c.budget), func(): root("finances")))
-		a.append(_row("clipboard-list", "Team Report", "Strengths and gaps", func(): root("hub", {"kind": "report", "grp": "club"})))
-		a.append(_row("users", "Dressing Room", "Hierarchy and morale", func(): root("hub", {"kind": "dressing", "grp": "club"})))
-		G.SF.ensure()
-		var vac = 8 - c.get("staff", {}).size()
-		a.append(_row("clipboard-list", "Staff", ("%d job%s vacant" % [vac, "" if vac == 1 else "s"]) if vac > 0 else "Assistant, coaches, physio, scouts", func(): root("staff", {"grp": "club"})))
-		a.append(_row("megaphone", "Fans", "%d%% confidence" % int(s.user.get("fans", 55.0)), func(): root("hub", {"kind": "fans", "grp": "club"})))
-		var spn = G.OPS.sponsor_now()
-		a.append(_row("shirt", "Kit & Sponsors", str(spn.name) if spn != null else "Choose a shirt sponsor", func(): root("kit")))
-		a.append(_row("chart-bar", "Match Analysis", "Goals, home and away", func(): root("hub", {"kind": "analysis", "grp": "club"})))
-		a.append(_row("shield", "Club Records", "Your record and top scorers", func(): root("hub", {"kind": "identity", "grp": "club"})))
-		a.append(_row("building", "Club City", "Stadium %s" % G.OPS._thousands(G.OPS.capacity(c)), func(): root("campus" if G.settings.get("lowgfx", false) else "city3d")))
+		a.append(_row("shirt", "Squad", "%d players · %s in the purse" % [c.players.size(), G.money(c.purse)], func(): root("squad", {"tab": 0})))
+		a.append(_row("layout-grid", "Playing XI", "Eleven, batting order, Super Subs", func(): root("squad", {"tab": 1})))
+		a.append(_row("stethoscope", "Medical", "%d injured" % inj if inj > 0 else "All fit", func(): root("squad", {"tab": 2})))
+		a.append(_row("file-text", "Contracts", "%d ending this season" % ending, func(): root("retain")))
+		a.append(_row("calendar", "Fixtures", "Next: %s" % s.clubs[f.a if f.h == c.id else f.h].short if f != null else "No match scheduled", func(): root("fixtures")))
+		a.append(_row("wallet", "Finances", "%s in the bank" % G.money(c.balance), func(): root("finances")))
+		a.append(_row("building", "Club City", "%s seats · facilities" % G._thousands(G.capacity(c)), func(): root("club")))
+		a.append(_row("graduation-cap", "Academy", "%d prospect%s" % [c.get("prospects", []).size(), "" if c.get("prospects", []).size() == 1 else "s"], func(): root("club", {"tab": 1})))
 	elif key == "manager":
-		a.append(_row("user", "Manager Profile", s.user.name, func(): root("board")))
-		a.append(_row("target", "Board Confidence", "%d%% · %s" % [int(s.user.conf), s.user.obj.text], func(): root("board")))
-		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("trophies")))
-		a.append(_row("briefcase", "Jobs", "%d club%s interested" % [s.user.jobs.size(), "" if s.user.jobs.size() == 1 else "s"], func(): root("jobs")))
-		a.append(_row("megaphone", "Social", "%s followers" % G.OPS._thousands(G.SOC.data().followers), func(): root("social", {"grp": "manager"})))
-		a.append(_row("file-text", "My Contract", "%s a week" % G.money(G.OPS.salary()), func(): root("hub", {"kind": "contract", "grp": "manager"})))
-		a.append(_row("scroll-text", "Career Timeline", "%d season%s" % [s.history.size(), "" if s.history.size() == 1 else "s"], func(): root("hub", {"kind": "timeline", "grp": "manager"})))
-		a.append(_row("book-open", "Philosophy", "Your club identity", func(): root("hub", {"kind": "philosophy", "grp": "manager"})))
-		a.append(_row("circle-question-mark", "Board Request", "Ask for backing", func(): root("hub", {"kind": "request", "grp": "manager"})))
-		a.append(_row("info", "Game Status", G.fmt_date(s.day, true), func(): root("hub", {"kind": "status", "grp": "manager"})))
+		a.append(_row("user", "Owner", "%d%% confidence · %s" % [int(s.user.conf), s.user.goal.get("text", "No goal yet")], func(): root("owner")))
+		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("history")))
+		a.append(_row("briefcase", "Jobs", "%d franchise%s interested" % [s.user.jobs.size(), "" if s.user.jobs.size() == 1 else "s"], func(): root("jobs")))
 	elif key == "world":
-		a.append(_row("list-ordered", "Club Division", "%s in the %s" % [G.LG.ordinal(G.LG.position(c.id)), s.leagues[c.lg].name], func(): root("table", {"lg": c.lg})))
-		a.append(_row("trophy", "Cups & Continental", "%d competitions" % G.CP.club_comps(c.id).size(), func(): root("comps")))
-		a.append(_row("globe", "World Leagues", "Every league, five continents", func(): root("worldmap", {"grp": "world"})))
-		G.IT.ensure()
-		a.append(_row("trophy", "International", ("%s live" % s.intl.live[0].name) if s.intl.live.size() > 0 else "World Cup, Euros, Copa América", func(): root("intl", {"grp": "world"})))
-		for nat in NATIONS:
-			for i in s.leagues.size():
-				var l = s.leagues[i]
-				if l.get("country", "") == nat and int(l.get("tier", 1)) == 1:
-					var lid = i
-					a.append(_row("", nat, l.name, func(): root("table", {"lg": lid}), nat))
-					break
-		a.append(_row("arrow-left-right", "Transfer Centre", "%d deals this season" % s.tx_log.size(), func(): root("hub", {"kind": "tcentre", "grp": "world"})))
-		a.append(_row("award", "Awards", "Golden boot and more", func(): root("hub", {"kind": "awards", "grp": "world"})))
-		a.append(_row("goal", "Live Scores", "Latest league results", func(): root("hub", {"kind": "scores", "grp": "world"})))
-		a.append(_row("swords", "Manager Watch", "Hot seats, rivals, sackings", func(): root("managers", {"grp": "world"})))
-		a.append(_row("list", "League Standards", "Leagues ranked", func(): root("hub", {"kind": "standards", "grp": "world"})))
-		a.append(_row("chart-bar", "Player Stats", "Scorers, assists, ratings", func(): root("stats", {"lg": c.lg})))
-		a.append(_row("award", "Team of the Week", "The best eleven of the last seven days", func(): root("lists", {"kind": "totw", "grp": "world"})))
-		a.append(_row("crown", "Top 50 Players", "Best in the world", func(): root("search", {"list": "top50", "grp": "world"})))
-		a.append(_row("sparkles", "Wonderkids", "Best aged 21 or under", func(): root("search", {"list": "wonderkids", "grp": "world"})))
-		a.append(_row("trending-up", "Risers", "Climbing fastest this season", func(): root("search", {"list": "risers", "grp": "world"})))
+		a.append(_row("list-ordered", "Points Table", "%s in the %s" % [G.SN.ordinal(G.SN.position(c.id)), lg.name], func(): root("table", {"lg": c.lg})))
+		for L in s.leagues:
+			if L.id != c.lg:
+				var lid = L.id
+				a.append(_row("", L.name, "%s · tier %d" % [L.country, L.tier], func(): root("table", {"lg": lid}), L.country))
+		a.append(_row("chart-bar", "Leaders", "Most runs, most wickets", func(): root("stats", {"lg": c.lg})))
 	elif key == "search":
+		a.append(_row("hammer", "Auction", ("Live now" if s.auction != null else ("On %s" % G.short_date(G.SN.auction_day(lg)) if not lg.auction_done else "Done for %d" % s.year)), func(): root("auction")))
 		a.append(_row("search", "Player Search", "Every player, sortable", func(): root("search")))
-		a.append(_row("clipboard-list", "Staff Search", "Coaches, physios, scouts", func(): root("staffsearch", {"grp": "search"})))
-		a.append(_row("handshake", "Transfer Market", "Offers, shortlist, your deals", func(): root("transfers")))
-		G.SN.ensure()
-		a.append(_row("binoculars", "Scouting", "%d scout%s · %d out · %d reports" % [G.SN.scouts().size(), "" if G.SN.scouts().size() == 1 else "s", s.sn.missions.size(), s.sn.reports.size()], func(): root("scoutnet", {"grp": "search"})))
-		a.append(_row("tags", "Bargains", "Good players, low prices", func(): root("search", {"list": "bargains", "grp": "search"})))
-		a.append(_row("clock", "Expiring Contracts", "Out of contract in June", func(): root("search", {"list": "expiring", "grp": "search"})))
-		a.append(_row("users", "Free Agents", "Available now", func(): root("search", {"list": "free", "grp": "search"})))
-		a.append(_row("flag", "Transfer Listed", "Clubs want to sell", func(): root("search", {"list": "listed", "grp": "search"})))
-		a.append(_row("target", "Role Finder", "Players for your roles", func(): root("hub", {"kind": "rolefinder", "grp": "search"})))
-		a.append(_row("shield", "Find Club", "Search every club", func(): root("hub", {"kind": "findclub", "grp": "search"})))
-		a.append(_row("briefcase", "Jobs", "Clubs interested in you", func(): root("jobs")))
+		a.append(_row("users", "Auction Pool", "%d unsigned players" % s.pool.size(), func(): root("search", {"list": "pool", "grp": "search"})))
 	elif key == "options":
-		a.append(_row("save", "Save Game", "Autosave is on" if G.settings.get("autosave", true) else "Autosave off: last saved %s" % G.fmt_date(int(s.user.get("last_save", s.day))).substr(4), func():
+		a.append(_row("save", "Save Game", "Autosave is on" if G.settings.get("autosave", true) else "Autosave off", func():
 			G.save_game()
 			close_menu()
 			UI.toast("Game saved", UI.GREEN)))
 		a.append(_row("settings", "Settings", "Sound, soundtrack, skins", func(): root("settings", {"grp": "options"})))
-		a.append(_row("award", "Achievements", "Career milestones", func(): root("hub", {"kind": "achieve", "grp": "options"})))
-		a.append(_row("play", "Season Documentary", "Your season, replayed", func(): root("hub", {"kind": "doc", "grp": "options"})))
-		a.append(_row("crown", "Hall of Fame", "Honours and scrapbook", func(): root("hub", {"kind": "fame", "grp": "options"})))
-		a.append(_row("pencil", "Editor", "On" if G.settings.get("editor", false) else "Off", func(): root("hub", {"kind": "editor", "grp": "options"})))
-		a.append(_row("book-open", "Manual", "How to play", func(): root("hub", {"kind": "manual", "grp": "options"})))
 		a.append(_row("log-out", "Exit to Menu", "Saves first" if G.settings.get("autosave", true) else "Save or leave without saving", func():
 			close_menu()
 			exit_prompt()))
@@ -1065,15 +853,11 @@ func menu_items(key: String) -> Array:
 
 # Menu layout: headings with the rows under them, "|" starts the second column. Rows not named land in the last group.
 const MENU_GROUPS = {
-	"club": [["Squad", ["First Team", "Youth & Reserves", "Youth Academy", "Tactics", "Loan Watch"]], ["Players", ["Development Hub", "Medical Centre", "Contracts", "Dressing Room", "Staff"]], "|",
-		["Club", ["Kit & Sponsors", "Finances", "Club City", "Fans", "Club Records"]], ["Season", ["Calendar", "Fixtures", "Tactical Plans", "Team Report", "Match Analysis"]]],
-	"manager": [["Job", ["Manager Profile", "Board Confidence", "My Contract", "Board Request", "Jobs", "Philosophy"]], "|",
-		["Media", ["Social"]], ["Career", ["Trophy Cabinet", "Career Timeline", "Game Status"]]],
-	"world": [["Competitions", ["Club Division", "Cups & Continental", "World Leagues", "International"]], ["Leagues", []], "|",
-		["News", ["Live Scores", "Transfer Centre", "Manager Watch", "League Standards"]], ["Best players", ["Player Stats", "Team of the Week", "Awards", "Top 50 Players", "Wonderkids", "Risers"]]],
-	"search": [["Find", ["Player Search", "Staff Search", "Role Finder", "Find Club", "Scouting"]], ["Deals", ["Transfer Market", "Jobs"]], "|",
-		["Quick lists", ["Bargains", "Free Agents", "Transfer Listed", "Expiring Contracts"]]],
-	"options": [["Game", ["Save Game", "Settings", "Manual", "Editor", "Exit to Menu"]], "|", ["Your story", ["Achievements", "Season Documentary", "Hall of Fame"]]],
+	"club": [["Team", ["Squad", "Playing XI", "Medical", "Contracts"]], "|", ["Franchise", ["Fixtures", "Finances", "Club City", "Academy"]]],
+	"manager": [["Career", ["Owner", "Trophy Cabinet", "Jobs"]]],
+	"world": [["Your league", ["Points Table", "Leaders"]], "|", ["Other leagues", []]],
+	"search": [["Players", ["Auction", "Player Search", "Auction Pool"]]],
+	"options": [["Game", ["Save Game", "Settings", "Exit to Menu"]]],
 }
 
 
@@ -1141,7 +925,7 @@ func open_menu(key: String):
 	var head = UI.hb(12)
 	head.add_child(UI.badge(G.uc(), 36))
 	head.add_child(UI.lbl(G.uc().name, 22, UI.TEXT, "bold"))
-	head.add_child(UI.caps({"club": "Club", "manager": "Manager", "world": "World", "search": "Market", "options": "Options"}[key], 17, UI.accent))
+	head.add_child(UI.caps({"club": "Franchise", "manager": "Career", "world": "Leagues", "search": "Players", "options": "Options"}[key], 17, UI.accent))
 	v.add_child(UI.margin(head, 18, 8, 18, 6))
 	v.add_child(UI.divider())
 	var ch = UI.hb(0)

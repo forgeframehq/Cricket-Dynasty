@@ -1,18 +1,14 @@
 extends Control
-# Club badge built at runtime from original artwork (assets/badges: 80 emblems, 8 shapes): a white rim, the shape
-# filled in the club's colours in one of three layouts, and an emblem. Shape, layout and emblem come from a hash of
-# the club's name, so a club keeps its badge in every career. No real crests are used, and an emblem that is a
-# famous club's signature (Wolves' wolf, Leicester's fox...) is never given to that club.
+# Franchise badge built at runtime from original artwork (assets/badges: 80 emblems, 8 shapes): a white rim, the
+# shape filled in the franchise colours in one of three layouts, and an emblem. Shape, layout and emblem come from a
+# hash of the franchise's name, so it keeps its badge in every career.
 
 const N_EMB = 80
 const N_SHAPE = 8
 const CIRCLE = 2
 const RING = 3
 const DIAMOND = 4
-# emblem index -> clubs that must not get it
-const AVOID = {1: ["Chelsea", "Aston Villa"], 2: ["Crystal Palace", "Lazio", "Benfica", "Eintracht"], 3: ["Crystal Palace", "Lazio", "Benfica", "Eintracht"],
-	4: ["Wolverhampton", "Roma"], 5: ["Torino"], 7: ["Stuttgart"], 8: ["Porto"], 11: ["Leicester"], 13: ["Sheffield Wednesday"], 14: ["Tottenham"], 15: ["Swansea"], 32: ["West Ham"],
-	40: ["Hull City"], 43: ["Derby County"], 45: ["Coventry"], 52: ["Crystal Palace", "Lazio", "Benfica", "Eintracht"], 78: ["Brentford"]}
+const SKIP = [37]          # emblems never used (37 is a ball from another sport)
 
 static var _tex := {}
 # premium badges (big sizes only): 16 gold frames from Sudhi's ChatGPT sheets, assets/badges/frames/bf_NN_rim.png
@@ -48,16 +44,8 @@ static func pick(key: String) -> Array:
 	var s = h % N_SHAPE
 	var e = (h / N_SHAPE) % N_EMB
 	var l = (h / (N_SHAPE * N_EMB)) % 3
-	var guard = 0
-	while AVOID.has(e) and guard < 10:
-		var bad = false
-		for n in AVOID[e]:
-			if key.contains(n):
-				bad = true
-		if not bad:
-			break
+	if e in SKIP:
 		e = (e + 7) % N_EMB
-		guard += 1
 	return [s, e, l]
 
 

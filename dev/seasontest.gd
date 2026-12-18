@@ -1,0 +1,81 @@
+extends RefCounted
+# Headless career check: a new career, then N seasons of days with the user's matches and auction played
+# automatically. Prints tables, champions, squads, money and timings.
+# godot --headless --path . -- --seasontest [years=2] [club=0]
+
+const W = preload("res://scripts/world.gd")
+const AU = preload("res://scripts/auction.gd")
+const SN = preload("res://scripts/season.gd")
+
+
+func run(main):
+	var years = 2
+	var club = 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("years="): years = int(a.substr(6))
+		if a.begins_with("club="): club = int(a.substr(5))
+	var r = RandomNumberGenerator.new()
+	r.seed = 11
+	var w = W.new_world(r, 2027)
+	G.new_game({"name": "Test"}, w, club, 2027)
+	var s = G.s
+	var t0 = Time.get_ticks_msec()
+	var end_day = G.ymd(2027 + years, 1, 6)
+	var last_year = s.year
+	while s.day < end_day:
+		if s.auction != null:
+			AU.sim_rest(true)
+			AU.finish()
+			_report_auction()
+		var f = G.user_fixture_today()
+		if f != null:
+			G.play_fixture(f)
+		if s.review != null and s.day > G.ymd(s.year, 6, 3):
+			_report_season()
+			s.review = null
+			if s.user.sacked and not s.user.jobs.is_empty():
+				G.take_job(s.user.jobs[0])
+		G.advance_day()
+	print("%d years in %d ms" % [years, Time.get_ticks_msec() - t0])
+	var all = s.players.values().filter(func(p): return p.club >= 0)
+	all.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
+	for p in all.slice(0, 12):
+		print("  top: %s %d %s %s age %d (%s)" % [G.pfull(p), W.ovr(p), W.role_label(p), p.nat, G.age(p), s.leagues[s.clubs[p.club].lg].short])
+	var tot = 0.0
+	for p in all: tot += W.ovr(p)
+	print("  mean overall of signed players %.1f (%d)" % [tot / all.size(), all.size()])
+	var errs = G.errlog.snapshot() if G.errlog != null else []
+	print("errors logged: %d" % errs.size())
+	for e in errs.slice(0, 10):
+		print("  ", e)
+	main.get_tree().quit()
+
+
+func _report_auction():
+	var s = G.s
+	var c = G.uc()
+	print("-- auction done %s: user squad %d, purse left %s" % [G.fmt_date(s.day, true), c.players.size(), G.money(c.purse)])
+	for lg in s.leagues:
+		var sizes = []
+		var purses = []
+		for cid in lg.clubs:
+			sizes.append(s.clubs[cid].players.size())
+			purses.append(G.money(s.clubs[cid].purse))
+		print("   %s done=%s squads %s purses %s" % [lg.short, lg.auction_done, sizes, purses])
+
+
+func _report_season():
+	var s = G.s
+	print("==== season %d review ====" % s.year)
+	for lg in s.leagues:
+		var st = SN.standings(lg)
+		var line = []
+		for cid in st:
+			var t = lg.table[cid]
+			line.append("%s %d (%+.2f)" % [s.clubs[cid].short, t.pts, SN.nrr(t)])
+		var ch = lg.champions[-1] if not lg.champions.is_empty() else null
+		print("%s: %s | champion %s" % [lg.short, ", ".join(line), s.clubs[ch[1]].name if ch else "-"])
+	var aw = s.awards
+	for a in aw:
+		print("  %s: top bat %s %d runs, top bowl %s %d wkts, MVP %s" % [s.leagues[a.lg].short, G.pname(s.players[a.bat]), a.runs, G.pname(s.players[a.bowl]), a.wkts, G.pname(s.players[a.mvp])])
+	print("  user: %s finish %d, goal %s -> %s, conf %.0f, rep %.0f, sacked %s, balance %s, jobs %s" % [G.uc().name, s.review.finish, s.user.goal.get("text", ""), s.review.verdict, s.user.conf, s.user.rep, s.user.sacked, G.money(G.uc().balance), s.user.jobs])

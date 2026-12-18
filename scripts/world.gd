@@ -185,6 +185,10 @@ const SQUAD_PLAN = [["BAT", ""], ["BAT", ""], ["BAT", ""], ["BAT", ""], ["BAT", 
 	["BOWL", "pace"], ["BOWL", "spin"], ["BOWL", "spin"], ["BOWL", "spin"]]
 
 
+# the players each franchise keeps going into the first auction (the rest of the twenty-five places are bought)
+const CORE = [0, 1, 2, 3, 6, 8, 10, 12, 13, 14, 17, 18, 5, 11, 16]
+
+
 static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 	# -> {"leagues": [...], "clubs": [...], "players": {id: p}, "pool": [ids of unsigned players]}
 	var w = {"leagues": [], "clubs": [], "players": {}, "pool": [], "next_pid": 1}
@@ -214,7 +218,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 				c2 = NM.COLOURS[r.randi() % NM.COLOURS.size()]
 			var rep = TIER_Q[L.tier] + r.randf_range(-5, 5)
 			var c = {"id": cid, "name": "%s %s" % [city, nick], "city": city, "nick": nick, "short": _short(city, nick), "lg": li,
-				"col1": c1, "col2": c2, "rep": rep, "players": [], "purse": 0, "fans": 50.0,
+				"c1": c1, "c2": c2, "rep": rep, "players": [], "purse": 0, "fans": 50.0,
 				"ground": "%s %s" % [city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]], "fac": {"stadium": 1 + int(r.randi() % 2), "training": 1, "academy": 1, "medical": 1, "analytics": 1, "commercial": 1},
 				"budget": int(L.purse * 0.35), "pitch": ["flat", "balanced", "balanced", "green", "turning"][r.randi() % 5]}
 			if L.tier == 3:
@@ -223,11 +227,11 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 			w.clubs.append(c)
 			_fill_squad(w, c, lg, r, year)
 		w.leagues.append(lg)
-	# unsigned players for the auctions
-	for i in 120:
+	# unsigned players for the auctions: enough to fill every squad, with some left over
+	for i in 420:
 		var role = SQUAD_PLAN[r.randi() % SQUAD_PLAN.size()]
 		var nat = NM.pick_nat(r)
-		var q = r.randfn(58, 8)
+		var q = r.randfn(59, 9)
 		var p = make_player(r, w.next_pid, role[0], nat, q, year, role[1])
 		w.players[p.id] = p
 		w.next_pid += 1
@@ -247,6 +251,8 @@ static func _fill_squad(w: Dictionary, c: Dictionary, lg: Dictionary, r: RandomN
 	var want_os = lg.overseas_squad - 1 + r.randi() % 2
 	var home = lg.country
 	for i in SQUAD_PLAN.size():
+		if not i in CORE:
+			continue
 		var sp = SQUAD_PLAN[i]
 		var nat = home
 		var q = r.randfn(q0 - 3, 7)
@@ -266,7 +272,8 @@ static func _fill_squad(w: Dictionary, c: Dictionary, lg: Dictionary, r: RandomN
 		var p = make_player(r, w.next_pid, sp[0], nat, q, year, sp[1])
 		p.club = c.id
 		p.years = r.randi_range(1, 3)
-		p.price = int(value(p, year) * r.randf_range(0.7, 1.2) / 10000.0) * 10000
+		p["since"] = year - r.randi_range(0, 3)
+		p.price = max(20000, int(value(p, year) * league_factor(lg) * r.randf_range(0.7, 1.2) / 10000.0) * 10000)
 		w.players[p.id] = p
 		w.next_pid += 1
 		c.players.append(p.id)
@@ -275,6 +282,11 @@ static func _fill_squad(w: Dictionary, c: Dictionary, lg: Dictionary, r: RandomN
 	for pid in c.players:
 		spent += w.players[pid].price
 	c.purse = max(lg.purse - spent, int(lg.purse * 0.08))
+
+
+static func league_factor(lg: Dictionary) -> float:
+	# prices in a smaller league are a fraction of the big league's
+	return pow(float(lg.purse) / 14000000.0, 0.85)
 
 
 static func overseas(p: Dictionary, lg: Dictionary) -> bool:
