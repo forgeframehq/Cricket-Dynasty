@@ -30,6 +30,7 @@ var l_bat: VBoxContainer
 var l_over: HBoxContainer
 var l_need: Label
 var need_box: Control
+var foot: VBoxContainer = null
 var feed: VBoxContainer
 
 
@@ -205,9 +206,17 @@ func _live():
 	lp.add_child(lv)
 	h.add_child(lp)
 	# right: controls at a break, commentary while playing
-	var rp = pane(0, 8)
-	h.add_child(rp[0])
-	var r = rp[1]
+	# the plan scrolls; the play buttons stay pinned at the bottom
+	var rpp = UI.panel(Color(1, 1, 1, 0.045), 18, 22, 14)
+	rpp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rpp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var rov = UI.vb(8)
+	var r = UI.vb(8)
+	rov.add_child(UI.scroll(r))
+	foot = UI.vb(6)
+	rov.add_child(foot)
+	rpp.add_child(rov)
+	h.add_child(rpp)
 	if running:
 		_feed_panel(r)
 	elif m.pending != null:
@@ -400,8 +409,7 @@ func _controls(r: VBoxContainer):
 		_bat_controls(r, inn, t)
 	else:
 		_bowl_controls(r, inn, t)
-	r.add_child(UI.divider())
-	_play_buttons(r, inn)
+	_play_buttons(foot if foot != null and is_instance_valid(foot) else r, inn)
 
 
 func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
@@ -493,11 +501,11 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		chosen = -1
 	r.add_child(MN.tag("Bowler", UI.GOLD, 16))
 	var g = GridContainer.new()
-	g.columns = 4
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 8)
 	var opts = t.xi.filter(func(pid): return G.s.players[pid].style != "" or inn.bowling.has(pid))
 	opts.sort_custom(func(a, b): return m.bowl_skill(G.s.players[a], m.phase(m.over_no())) > m.bowl_skill(G.s.players[b], m.phase(m.over_no())))
+	g.columns = 4 if opts.size() <= 8 else 5
 	var striker_p = G.s.players.get(inn.striker, null)
 	var cond = G.conditions(f)
 	for pid in opts:
