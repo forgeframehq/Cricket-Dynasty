@@ -1,0 +1,113 @@
+extends RefCounted
+# Cricket widgets shared by the screens: player rows, fixture lines, mini tables.
+
+const W = preload("res://scripts/world.gd")
+const SN = preload("res://scripts/season.gd")
+
+const ROLE_COL = {"OPN": "38bdf8", "ANC": "60a5fa", "FIN": "f472b6", "WK": "a78bfa", "AR-P": "34d399", "AR-S": "2dd4bf", "PACE": "f87171", "SPIN": "fbbf24"}
+
+
+static func role_chip(p: Dictionary, size := 14) -> Control:
+	var rl = W.role_label(p)
+	var c = Color(ROLE_COL.get(rl, "8b9bbd"))
+	return UI.chip(rl, Color(c, 0.16), c, size, int(size * 3.6))
+
+
+static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
+	# a player in one line: flag, name, role, age, overall, then any extra cells
+	var r = UI.panel(Color(UI.accent, 0.16) if hi else Color(1, 1, 1, 0.03), 10, 10, 5, UI.LINE)
+	var h = UI.hb(10)
+	h.add_child(UI.flag(p.nat, 26))
+	var nv = UI.vb(-5)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nm = "%s %s" % [p.fn, p.ln]
+	nv.add_child(UI.lbl_fill(nm, 20, UI.TEXT, "semi"))
+	var sub = "%d · %s" % [G.age(p), W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))]
+	if p.inj > 0:
+		sub = "Injured, %d days" % p.inj
+	nv.add_child(UI.lbl_fill(sub, 14, UI.RED if p.inj > 0 else UI.MUTED))
+	h.add_child(nv)
+	for c in right:
+		if c is Control:
+			h.add_child(c)
+		else:
+			h.add_child(UI.lbl(str(c), 17, UI.MUTED, "cond"))
+	h.add_child(role_chip(p))
+	h.add_child(UI.ovr(W.ovr(p), 18))
+	r.add_child(h)
+	if cb.is_valid():
+		UI.tap(r, cb)
+	return r
+
+
+static func open_player(pid: int):
+	UI.main.open("player", {"pid": pid})
+
+
+static func opp(f: Dictionary, cid: int) -> int:
+	return f.a if f.h == cid else f.h
+
+
+static func won(f: Dictionary, cid: int) -> bool:
+	return f.res != null and f.res.win_cid == cid
+
+
+static func score_of(f: Dictionary, cid: int) -> String:
+	if f.res == null:
+		return ""
+	var k = 0 if f.h == cid else 1
+	var sc = f.res.scores[k]
+	return "%d/%d" % [sc[0], sc[1]]
+
+
+static func fx_row(f: Dictionary, cid: int, cb := Callable()) -> PanelContainer:
+	var s = G.s
+	var o = s.clubs[opp(f, cid)]
+	var r = UI.panel(Color(1, 1, 1, 0.03), 10, 10, 6, UI.LINE)
+	var h = UI.hb(10)
+	var dl = UI.lbl(G.short_date(f.day), 16, UI.MUTED, "cond")
+	dl.custom_minimum_size = Vector2(70, 0)
+	h.add_child(dl)
+	h.add_child(UI.badge(o, 30))
+	var tv = UI.vb(-5)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(UI.lbl_fill(("%s · " % f.stage if f.stage != "" else "") + o.name, 19, UI.TEXT, "semi"))
+	tv.add_child(UI.lbl_fill("Home" if f.h == cid else "Away at %s" % o.ground, 14, UI.MUTED))
+	h.add_child(tv)
+	if f.res != null:
+		h.add_child(UI.lbl("%s v %s" % [score_of(f, cid), score_of(f, o.id)], 17, UI.TEXT, "cond"))
+		var w = won(f, cid)
+		h.add_child(UI.chip("W" if w else "L", Color(UI.GREEN if w else UI.RED, 0.18), UI.GREEN if w else UI.RED, 16, 34))
+	r.add_child(h)
+	if cb.is_valid():
+		UI.tap(r, cb)
+	elif f.res != null:
+		var ff = f
+		UI.tap(r, func(): UI.main.open("match", {"fx": ff, "view": true}))
+	return r
+
+
+static func table_rows(v: VBoxContainer, lg: Dictionary, compact := false):
+	var w = [30, 0, -40, -40, -40, -66, -50] if not compact else [26, 0, -34, -34, -60, -44]
+	var head = ["#", "Team", "P", "W", "L", "NRR", "Pts"] if not compact else ["#", "Team", "P", "W", "NRR", "Pts"]
+	v.add_child(UI.trow(head, w, {"head": true}))
+	var st = SN.standings(lg)
+	for i in st.size():
+		var cid = st[i]
+		var t = lg.table[cid]
+		var c = G.s.clubs[cid]
+		var nm = UI.hb(8)
+		nm.add_child(UI.badge(c, 24))
+		nm.add_child(UI.lbl_fill(c.short if compact else c.name, 18, UI.TEXT, "semi"))
+		var n = SN.nrr(t)
+		var ns = ("+" if n >= 0 else "") + "%.2f" % n
+		var cells = [str(i + 1), nm, str(t.p), str(t.w), str(t.l), ns, str(t.pts)] if not compact else [str(i + 1), nm, str(t.p), str(t.w), ns, str(t.pts)]
+		var id = cid
+		v.add_child(UI.trow(cells, w, {"hi": cid == G.s.user.club, "alt": i < 4, "cols": {0: UI.GREEN if i < 4 else UI.MUTED}, "tap": func(): UI.main.open("clubview", {"cid": id})}))
+
+
+static func mini_bar(frac: float, col: Color, w := 120.0) -> Control:
+	var b = UI.bar(frac, col, 8)
+	b.custom_minimum_size = Vector2(w, 8)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b

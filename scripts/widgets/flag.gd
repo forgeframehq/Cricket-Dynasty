@@ -36,6 +36,7 @@ const F = {
 	"Israel": ["h3", "ffffff", "0038b8", "ffffff"], "Kosovo": ["plain", "244aa5", "dot", "d0a650"],
 	"Georgia": ["cross", "ffffff", "ff0000"], "Montenegro": ["plain", "c40308", "dot", "d3ae3b"],
 	"North Macedonia": ["plain", "d20000", "dot", "ffe600"], "Luxembourg": ["h3", "ed2939", "ffffff", "00a1de"],
+	"Pakistan": ["pk", "01411c", "ffffff"], "Nepal": ["np", "dc143c", "003893"], "West Indies": ["wi", "7b1e2e", "f2c14e"],
 	"Azerbaijan": ["h3", "00b5e2", "ef3340", "509e2f"], "Cyprus": ["plain", "ffffff", "dot", "d57800"],
 }
 var nat := ""
@@ -111,6 +112,30 @@ func _draw():
 		draw_rect(Rect2(0, 0, w, h), Color(c[0]))
 		draw_rect(Rect2(w * 0.3, 0, h * 0.2, h), Color(c[1]))
 		draw_rect(Rect2(0, h * 0.4, w, h * 0.2), Color(c[1]))
+	elif k == "pk":
+		draw_rect(Rect2(0, 0, w * 0.25, h), Color(c[1]))
+		draw_rect(Rect2(w * 0.25, 0, w * 0.75, h), Color(c[0]))
+		var cc = Vector2(w * 0.62, h * 0.5)
+		draw_circle(cc, h * 0.28, Color(c[1]))
+		draw_circle(cc + Vector2(h * 0.09, -h * 0.07), h * 0.24, Color(c[0]))
+		draw_circle(cc + Vector2(h * 0.2, -h * 0.12), h * 0.07, Color(c[1]))
+		return
+	elif k == "np":
+		# two stacked pennants
+		draw_rect(Rect2(0, 0, w, h), Color("2a3550"))
+		var o = PackedVector2Array([Vector2(w * 0.2, h * 0.04), Vector2(w * 0.78, h * 0.46), Vector2(w * 0.38, h * 0.46), Vector2(w * 0.8, h * 0.96), Vector2(w * 0.2, h * 0.96)])
+		draw_colored_polygon(o, Color(c[1]))
+		var inner = PackedVector2Array([Vector2(w * 0.25, h * 0.14), Vector2(w * 0.66, h * 0.42), Vector2(w * 0.3, h * 0.42), Vector2(w * 0.68, h * 0.9), Vector2(w * 0.25, h * 0.9)])
+		draw_colored_polygon(inner, Color(c[0]))
+		return
+	elif k == "wi":
+		# a maroon plate with a setting sun over a palm-green island
+		draw_rect(Rect2(0, 0, w, h), Color(c[0]))
+		draw_circle(Vector2(w * 0.5, h * 0.55), h * 0.26, Color(c[1]))
+		draw_rect(Rect2(0, h * 0.62, w, h * 0.38), Color(c[0]))
+		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.2, h * 0.8), Vector2(w * 0.5, h * 0.6), Vector2(w * 0.8, h * 0.8)]), Color("2e8b57"))
+		draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.35), false, 1.0)
+		return
 	elif k == "saltire":
 		draw_rect(Rect2(0, 0, w, h), Color(c[0]))
 		draw_line(Vector2(0, 0), Vector2(w, h), Color(c[1]), h * 0.18)

@@ -1,5 +1,7 @@
 extends "res://scripts/screens/screen.gd"
-# Title screen: stadium at night, continue / new / load.
+# Title screen: a floodlit ground, continue / new / load.
+
+const GROUND = preload("res://scripts/widgets/ground.gd")
 
 var art: TextureRect
 var song_box: VBoxContainer = null
@@ -12,51 +14,20 @@ func build():
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.clip_contents = true
 	body.add_child(holder)
-	# background scene if one is supplied, otherwise the stadium art on the right
-	if ResourceLoader.exists("res://assets/scenes/title.jpg"):
-		# the picture hangs off the screen itself, not the inset content, so it runs under the camera cut-out
-		if has_node("title_bg"):
-			get_node("title_bg").queue_free()
-		var full = Control.new()
-		full.name = "title_bg"
-		full.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		add_child(full)
-		move_child(full, 0)
-		var bg = TextureRect.new()
-		bg.texture = load("res://assets/scenes/title.jpg")
-		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		full.add_child(bg)
-		var shade = TextureRect.new()
-		var g = Gradient.new()
-		g.set_color(0, Color(0.02, 0.03, 0.06, 0.94))
-		g.set_color(1, Color(0.02, 0.03, 0.06, 0.0))
-		var gt = GradientTexture2D.new()
-		gt.gradient = g
-		gt.fill_to = Vector2(0.75, 0)
-		shade.texture = gt
-		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		shade.stretch_mode = TextureRect.STRETCH_SCALE
-		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		full.add_child(shade)
-	else:
-		var box = CenterContainer.new()
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		box.offset_left = 520
-		holder.add_child(box)
-		art = TextureRect.new()
-		art.texture = load("res://assets/iso/stadium_level_5.png")
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.modulate = Color(0.78, 0.84, 1.0)
-		art.custom_minimum_size = Vector2(600, 600)
-		box.add_child(art)
+	# a floodlit ground drawn in code, on the right
+	var box = Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 560
+	box.offset_top = 24
+	box.offset_bottom = -24
+	box.offset_right = -380
+	holder.add_child(box)
+	var gr = GROUND.new()
+	gr.mode = "title"
+	gr.c1 = UI.accent
+	gr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.add_child(gr)
 	# left column
 	var v = UI.vb(0)
 	v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
@@ -65,20 +36,11 @@ func build():
 	v.offset_top = 20
 	v.offset_bottom = -16
 	holder.add_child(v)
-	if ResourceLoader.exists("res://assets/wordmark.png"):
-		var wm = TextureRect.new()
-		wm.texture = load("res://assets/wordmark.png")
-		wm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		wm.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		wm.custom_minimum_size = Vector2(500, 185)
-		wm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(wm)
-	else:
-		var t = UI.vb(-30)
-		t.add_child(UI.lbl("FOOTBALL", 92, UI.TEXT, "xbold"))
-		t.add_child(UI.lbl("DYNASTY", 92, UI.GOLD, "xbold"))
-		v.add_child(t)
-	v.add_child(UI.caps("Career manager  ·  Season 2026/27", 22, UI.MUTED))
+	var t = UI.vb(-30)
+	t.add_child(UI.lbl("CRICKET", 92, UI.TEXT, "xbold"))
+	t.add_child(UI.lbl("DYNASTY", 92, UI.GOLD, "xbold"))
+	v.add_child(t)
+	v.add_child(UI.caps("T20 franchise manager", 22, UI.MUTED))
 	v.add_child(UI.sp())
 	var newest = -1
 	var newest_t = 0
@@ -104,7 +66,7 @@ func build():
 		UI.tap(cp, func(): _continue(idx), true)
 		v.add_child(cp)
 		v.add_child(UI.sp(0, 10))
-	v.add_child(_item("New Career", "plus", "Take charge of any club", _new))
+	v.add_child(_item("New Career", "plus", "Take charge of a T20 franchise", _new))
 	if newest >= 0:
 		v.add_child(UI.sp(0, 10))
 		v.add_child(_item("Load Career", "save", "Three save slots", _load))
@@ -113,9 +75,6 @@ func build():
 	v.add_child(UI.sp(0, 16))
 	v.add_child(UI.lbl("v%s · personal build · not for distribution" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
 	_soundtrack(holder)
-	if not G.ui.get("sting", false):
-		G.ui["sting"] = true
-		UI.sfx("sting_start", -10.0)
 
 
 func _soundtrack(holder: Control):
