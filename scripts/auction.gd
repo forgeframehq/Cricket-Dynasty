@@ -59,6 +59,8 @@ static func can_buy(c: Dictionary, p: Dictionary) -> String:
 	var lg = G.s.leagues[c.lg]
 	if c.players.size() >= G.SQUAD_MAX:
 		return "Squad full (%d)" % G.SQUAD_MAX
+	if lg.country == "India" and p.nat == "Pakistan":
+		return "Not eligible in this league"      # as in the real Indian league
 	if W.overseas(p, lg) and counts(c).os >= lg.overseas_squad:
 		return "No overseas places left (%d)" % lg.overseas_squad
 	return ""

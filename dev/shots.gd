@@ -77,17 +77,18 @@ func run(m):
 	await snap("owner_jan")
 	# to the auction
 	var s = G.s
-	while s.auction == null and s.day < G.ymd(s.year, 6, 1):
+	while s.auction == null and not G.ul().auction_done and s.day < G.ymd(s.year, 6, 1):
 		G.advance_day()
-	main.root("auction")
-	await snap("auction_lot", 1.0)
-	var au = top()
-	au._bid()
-	await snap("auction_bid", 0.2)
-	await main.get_tree().create_timer(3.5).timeout
-	await snap("auction_later")
-	au.ticking = false
-	AU.sim_rest(true)
+	if s.auction != null:
+		main.root("auction")
+		await snap("auction_lot", 1.0)
+		var au = top()
+		au._bid()
+		await snap("auction_bid", 0.2)
+		await main.get_tree().create_timer(3.5).timeout
+		await snap("auction_later")
+		au.ticking = false
+		AU.sim_rest(true)
 	main.root("auction")
 	await snap("auction_done", 0.6)
 	main.root("squad")

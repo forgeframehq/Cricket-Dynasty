@@ -522,6 +522,8 @@ static func apply_stars(w: Dictionary, r: RandomNumberGenerator, year: int):
 			var p = w.players[pid]
 			if p.role != st.role or p.nat != st.nat:
 				continue
+			if st.nat == "Pakistan" and p.club >= 0 and lgs[p.club].country == "India":
+				continue
 			if kind != "" and (is_spin(p) != (kind == "spin")):
 				continue
 			var d = abs(float(ovr(p)) - st.q)
@@ -601,10 +603,14 @@ static func _fill_squad(w: Dictionary, c: Dictionary, lg: Dictionary, r: RandomN
 		# the best few slots are stars; overseas players are mostly in the strong slots
 		if i in [0, 1, 8, 12, 17] and overseas < want_os and r.randf() < 0.8:
 			nat = NM.pick_nat(r, home)
+			while home == "India" and nat == "Pakistan":
+				nat = NM.pick_nat(r, home)
 			q += 5
 			overseas += 1
 		elif overseas < want_os and r.randf() < 0.18:
 			nat = NM.pick_nat(r, home)
+			while home == "India" and nat == "Pakistan":
+				nat = NM.pick_nat(r, home)
 			q += 2
 			overseas += 1
 		elif nat == "West Indies" and r.randf() < 0.1:
