@@ -35,10 +35,10 @@ func build():
 		wp.add_child(wv)
 		UI.tap(wp, func(): UI.main.root("squad", {"tab": 1}))
 		v.add_child(wp)
-	var pros = c.get("prospects", [])
-	if not pros.is_empty():
+	var grads = s.pool.filter(func(pid): return s.players[pid].get("academy", -1) == c.id)
+	if not grads.is_empty() and not lg.auction_done:
 		var pp = UI.panel(Color(UI.GREEN, 0.1), 12, 12, 8, Color(UI.GREEN, 0.35))
-		pp.add_child(UI.wrap("%d academy prospect%s waiting for a decision" % [pros.size(), "" if pros.size() == 1 else "s"], 17, UI.GREEN))
+		pp.add_child(UI.wrap("%d academy graduate%s going into the auction. You have one academy match card." % [grads.size(), "" if grads.size() == 1 else "s"], 17, UI.GREEN))
 		UI.tap(pp, func(): UI.main.root("club", {"tab": 1}))
 		v.add_child(pp)
 	# recent results
@@ -64,7 +64,15 @@ func build():
 	var ob = UI.panel(Color(1, 1, 1, 0.03), 12, 12, 10, UI.LINE)
 	var ov = UI.vb(4)
 	ov.add_child(UI.caps("The owner", 16, UI.accent))
-	ov.add_child(UI.lbl_fill(u.goal.get("text", "Goal set on 1 March"), 20, UI.TEXT, "semi"))
+	var goals = u.get("goals", [])
+	if goals.is_empty():
+		ov.add_child(UI.lbl_fill("Goals set on 1 March", 19, UI.MUTED, "semi"))
+	for x in goals:
+		var gs = SN.goal_status(x)
+		var gr = UI.hb(6)
+		gr.add_child(UI.lbl_fill(x.text, 17, UI.TEXT, "semi"))
+		gr.add_child(UI.lbl(gs[1], 14, [UI.RED, UI.GREEN, UI.GOLD][gs[0]], "cond"))
+		ov.add_child(gr)
 	var cr = UI.hb(8)
 	cr.add_child(UI.lbl("Confidence", 15, UI.MUTED))
 	var bar = UI.bar(u.conf / 100.0, UI.cond_color(u.conf))
@@ -125,7 +133,7 @@ func _next_match(f: Dictionary) -> Control:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(info)
 	var venue = s.clubs[f.h]
-	var vl = UI.lbl("%s · %s pitch" % [venue.ground, venue.pitch], 15, UI.DIM)
+	var vl = UI.lbl("%s · %s pitch" % [venue.ground, W.PITCH_NAMES[venue.pitch].to_lower()], 15, UI.DIM)
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(vl)
 	if today:

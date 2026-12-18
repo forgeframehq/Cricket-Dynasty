@@ -5,12 +5,14 @@ extends "res://scripts/screens/screen.gd"
 const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const AU = preload("res://scripts/auction.gd")
+const SN = preload("res://scripts/season.gd")
 
 var ticking := false
 var calls := 0             # 0 open, 1 going once, 2 going twice, 3 sold
 var r := RandomNumberGenerator.new()
 var sold_note := ""
 var tick_id := 0
+var match_offer := false
 
 
 func build():
@@ -29,7 +31,8 @@ func build():
 	var lg = s.leagues[a.lg]
 	var c = G.uc()
 	var p = s.players[pid]
-	body.add_child(UI.topbar("%s auction" % lg.short, false, UI.chip("LOT %d OF %d" % [a.i + 1, a.lots.size()], Color(UI.GOLD, 0.16), UI.GOLD, 16)))
+	var lot_txt = ("DAY TWO · " if a.get("round2", false) else "") + "LOT %d OF %d" % [a.i + 1, a.lots.size()]
+	body.add_child(UI.topbar("%s auction" % lg.short, false, UI.chip(lot_txt, Color(UI.GOLD, 0.16), UI.GOLD, 16)))
 	var h = panes()
 	# ---- the lot
 	var lp = pane(0, 8)
@@ -46,12 +49,17 @@ func build():
 	tv.add_child(UI.lbl_fill(sub, 16, UI.BLUE if W.overseas(p, lg) else UI.MUTED))
 	top.add_child(tv)
 	top.add_child(CW.role_chip(p, 18))
-	top.add_child(UI.ovr(W.ovr(p), 30))
+	top.add_child(CW.ovr_chip(p, 30))
 	v.add_child(top)
 	var keys = ["bp", "bs", "pw", "tm"] if p.role in ["BAT", "WK"] else (["bw", "vr", "dt", "fd"] if p.role == "BOWL" else ["bp", "pw", "bw", "dt"])
 	var kr = UI.hb(8)
+	var kn = CW.known(p)
 	for kk in keys:
-		kr.add_child(UI.stat_tile(W.ATTR_NAMES[kk], str(p.a[kk]), UI.ovr_color(p.a[kk])))
+		kr.add_child(UI.stat_tile(W.ATTR_NAMES[kk], str(p.a[kk]) if kn else CW.range_text(p.a[kk], p), UI.ovr_color(p.a[kk]) if kn else UI.MUTED))
+	var ac = int(p.get("academy", -1))
+	if ac >= 0 and p.st.is_empty():
+		var acl = "YOUR ACADEMY GRADUATE · true ratings shown" if ac == c.id else "%s academy graduate · ratings are a guess" % s.clubs[ac].short
+		v.add_child(UI.lbl(acl, 16, UI.GREEN if ac == c.id else UI.MUTED, "semi"))
 	v.add_child(kr)
 	var tr = []
 	for t in p.traits:
@@ -81,6 +89,25 @@ func build():
 	else:
 		row.add_child(UI.lbl("No bids yet", 18, UI.MUTED))
 	bv.add_child(row)
+	if match_offer:
+		var mp = UI.panel(Color(UI.GREEN, 0.12), 12, 12, 10, Color(UI.GREEN, 0.5))
+		var mv = UI.vb(6)
+		mv.add_child(UI.wrap("Academy match card: %s want him for %s. Match the bid and he is yours? You have one card per auction." % [s.clubs[a.leader].short, G.money(a.price)], 18, UI.GREEN))
+		var mr = UI.hb(8)
+		var yb = UI.btn("Match %s" % G.money(a.price), func():
+			AU.use_match()
+			match_offer = false
+			_sell(), "gold", "", 54)
+		yb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mr.add_child(yb)
+		var nb2 = UI.btn("Let him go", func():
+			match_offer = false
+			_sell(), "secondary", "", 54)
+		nb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mr.add_child(nb2)
+		mv.add_child(mr)
+		mp.add_child(mv)
+		bv.add_child(mp)
 	var call = UI.lbl(["", "Going once…", "Going twice…", "SOLD"][min(calls, 3)], 20, UI.AMBER, "semi")
 	bv.add_child(call)
 	if sold_note != "":
@@ -90,7 +117,9 @@ func build():
 	var np = AU.next_price()
 	if why == "" and np > c.purse - AU.reserve(c):
 		why = "Not enough in the purse"
-	if a.leader == c.id:
+	if match_offer:
+		pass
+	elif a.leader == c.id:
 		var wb = UI.btn("You lead", func(): pass, "secondary", "", 62)
 		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		br.add_child(wb)
@@ -103,7 +132,7 @@ func build():
 		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nb.add_child(UI.wrap(why, 16, UI.MUTED))
 		br.add_child(nb)
-	if a.leader != c.id:
+	if a.leader != c.id and not match_offer:
 		var pb = UI.btn("Pass", _pass, "secondary", "", 62)
 		pb.custom_minimum_size.x = 150
 		br.add_child(pb)
@@ -154,7 +183,8 @@ func build():
 		ticking = false
 		AU.sim_rest(false)
 		refresh()), "ghost", "", 44))
-	_start_ticks()
+	if not match_offer:
+		_start_ticks()
 
 
 func _not_live():
@@ -167,7 +197,7 @@ func _not_live():
 	if lg.auction_done:
 		v.add_child(UI.lbl("The %s auction for %d is over." % [lg.short, G.s.year], 24, UI.TEXT, "semi"))
 	else:
-		v.add_child(UI.lbl("%s auction: %s" % [lg.name, G.fmt_date(G.SN.auction_day(lg), true)], 24, UI.TEXT, "semi"))
+		v.add_child(UI.lbl("%s auction: %s" % [lg.name, G.fmt_date(SN.auction_day(lg), true)], 24, UI.TEXT, "semi"))
 		v.add_child(UI.wrap("Decide which players to keep before then on the Contracts screen. Everyone else goes into the auction pool.", 18, UI.MUTED))
 		v.add_child(UI.btn("Contracts", func(): UI.main.root("retain"), "secondary", "", 50))
 	v.add_child(UI.btn("Auction pool", func(): UI.main.root("search", {"list": "pool"}), "secondary", "", 50))
@@ -198,6 +228,10 @@ func _pass():
 	# the others settle it between them
 	while AU.ai_step(r):
 		pass
+	if AU.can_match():
+		match_offer = true
+		refresh()
+		return
 	_sell()
 
 
@@ -238,6 +272,10 @@ func _ticks(id: int):
 			calls += 1
 			if calls >= 3:
 				ticking = false
+				if AU.can_match():
+					match_offer = true
+					refresh()
+					return
 				_sell()
 				return
 		ticking = false

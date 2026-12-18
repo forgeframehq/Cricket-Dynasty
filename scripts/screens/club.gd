@@ -35,7 +35,7 @@ func _facilities():
 	v.add_child(gr)
 	v.add_child(UI.lbl_fill(c.ground, 22, UI.TEXT, "semi"))
 	v.add_child(UI.kv("Seats", G._thousands(G.capacity(c)), UI.TEXT, 17))
-	v.add_child(UI.kv("Pitch", c.pitch.capitalize(), UI.TEXT, 17))
+	v.add_child(UI.kv("Pitch", W.PITCH_NAMES[c.pitch], UI.TEXT, 17))
 	v.add_child(UI.kv("Fans", "%d / 100" % int(c.fans), UI.TEXT, 17))
 	v.add_child(UI.kv("Bank", G.money(c.balance), UI.GREEN, 17))
 	if c.upgrade != null:
@@ -90,32 +90,19 @@ func _academy():
 	var lp = pane(0, 5)
 	h.add_child(lp[0])
 	var v = lp[1]
-	var pros = c.get("prospects", [])
-	v.add_child(UI.caps("Prospects", 15, UI.accent))
-	if pros.is_empty():
-		v.add_child(UI.wrap("The academy finds new local talent every October.", 17, UI.MUTED))
-	for pid in pros.duplicate():
+	var grads = s.pool.filter(func(pid): return s.players[pid].get("academy", -1) == c.id)
+	v.add_child(UI.caps("Graduates in the auction pool", 15, UI.accent))
+	if grads.is_empty():
+		v.add_child(UI.wrap("The academy turns out new local talent every October. Graduates go into the auction at the lowest base price.", 17, UI.MUTED))
+	for pid in grads:
 		var p = s.players[pid]
 		var id = pid
-		var sign = UI.chip("SIGN $20K", Color(UI.GREEN, 0.16), UI.GREEN, 13)
-		UI.tap(sign, func():
-			var err = G.sign_prospect(id)
-			if err != "":
-				UI.toast(err, UI.RED)
-			else:
-				UI.toast("%s signed for three seasons" % G.pname(p), UI.GREEN)
-			refresh(), true)
-		var rel = UI.chip("LET GO", Color(1, 1, 1, 0.06), UI.MUTED, 13)
-		UI.tap(rel, func():
-			c.prospects.erase(id)
-			s.pool.append(id)
-			refresh(), true)
-		v.add_child(CW.prow(p, func(): CW.open_player(id), ["pot %d" % p.pot, sign, rel]))
+		v.add_child(CW.prow(p, func(): CW.open_player(id), ["pot %d" % p.pot]))
 	var rp = pane(340, 6)
 	h.add_child(rp[0])
 	rp[1].add_child(UI.caps("Academy", 15, UI.accent))
 	rp[1].add_child(UI.kv("Level", str(c.fac.academy), UI.TEXT, 18))
-	rp[1].add_child(UI.wrap("A higher level finds more prospects with more potential. Unsigned prospects join the auction pool.", 15, UI.MUTED))
+	rp[1].add_child(UI.wrap("A higher level finds more graduates with more potential. You see their true ratings; other franchises only see a range. Once per auction you can use the academy match card: match the winning bid on one of your own graduates and keep him.", 15, UI.MUTED))
 	var young = c.players.map(func(pid): return s.players[pid]).filter(func(p): return G.age(p) <= 21)
 	if not young.is_empty():
 		rp[1].add_child(UI.caps("Young players in the squad", 14, UI.accent))

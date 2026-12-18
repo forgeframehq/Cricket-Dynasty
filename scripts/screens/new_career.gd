@@ -140,7 +140,7 @@ func _clubs(h: HBoxContainer):
 		var tv = UI.vb(-4)
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tv.add_child(UI.lbl_fill(c.name, 22, UI.TEXT, "semi"))
-		tv.add_child(UI.lbl_fill("%s · %s pitch" % [c.ground, c.pitch], 15, UI.MUTED))
+		tv.add_child(UI.lbl_fill("%s · %s pitch" % [c.ground, W.PITCH_NAMES[c.pitch].to_lower()], 15, UI.MUTED))
 		rh.add_child(tv)
 		rh.add_child(UI.ovr(int(_strength(c)), 20))
 		r.add_child(rh)

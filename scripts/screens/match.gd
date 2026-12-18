@@ -10,6 +10,7 @@ const E = preload("res://scripts/engine.gd")
 const GROUND = preload("res://scripts/widgets/ground.gd")
 
 const SPEEDS = [0.9, 0.45, 0.12]
+const PAR = {"flat": 192, "balanced": 174, "green": 162, "turning": 158, "slow": 152}
 const PHASE_NAME = {"pp": "Powerplay", "mid": "Middle overs", "death": "Death overs"}
 
 var f: Dictionary
@@ -85,14 +86,34 @@ func _pre():
 	var venue = s.clubs[f.h]
 	v2.add_child(UI.caps(f.stage if f.stage != "" else "League game %d" % f.round, 16, UI.accent))
 	v2.add_child(UI.lbl_fill(venue.ground, 22, UI.TEXT, "semi"))
-	v2.add_child(UI.kv("Pitch", venue.pitch.capitalize(), UI.TEXT, 18))
-	v2.add_child(UI.wrap({"flat": "Flat: good for batting, big totals.", "balanced": "Balanced: a fair contest.", "green": "Green: help for the seamers early on.", "turning": "Turning: the spinners will enjoy it."}.get(venue.pitch, ""), 15, UI.DIM))
+	var cond = G.conditions(f)
+	v2.add_child(UI.caps("Pitch report", 14, UI.accent))
+	v2.add_child(UI.kv("Pitch", W.PITCH_NAMES[cond.pitch], UI.TEXT, 18))
+	v2.add_child(UI.wrap(W.PITCH_NOTES[cond.pitch], 15, UI.DIM))
+	v2.add_child(UI.kv("Start", "Night game" if cond.night else "Afternoon", UI.TEXT, 18))
+	if cond.night:
+		v2.add_child(UI.kv("Dew", "Expected later on" if cond.dew else "Not expected", UI.BLUE if cond.dew else UI.TEXT, 18))
+	v2.add_child(UI.kv("Par score", str(PAR.get(cond.pitch, 170)), UI.TEXT, 18))
+	v2.add_child(UI.wrap(_toss_advice(cond), 15, UI.MUTED))
 	var probs = G.check_selection(s.clubs[s.user.club])
 	for p in probs:
 		v2.add_child(UI.wrap(p, 15, UI.AMBER))
 	v2.add_child(UI.btn("Edit the XI", func(): UI.main.open("squad", {"tab": 1}), "secondary", "", 50))
 	v2.add_child(UI.btn("Toss", _do_toss, "primary", "play", 56))
 	v2.add_child(UI.btn("Instant result", _instant, "ghost", "", 46))
+
+
+func _toss_advice(cond: Dictionary) -> String:
+	if cond.dew:
+		return "With dew coming, the ball will be wet and hard to grip in the second innings: chasing looks the better option."
+	match cond.pitch:
+		"turning", "slow":
+			return "The pitch will get slower and turn more as the match goes on: batting first and setting a total can pay."
+		"green":
+			return "The new ball should do a bit early on: bowling first makes sense."
+		"flat":
+			return "A flat pitch without much dew: most captains would still chase, knowing the target."
+	return "No strong reason either way. Most captains chase."
 
 
 func _new_engine():
@@ -126,7 +147,7 @@ func _toss_choice():
 	var v = pv[1]
 	v.add_child(UI.lbl("You won the toss.", 30, UI.TEXT, "xbold"))
 	var venue = G.s.clubs[f.h]
-	v.add_child(UI.wrap("%s pitch. Most sides choose to chase here%s." % [venue.pitch.capitalize(), "" if venue.pitch != "turning" else ", but on a turning pitch batting first can pay"], 19, UI.MUTED))
+	v.add_child(UI.wrap(_toss_advice(G.conditions(f)), 19, UI.MUTED))
 	var row = UI.hb(12)
 	var b1 = UI.btn("Bat first", func():
 		m.choose_toss(m.toss.winner == k)
@@ -329,10 +350,6 @@ func _controls(r: VBoxContainer):
 				UI.toast("Strategic timeout: your side gets a lift for the next over", UI.GREEN)
 				refresh(), true)
 		head.add_child(to)
-	if not m.sub_used[k] and not t.subs.is_empty() and not inn.get("so", false):
-		var ss = UI.chip("SUPER SUB", Color(1, 1, 1, 0.06), UI.TEXT, 15)
-		UI.tap(ss, _super_sub_sheet, true)
-		head.add_child(ss)
 	r.add_child(head)
 	if inn.get("so", false):
 		r.add_child(UI.wrap("The match is tied. Six balls each: three batters, one bowler. Most runs wins.", 17, UI.MUTED))
@@ -527,59 +544,9 @@ func _break_panel(r: VBoxContainer):
 	for pid in bws.slice(0, 2):
 		var b = first.bowling[pid]
 		r.add_child(UI.kv("%s %s" % [G.s.players[pid].fn[0], G.s.players[pid].ln], "%d/%d (%s)" % [b.w, b.r, m.overs_text(b.balls)], UI.MUTED, 17))
-	var other = 1 - k
-	if m.teams[other].has("subbed"):
-		var sb = m.teams[other].subbed
-		r.add_child(UI.wrap("%s used their Super Sub: %s in for %s." % [G.s.clubs[m.teams[other].cid].short, G.pname(G.s.players[sb[1]]), G.pname(G.s.players[sb[0]])], 16, UI.accent))
-	if not m.sub_used[k] and not _uteam().subs.is_empty():
-		r.add_child(UI.btn("Super Sub", _super_sub_sheet, "secondary", "", 48))
 	r.add_child(UI.btn("Start the second innings", func():
 		G.ui["break_seen"] = true
 		refresh(), "primary", "play", 54))
-
-
-func _super_sub_sheet():
-	var t = _uteam()
-	var inn = m.inns[m.cur]
-	UI.sheet("Super Sub", func(v):
-		v.add_child(UI.wrap("Swap one player in your XI for one of your subs, once a match. Players out in the middle cannot be swapped.", 17, UI.MUTED))
-		v.add_child(UI.caps("Bring on", 14, UI.accent))
-		var pick = {"in": -1}
-		var holder = UI.vb(4)
-		for pid in t.subs:
-			var p = G.s.players[pid]
-			var id = pid
-			holder.add_child(CW.prow(p, func():
-				pick["in"] = id
-				UI.close_sheet()
-				_sub_out_sheet(id)))
-		v.add_child(holder))
-
-
-func _sub_out_sheet(in_pid: int):
-	var t = _uteam()
-	var inn = m.inns[m.cur]
-	UI.sheet("Who goes off?", func(v):
-		for pid in t.xi:
-			if pid == inn.striker or pid == inn.non or pid == inn.bowler:
-				continue
-			if inn.card.has(pid) and inn.card[pid].out == false and _batting():
-				continue
-			var p = G.s.players[pid]
-			var id = pid
-			var extra = []
-			if inn.bowling.has(pid):
-				extra.append("%d ov bowled" % (inn.bowling[pid].balls / 6))
-			if inn.card.has(pid):
-				extra.append("%d runs" % inn.card[pid].r)
-			v.add_child(CW.prow(p, func():
-				var err = m.swap_sub(k, id, in_pid)
-				UI.close_sheet()
-				if err != "":
-					UI.toast(err, UI.RED)
-				else:
-					UI.toast("%s on for %s" % [G.pname(G.s.players[in_pid]), G.pname(p)], UI.GREEN)
-				refresh(), extra)))
 
 
 func _review_panel(r: VBoxContainer):

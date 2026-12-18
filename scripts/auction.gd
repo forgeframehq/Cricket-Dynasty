@@ -30,6 +30,8 @@ static func counts(c: Dictionary) -> Dictionary:
 
 
 static func base_price(p: Dictionary, lg: Dictionary) -> int:
+	if int(p.get("academy", -1)) >= 0 and p.st.is_empty():
+		return 20000          # academy graduates start at the lowest price
 	var v = G.value(p, lg)
 	var b = v * 0.35
 	var steps = [20000, 30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 750000, 1000000, 1500000, 2000000]
@@ -78,6 +80,9 @@ static func limit(c: Dictionary, p: Dictionary, r: RandomNumberGenerator) -> int
 	var slots_left = G.SQUAD_MAX - c.players.size()
 	if slots_left <= 3: need *= 0.8
 	var v = G.value(p, lg) * need * r.randf_range(0.75, 1.3)
+	var ac = int(p.get("academy", -1))
+	if ac >= 0 and ac != c.id and p.st.is_empty():
+		v *= r.randf_range(0.3, 0.9)      # someone else's graduate: they can only guess how good he is
 	# quality relative to the league: a bargain for a small league is a star there
 	var top = v
 	var spend = c.purse - reserve(c)
@@ -135,12 +140,25 @@ static func next_lot() -> bool:
 	# skip players already signed (by another league's auction or an earlier lot)
 	while a.i < a.lots.size() and s.players[a.lots[a.i]].club != -1:
 		a.i += 1
+	if a.i >= a.lots.size() and not a.get("round2", false):
+		# day two: the unsold players come back at a lower price
+		var back = a.unsold.filter(func(pid): return s.players[pid].club == -1)
+		a["round2"] = true
+		a["r2_start"] = a.lots.size()
+		a.unsold = []
+		a.lots.append_array(back)
+		if not back.is_empty():
+			a.log.push_front("Day two: %d unsold players come back cheaper" % back.size())
+		while a.i < a.lots.size() and s.players[a.lots[a.i]].club != -1:
+			a.i += 1
 	if a.i >= a.lots.size():
 		a.done = true
 		return false
 	var lg = s.leagues[a.lg]
 	var p = s.players[a.lots[a.i]]
 	a.base = base_price(p, lg)
+	if a.get("round2", false) and a.i >= a.get("r2_start", 0):
+		a.base = max(20000, int(a.base / 2 / 10000) * 10000)
 	a.price = a.base
 	a.leader = -1
 	a.max = {}
@@ -218,6 +236,26 @@ static func close_lot():
 		a.log.push_front("%s unsold" % G.pname(p))
 	if a.log.size() > 30:
 		a.log.resize(30)
+
+
+static func can_match() -> bool:
+	# the user's academy match card: once per auction, on the user's own graduate, when another franchise is winning
+	var s = G.s
+	var a = s.auction
+	var pid = lot_pid()
+	if pid < 0 or a.get("auto_user", false) or a.get("match_used", false):
+		return false
+	var p = s.players[pid]
+	var c = G.uc()
+	return int(p.get("academy", -1)) == c.id and a.leader >= 0 and a.leader != c.id and can_buy(c, p) == "" and a.price <= c.purse - reserve(c)
+
+
+static func use_match():
+	var a = G.s.auction
+	var other = G.s.clubs[a.leader].short
+	a.leader = G.uc().id
+	a["match_used"] = true
+	a.log.push_front("%s used the academy match card to beat %s" % [G.uc().short, other])
 
 
 static func resolve_quick():

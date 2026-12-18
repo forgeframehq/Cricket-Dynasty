@@ -19,6 +19,16 @@ func build():
 	h.add_child(lp[0])
 	var v = lp[1]
 	if not all:
+		var ws = s.get("intl", [])
+		if not ws.is_empty():
+			v.add_child(UI.caps("International windows", 14, UI.BLUE))
+			for w in ws:
+				var mine = []
+				for pid in c.players:
+					if s.players[pid].nat in w.nats and (pid in w.squads or (w.squads.is_empty() and not G.intl_for(pid).filter(func(x): return x.name == w.name).is_empty())):
+						mine.append(G.pname(s.players[pid]))
+				v.add_child(UI.wrap("%s to %s · %s%s" % [G.short_date(w.start), G.short_date(w.end), w.name, (" · away: " + ", ".join(mine)) if not mine.is_empty() else ""], 15, UI.BLUE if not mine.is_empty() else UI.DIM))
+			v.add_child(UI.sp(0, 4))
 		var fx = G.club_fixtures(c.id)
 		if fx.is_empty():
 			v.add_child(UI.lbl("The fixtures come out on 5 January.", 18, UI.MUTED))

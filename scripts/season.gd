@@ -220,29 +220,84 @@ static func squad_strength(cid: int) -> float:
 	return t / max(1, xi.xi.size())
 
 
+const OWNER_NAMES = {"win": "Win-now owner", "money": "Money-minded owner", "youth": "Youth-focused owner"}
+const OWNER_NOTES = {"win": "Wants trophies now and judges you on results.", "money": "Watches the books: don't lose money.", "youth": "Wants young players in the team."}
+
+
 static func set_goal():
+	# the owner's goals for the season: a finishing position from the squad's strength (one step higher for a
+	# win-now owner), and a second goal from the owner's personality
 	var s = G.s
 	var c = G.uc()
 	var lg = s.leagues[c.lg]
 	var ranks = lg.clubs.duplicate()
 	ranks.sort_custom(func(a, b): return squad_strength(a) > squad_strength(b))
 	var rk = ranks.find(c.id) + 1
-	var g = GOALS[4]
-	if rk <= 1: g = GOALS[0]
-	elif rk <= 2: g = GOALS[1]
-	elif rk <= 4: g = GOALS[2]
-	elif rk <= 6: g = GOALS[3]
+	var gi = 4
+	if rk <= 1: gi = 0
+	elif rk <= 2: gi = 1
+	elif rk <= 4: gi = 2
+	elif rk <= 6: gi = 3
+	var ow = str(c.get("owner", "win"))
+	if ow == "win":
+		gi = max(0, gi - 1) if rk <= 5 else gi
+	var g = GOALS[gi]
 	s.user.goal = {"key": g[0], "text": g[1], "need": g[2], "rank": rk, "year": s.year}
-	G.msg("The owner's goal: %s" % g[1].to_lower(), "The owner has looked at the squad (the %s strongest in the %s) and expects you to %s this season.\n\nMeet the goal and the owner's confidence grows. Miss it two seasons running and you will be out of a job." % [ordinal(rk), lg.name, g[1].to_lower()], "owner", null, true)
+	var goals = [{"kind": "finish", "text": g[1], "need": g[2]}]
+	match ow:
+		"money":
+			goals.append({"kind": "profit", "text": "Don't lose money this season", "start": int(c.get("bal_jan", c.balance))})
+		"youth":
+			goals.append({"kind": "youth", "text": "Play youngsters (23 or under): 25 appearances", "need": 25})
+		_:
+			var wn = clampi(10 - rk / 2, 6, 10)
+			goals.append({"kind": "wins", "text": "Win at least %d league games" % wn, "need": wn})
+	s.user["goals"] = goals
+	var lines = []
+	for x in goals:
+		lines.append("•  " + x.text)
+	G.msg("The owner's goals for %d" % s.year, "Your owner (%s) rates the squad the %s strongest in the %s and wants:\n\n%s\n\nMeet them and confidence grows. If confidence ever runs out, you are out of a job." % [OWNER_NAMES[ow].to_lower(), ordinal(rk), lg.name, "\n".join(lines)], "owner", null, true)
+
+
+static func goal_status(x: Dictionary) -> Array:
+	# -> [state, progress text]; state 2 beaten, 1 met / on track, 0 missed / behind
+	var s = G.s
+	var c = G.uc()
+	var lg = s.leagues[c.lg]
+	match str(x.kind):
+		"finish":
+			var fin = finish(c.id)
+			var st = 0
+			if fin <= x.need:
+				st = 2 if fin <= max(1, x.need - 2) else 1
+			return [st, "%s now" % ordinal(fin)]
+		"wins":
+			var w = lg.table[c.id].w
+			return [2 if w >= x.need + 2 else (1 if w >= x.need else 0), "%d won" % w]
+		"profit":
+			var d = c.balance - int(x.start)
+			return [2 if d > 2000000 else (1 if d >= 0 else 0), "%s %s" % [G.money(abs(d)), "up" if d >= 0 else "down"]]
+		"youth":
+			var n = 0
+			for pid in c.players:
+				var p = s.players[pid]
+				if G.age(p) <= 23 and p.st.has(s.year):
+					n += p.st[s.year].m
+			return [2 if n >= x.need + 15 else (1 if n >= x.need else 0), "%d so far" % n]
+	return [1, ""]
 
 
 static func goal_met(cid: int) -> int:
-	# -> 1 met (2 well beaten), 0 missed
-	var s = G.s
-	var g = s.user.get("goal", {})
-	if g.is_empty():
+	# the season verdict over all goals -> 2 all met with one beaten, 1 all met, 0 one or more missed
+	var goals = G.s.user.get("goals", [])
+	if goals.is_empty():
 		return 1
-	var fin = finish(cid)
-	if fin <= g.need:
-		return 2 if fin <= max(1, g.need - 2) else 1
-	return 0
+	var worst = 2
+	var any2 = false
+	for x in goals:
+		var st = goal_status(x)[0]
+		worst = min(worst, st)
+		if st == 2: any2 = true
+	if worst == 0:
+		return 0
+	return 2 if any2 else 1

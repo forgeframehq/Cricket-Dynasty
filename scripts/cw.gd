@@ -7,6 +7,39 @@ const SN = preload("res://scripts/season.gd")
 const ROLE_COL = {"OPN": "38bdf8", "ANC": "60a5fa", "FIN": "f472b6", "WK": "a78bfa", "AR-P": "34d399", "AR-S": "2dd4bf", "PACE": "f87171", "SPIN": "fbbf24"}
 
 
+static func known(p: Dictionary) -> bool:
+	return G.know(p) >= 0.999
+
+
+static func span(p: Dictionary) -> int:
+	# how wide a range the user sees, in 1-20 attribute points (0 = exact)
+	return int(round((1.0 - G.know(p)) * 8.0))
+
+
+static func r_text(p: Dictionary, key: String) -> String:
+	var v = p.r[key]
+	var w = span(p)
+	if w <= 0:
+		return str(int(round(v)))
+	var h = hash(str(p.id) + key)
+	var lo = clampi(int(round(v)) - (h % (w + 1)), 1, 20)
+	return "%d-%d" % [lo, min(20, lo + w)]
+
+
+static func range_text(v: int, p: Dictionary) -> String:
+	var w = span(p) * 3
+	if w <= 0:
+		return str(v)
+	var lo = clampi(v - (p.id % (w + 1)), 1, 99)
+	return "%d-%d" % [lo, min(99, lo + w)]
+
+
+static func ovr_chip(p: Dictionary, size := 18) -> Control:
+	if known(p):
+		return UI.ovr(W.ovr(p), size)
+	return UI.chip(range_text(W.ovr(p), p), Color(1, 1, 1, 0.06), UI.MUTED, size - 2, int(size * 3.2))
+
+
 static func role_chip(p: Dictionary, size := 14) -> Control:
 	var rl = W.role_label(p)
 	var c = Color(ROLE_COL.get(rl, "8b9bbd"))
@@ -23,9 +56,17 @@ static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false
 	var nm = "%s %s" % [p.fn, p.ln]
 	nv.add_child(UI.lbl_fill(nm, 20, UI.TEXT, "semi"))
 	var sub = "%d · %s" % [G.age(p), W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))]
+	var sc = UI.MUTED
 	if p.inj > 0:
 		sub = "Injured, %d days" % p.inj
-	nv.add_child(UI.lbl_fill(sub, 14, UI.RED if p.inj > 0 else UI.MUTED))
+		sc = UI.RED
+	elif int(p.get("away", 0)) > 0:
+		sub = "International duty until %s" % G.short_date(p.away)
+		sc = UI.BLUE
+	elif int(p.get("tired", 0)) > 0:
+		sub = "Tired · " + sub
+		sc = UI.AMBER
+	nv.add_child(UI.lbl_fill(sub, 14, sc))
 	h.add_child(nv)
 	for c in right:
 		if c is Control:
@@ -33,7 +74,7 @@ static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false
 		else:
 			h.add_child(UI.lbl(str(c), 17, UI.MUTED, "cond"))
 	h.add_child(role_chip(p))
-	h.add_child(UI.ovr(W.ovr(p), 18))
+	h.add_child(ovr_chip(p))
 	r.add_child(h)
 	if cb.is_valid():
 		UI.tap(r, cb)

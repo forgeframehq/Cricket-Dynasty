@@ -61,6 +61,20 @@ func run(m):
 		await snap(sc)
 	main.root("squad", {"tab": 1})
 	await snap("squad_xi")
+	for t in [2, 3]:
+		main.root("squad", {"tab": t})
+		await snap("squad_tab%d" % t)
+	for pg in [0, 1, 2]:
+		main.root("player", {"pid": G.uc().players[1], "page": pg})
+		await snap("player_p%d" % pg)
+	var other = G.s.pool[0]
+	main.root("player", {"pid": other})
+	await snap("player_pool")
+	for t in [0, 1, 2]:
+		main.root("staff", {"tab": t})
+		await snap("staff_%d" % t)
+	main.root("owner")
+	await snap("owner_jan")
 	# to the auction
 	var s = G.s
 	while s.auction == null and s.day < G.ymd(s.year, 3, 1):
@@ -123,6 +137,10 @@ func run(m):
 	await snap("match_card2")
 	main.root("home")
 	await snap("home_after")
+	main.root("owner")
+	await snap("owner_season")
+	main.root("fixtures")
+	await snap("fixtures_season")
 	main.root("table", {"lg": 0})
 	await snap("table_after")
 	main.root("stats")

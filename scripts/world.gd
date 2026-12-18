@@ -12,6 +12,21 @@ const NM = preload("res://scripts/names.gd")
 const ATTRS = ["bp", "bs", "pw", "rn", "tm", "bw", "vr", "dt", "fd", "kp"]
 const ATTR_NAMES = {"bp": "vs Pace", "bs": "vs Spin", "pw": "Power", "rn": "Running", "tm": "Temperament", "bw": "Bowling", "vr": "Variations",
 	"dt": "Death bowling", "fd": "Fielding", "kp": "Keeping"}
+# What the player screen shows: twenty attributes on a 1-20 scale in four groups. The match engine works on the
+# ten 0-99 composites in p.a, which are always worked out from these (sync) - change p.r, then call sync.
+const R_GROUPS = [["Batting", ["tec", "pow", "tim", "run", "vpa", "vsp"]], ["Bowling", ["spd", "acc", "mov", "var", "dth"]],
+	["Fielding", ["cat", "thr", "agi", "kee"]], ["Mental and physical", ["cmp", "tem", "ldr", "fit", "sta"]]]
+const R_NAMES = {"tec": "Technique", "pow": "Power", "tim": "Timing", "run": "Running", "vpa": "Against pace", "vsp": "Against spin",
+	"spd": "Pace", "acc": "Accuracy", "mov": "Movement", "var": "Variations", "dth": "Death bowling",
+	"cat": "Catching", "thr": "Throwing", "agi": "Agility", "kee": "Keeping",
+	"cmp": "Composure", "tem": "Temperament", "ldr": "Leadership", "fit": "Fitness", "sta": "Stamina"}
+const R_SPIN_NAMES = {"spd": "Turn", "mov": "Drift"}
+
+const PITCH_NAMES = {"flat": "Flat", "balanced": "Balanced", "green": "Seam-friendly", "turning": "Spin-friendly", "slow": "Slow"}
+const PITCH_NOTES = {"flat": "A road: big totals, bowlers suffer.", "balanced": "A fair contest between bat and ball.",
+	"green": "Grass on it: the seamers will enjoy the new ball.", "turning": "Dry and cracked: spinners grip and turn it.",
+	"slow": "Two-paced: hard to time, slower balls and spin work."}
+
 const ROLES = ["BAT", "WK", "AR", "BOWL"]
 const ROLE_NAMES = {"BAT": "Batter", "WK": "Wicket-keeper", "AR": "All-rounder", "BOWL": "Bowler"}
 const BAT_ROLES = ["Opener", "Anchor", "Finisher", "Tail"]
@@ -69,6 +84,40 @@ static func ovr(p: Dictionary) -> int:
 			var b = bat_ovr(p)
 			var w = bowl_ovr(p)
 			return clampi99(max(b, w) * 0.62 + min(b, w) * 0.38 + 3)
+
+
+static func _s(x: float) -> int:
+	return clampi99(x * 5.0 - 2.0)
+
+
+static func sync(p: Dictionary):
+	var r = p.r
+	p.a = {"bp": _s(0.25 * r.tec + 0.2 * r.tim + 0.55 * r.vpa), "bs": _s(0.25 * r.tec + 0.2 * r.tim + 0.55 * r.vsp),
+		"pw": _s(0.75 * r.pow + 0.25 * r.tim), "rn": _s(0.7 * r.run + 0.3 * r.agi), "tm": _s(0.5 * r.tem + 0.5 * r.cmp),
+		"bw": _s(0.3 * r.spd + 0.45 * r.acc + 0.25 * r.mov), "vr": _s(0.75 * r["var"] + 0.25 * r.mov), "dt": _s(0.65 * r.dth + 0.35 * r.acc),
+		"fd": _s(0.45 * r.cat + 0.3 * r.thr + 0.25 * r.agi), "kp": _s(r.kee)}
+
+
+static func derive_r(p: Dictionary, rg: RandomNumberGenerator):
+	# the 1-20 attributes from freshly generated composites, with some spread so no two players read the same
+	var a = p.a
+	var f = func(v: float) -> float: return clampf(v / 5.0 + 0.4 + rg.randfn(0, 1.1), 1.0, 20.0)
+	var age = 2027 - p.born
+	p["r"] = {"tec": f.call((a.bp + a.bs) * 0.5), "pow": f.call(a.pw), "tim": f.call((a.bp + a.bs + a.pw) / 3.0), "run": f.call(a.rn),
+		"vpa": f.call(a.bp), "vsp": f.call(a.bs), "spd": f.call(a.bw), "acc": f.call(a.bw), "mov": f.call(a.bw - 3), "var": f.call(a.vr),
+		"dth": f.call(a.dt), "cat": f.call(a.fd), "thr": f.call(a.fd), "agi": f.call((a.fd + a.rn) * 0.5), "kee": f.call(a.kp),
+		"cmp": f.call(a.tm), "tem": f.call(a.tm), "ldr": clampf(rg.randfn(8 + min(8, max(0, age - 22)) * 0.6, 3), 1, 20),
+		"fit": clampf(rg.randfn(14 - max(0, age - 30) * 0.5, 2.5), 1, 20), "sta": clampf(rg.randfn(13 + (1.5 if p.role == "BOWL" else 0.0), 2.5), 1, 20)}
+	sync(p)
+
+
+static func band(v: float) -> Color:
+	# FM-style colour bands for 1-20 attributes
+	if v >= 15.5: return Color("2ee59d")
+	if v >= 12.5: return Color("b6e354")
+	if v >= 9.5: return Color("f6ad3c")
+	if v >= 6.5: return Color("f08a5d")
+	return Color("ff5c72")
 
 
 static func is_spin(p: Dictionary) -> bool:
@@ -163,6 +212,8 @@ static func make_player(r: RandomNumberGenerator, id: int, role: String, nat: St
 	if age <= 21: head = r.randf_range(6, 20)
 	elif age <= 24: head = r.randf_range(3, 12)
 	elif age <= 27: head = r.randf_range(0, 6)
+	derive_r(p, r)
+	o = ovr(p)
 	p.pot = clampi(o + int(head), o, 97)
 	return p
 
@@ -220,7 +271,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 			var c = {"id": cid, "name": "%s %s" % [city, nick], "city": city, "nick": nick, "short": _short(city, nick), "lg": li,
 				"c1": c1, "c2": c2, "rep": rep, "players": [], "purse": 0, "fans": 50.0,
 				"ground": "%s %s" % [city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]], "fac": {"stadium": 1 + int(r.randi() % 2), "training": 1, "academy": 1, "medical": 1, "analytics": 1, "commercial": 1},
-				"budget": int(L.purse * 0.35), "pitch": ["flat", "balanced", "balanced", "green", "turning"][r.randi() % 5]}
+				"budget": int(L.purse * 0.35), "pitch": ["flat", "balanced", "balanced", "green", "turning", "slow"][r.randi() % 6]}
 			if L.tier == 3:
 				c.fac.stadium += 1
 			lg.clubs.append(cid)

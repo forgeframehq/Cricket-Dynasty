@@ -7,12 +7,14 @@ const E = preload("res://scripts/engine.gd")
 const SN = preload("res://scripts/season.gd")
 const AU = preload("res://scripts/auction.gd")
 const NM = preload("res://scripts/names.gd")
+const ST = preload("res://scripts/staff.gd")
 
 const SAVE_V = 1
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const WDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const CUR_RATE = {"$": 1.0, "€": 0.92, "£": 0.79}
+const OWNER_TYPES = ["win", "money", "youth"]
 const SQUAD_MAX = 25
 const SQUAD_MIN = 18
 
@@ -147,7 +149,7 @@ func is_overseas(p: Dictionary, c: Dictionary) -> bool:
 
 
 func available(p: Dictionary) -> bool:
-	return int(p.inj) <= 0
+	return int(p.inj) <= 0 and int(p.get("away", 0)) <= 0
 
 
 func msg(title: String, body: String, kind := "info", ref = null, important := false):
@@ -171,6 +173,26 @@ func scrap(title: String, text: String):
 		s.user.scrap.resize(60)
 
 
+func know(p: Dictionary) -> float:
+	# how well the user knows a player's true ratings: 1 = exactly
+	if s == null:
+		return 1.0
+	var u = s.user
+	if p.club == u.club and not u.sacked:
+		return 1.0
+	var ac = int(p.get("academy", -1))
+	if ac == u.club:
+		return 1.0
+	var base = 0.35
+	if ac >= 0 and p.st.is_empty():
+		base = 0.08
+	elif p.club >= 0 and s.clubs[p.club].lg == s.clubs[u.club].lg:
+		base = 0.55
+	elif not p.st.is_empty():
+		base = 0.45
+	return clampf(maxf(base, float(u.get("know", {}).get(p.id, 0.0))), 0.0, 1.0)
+
+
 func unread() -> int:
 	var n = 0
 	for m in s.inbox:
@@ -182,18 +204,33 @@ func unread() -> int:
 # ---------------------------------------------------------------- new career
 
 func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
-	s = {"v": SAVE_V, "year": year, "day": ymd(year, 1, 10), "leagues": world.leagues, "clubs": world.clubs, "players": world.players,
+	s = {"v": SAVE_V, "year": year, "start_year": year, "day": ymd(year, 1, 10), "leagues": world.leagues, "clubs": world.clubs, "players": world.players,
 		"pool": world.pool, "next_pid": world.next_pid, "fixtures": [], "inbox": [], "news": [], "msg_id": 1, "history": [], "auction": null,
 		"review": null, "seed": rng.randi(), "awards": []}
 	s.user = {"name": profile.get("name", "Manager"), "nat": profile.get("nat", "India"), "face": profile.get("face", {}), "club": club_id,
 		"conf": 60.0, "rep": 40.0 + world.leagues[world.clubs[club_id].lg].tier * 8.0, "trophies": [], "scrap": [], "sacked": false,
 		"misses": 0, "goal": {}, "jobs": [], "seasons": 0, "record": {"p": 0, "w": 0, "l": 0}, "salary": 0, "clubs": [club_id]}
+	var sp = ST.new_pool(rng)
+	s["staff"] = sp.staff
+	s["staff_pool"] = sp.pool
+	s["staff_next"] = sp.next
+	s.user["know"] = {}
+	s.user["scout_region"] = ""
+	s.user["match_card"] = true
 	for c in s.clubs:
+		c["staff"] = {}
+		c["staff_budget"] = ST.budget(c)
+		c["owner"] = OWNER_TYPES[rng.randi() % OWNER_TYPES.size()]
 		c["balance"] = _start_balance(c)
 		c["fin"] = {"income": {}, "spend": {}}
 		c["upgrade"] = null
 	set_date()
+	# every franchise starts with a modest backroom team; the user's scout starts on the home region
+	for c in s.clubs:
+		ST.fill(c, 2.5 if c.id == club_id else 3.5)
+	s.user.scout_region = ST.region_of(s.leagues[s.clubs[club_id].lg].country)
 	SN.make_fixtures(year)
+	make_intl(year)
 	for lg in s.leagues:
 		lg["auction_done"] = false
 	active = true
@@ -316,7 +353,7 @@ func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 	for p in rest:
 		if subs.size() >= 5:
 			break
-		# a Super Sub cannot take the eleven past the overseas limit: only locals when the overseas places are full
+		# reserves: locals first when the overseas places in the XI are full
 		if is_overseas(p, c) and os >= cap:
 			continue
 		subs.append(p.id)
@@ -326,6 +363,8 @@ func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 func _sel_score(p: Dictionary) -> float:
 	var o = float(W.ovr(p))
 	o += (float(p.form) - 50.0) * 0.06
+	if int(p.get("tired", 0)) > 0:
+		o -= 3.0
 	return o
 
 
@@ -411,7 +450,10 @@ func team_for_match(cid: int, user: bool) -> Dictionary:
 	var c = s.clubs[cid]
 	if user:
 		fix_selection(c)
-		return {"cid": cid, "name": c.name, "short": c.short, "xi": c.xi.duplicate(), "subs": c.subs.duplicate(), "wk": c.wk, "user": true}
+		var t = {"cid": cid, "name": c.name, "short": c.short, "xi": c.xi.duplicate(), "subs": c.subs.duplicate(), "wk": c.wk, "user": true}
+		if c.has("tac"):
+			t["tac"] = c.tac.duplicate(true)
+		return t
 	var sel = pick_xi(c)
 	return {"cid": cid, "name": c.name, "short": c.short, "xi": sel.xi, "subs": sel.subs, "wk": sel.wk, "user": false}
 
@@ -423,8 +465,20 @@ func new_match(f: Dictionary, user_side := -1) -> RefCounted:
 	var h = team_for_match(f.h, user_side == 0)
 	var a = team_for_match(f.a, user_side == 1)
 	var c = s.clubs[f.h]
-	m.setup(s.players, h, a, {"seed": s.seed + f.id * 7919 + s.year, "pitch": c.pitch, "playoff": f.stage != ""})
+	m.setup(s.players, h, a, {"seed": s.seed + f.id * 7919 + s.year, "pitch": c.pitch, "playoff": f.stage != "", "dew": conditions(f).dew})
 	return m
+
+
+func conditions(f: Dictionary) -> Dictionary:
+	# the pitch and the evening for one fixture, fixed in advance so the pitch report tells the truth
+	var c = s.clubs[f.h]
+	var r = RandomNumberGenerator.new()
+	r.seed = s.seed + f.id * 131 + s.year * 7
+	var night = r.randf() < 0.75 or f.stage != ""
+	var lg = s.leagues[c.lg]
+	var dew_p = {"India": 0.55, "West Indies": 0.35, "Australia": 0.3, "England": 0.2}.get(lg.country, 0.3)
+	var dew = night and r.randf() < dew_p
+	return {"pitch": c.pitch, "night": night, "dew": dew}
 
 
 func play_fixture(f: Dictionary):
@@ -455,6 +509,7 @@ func apply_match(f: Dictionary, m):
 	var u = s.user.club
 	if f.h == u or f.a == u:
 		_user_result(f, m)
+		ST.seen_in_match(m.teams[1 if f.h == u else 0].xi)
 	var lg = s.leagues[f.lg]
 	if f.stage == "" and SN.league_done(lg) and lg.get("playoffs", {}).is_empty():
 		SN.schedule_playoffs(lg)
@@ -545,8 +600,10 @@ func _after_match_people(f: Dictionary, m):
 			p.conf = clampf(p.conf + clampf(d, -10.0, 14.0) * 0.6, 10.0, 100.0)
 			p.form = clampf(p.form * 0.8 + (50.0 + clampf(d, -25.0, 25.0) * 1.6) * 0.2, 5.0, 95.0)
 			var med = s.clubs[s.players[pid].club].fac.medical if p.club >= 0 else 1
-			if rng.randf() < 0.012 * (1.15 - med * 0.06):
-				var days = rng.randi_range(3, 26)
+			var physio = ST.stars(s.clubs[p.club], "physio") if p.club >= 0 else 0.0
+			var tired = 1.25 if p.get("tired", 0) > 0 else 1.0
+			if rng.randf() < 0.012 * (1.15 - med * 0.06) * (1.1 - physio * 0.07) * tired:
+				var days = int(rng.randi_range(3, 26) * (1.0 - physio * 0.06))
 				p.inj = days
 				if p.club == s.user.club:
 					msg("Injury: %s" % pname(p), "%s picked up an injury against %s and will be out for about %d days." % [pfull(p), s.clubs[f.a if p.club == f.h else f.h].name, days], "medical", pid, true)
@@ -580,11 +637,220 @@ func _user_result(f: Dictionary, m):
 	if won: u.record.w += 1
 	else: u.record.l += 1
 	u.conf = clampf(u.conf + (2.5 if won else -2.5) + (3.0 if f.stage != "" and won else 0.0), 0.0, 100.0)
+	if u.conf <= 0.0 and not u.sacked:
+		_sack_now()
 	var c = uc()
 	c.fans = clampf(c.fans + (1.5 if won else -1.2), 5.0, 100.0)
 
 
 # ---------------------------------------------------------------- the day
+
+# ---------------------------------------------------------------- international duty
+
+const TOURING = ["Pakistan", "South Africa", "New Zealand", "Sri Lanka", "Afghanistan", "Bangladesh", "Zimbabwe", "Ireland"]
+
+
+func make_intl(year: int):
+	# three short series a year during the league stage; the nations whose own league is running stay at home
+	var r = RandomNumberGenerator.new()
+	r.seed = s.seed + year * 17
+	var nats = TOURING.duplicate()
+	for i in nats.size():
+		var j = r.randi() % nats.size()
+		var t = nats[i]
+		nats[i] = nats[j]
+		nats[j] = t
+	s.intl = []
+	var starts = [ymd(year, 3, 28), ymd(year, 4, 14), ymd(year, 5, 1)]
+	for k in 3:
+		var a = nats[k * 2]
+		var b = nats[k * 2 + 1]
+		var st = starts[k] + r.randi_range(0, 4)
+		s.intl.append({"name": "%s v %s" % [a, b], "nats": [a, b], "start": st, "end": st + r.randi_range(8, 12), "squads": [], "told": false})
+
+
+func _intl_squad(nat: String) -> Array:
+	var ps = s.players.values().filter(func(p): return p.nat == nat and not p.get("retired", false) and p.club >= 0)
+	ps.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
+	return ps.slice(0, 12).map(func(p): return p.id)
+
+
+func _intl_daily():
+	for p in s.players.values():
+		if int(p.get("tired", 0)) > 0:
+			p.tired -= 1
+	for w in s.get("intl", []):
+		if s.day == w.start - 14 and not w.told:
+			w.told = true
+			var mine = []
+			for n in w.nats:
+				for pid in _intl_squad(n):
+					if s.players[pid].club == s.user.club:
+						mine.append(pfull(s.players[pid]))
+			if not mine.is_empty():
+				msg("International call-ups: %s" % w.name, "%s will miss your matches from %s to %s for the %s series." % [", ".join(mine), fmt_date(w.start), fmt_date(w.end), w.name], "squad", null, true)
+		if s.day == w.start:
+			w.squads = []
+			for n in w.nats:
+				w.squads.append_array(_intl_squad(n))
+			for pid in w.squads:
+				s.players[pid]["away"] = w.end
+		if s.day == w.end:
+			var lines = []
+			for pid in w.squads:
+				var p = s.players[pid]
+				p["away"] = 0
+				var physio = ST.stars(s.clubs[p.club], "physio") if p.club >= 0 else 0.0
+				var x = rng.randf() + physio * 0.03
+				var what = ""
+				if x < 0.08:
+					p.inj = rng.randi_range(4, 14)
+					what = "came back injured (%d days)" % p.inj
+				elif x < 0.32:
+					p["tired"] = 10
+					p.form = clampf(p.form - 6, 5, 95)
+					what = "came back tired"
+				elif x > 0.78:
+					p.form = clampf(p.form + 12, 5, 95)
+					p.conf = clampf(p.conf + 8, 10, 100)
+					what = "came back in great form"
+				else:
+					what = "is back and ready"
+				if p.club == s.user.club:
+					lines.append("%s %s." % [pfull(p), what])
+			if not lines.is_empty():
+				msg("Back from international duty", "\n".join(lines), "squad", null, true)
+	for p in s.players.values():
+		if int(p.get("away", 0)) > 0 and s.day >= int(p.away):
+			p.away = 0
+
+
+func intl_for(pid: int) -> Array:
+	# the windows this player will be called up for this season (best guess: he is in his nation's top twelve now)
+	var out = []
+	var p = s.players[pid]
+	for w in s.get("intl", []):
+		if p.nat in w.nats and w.end > s.day and pid in _intl_squad(p.nat):
+			out.append(w)
+	return out
+
+
+# ---------------------------------------------------------------- retention
+
+const MEGA_SLABS = [0.15, 0.117, 0.092, 0.067]     # share of the purse for the 1st to 4th retained player
+
+
+func is_mega(year: int) -> bool:
+	return year > int(s.get("start_year", year)) and (year - int(s.get("start_year", year))) % 3 == 0
+
+
+func SN_auction_day() -> int:
+	return SN.auction_day(ul())
+
+
+func next_mega() -> bool:
+	# the decisions made now apply on 5 January: the coming year, unless that date has passed this year
+	var y = s.year + 1 if s.day >= ymd(s.year, 1, 5) else s.year
+	return is_mega(y)
+
+
+func slab_price(lg: Dictionary, i: int) -> int:
+	return int(lg.purse * MEGA_SLABS[i] / 10000.0) * 10000
+
+
+func resign_price(p: Dictionary, lg: Dictionary) -> int:
+	return int(value(p, lg) * 1.05 / 10000.0) * 10000
+
+
+func can_release() -> bool:
+	# players can be released between the end of the season and the auction
+	return s.auction == null and (s.review != null or not ul().auction_done or cur.month >= 6 or cur.month == 1)
+
+
+func release(pid: int) -> String:
+	var c = uc()
+	if not can_release():
+		return "You can release players after the season, before the auction"
+	var p = s.players[pid]
+	c.players.erase(pid)
+	c.xi.erase(pid)
+	c.subs.erase(pid)
+	p.club = -1
+	p.years = 0
+	s.pool.append(pid)
+	if s.day >= ymd(s.year, 1, 5):
+		c.purse += p.price          # after 5 January the purse has already been worked out
+	news("%s released by %s" % [pfull(p), c.name])
+	return ""
+
+
+# ---------------------------------------------------------------- injury replacements
+
+const MAX_REPL = 3
+
+
+func replacement_block(p: Dictionary) -> String:
+	# "" when the user may sign this unsold player as an injury replacement now
+	var c = uc()
+	var lg = ul()
+	if p.club != -1 or p.get("retired", false):
+		return "Not available"
+	if not lg.auction_done or s.auction != null or SN.season_over():
+		return "Replacements can be signed during the season"
+	var long_inj = c.players.filter(func(pid): return int(s.players[pid].inj) >= 10).size()
+	if long_inj == 0:
+		return "Only when a player is out injured for ten days or more"
+	if int(c.get("repl_year", {}).get(str(s.year), 0)) >= MAX_REPL:
+		return "Three replacements a season at most"
+	if c.players.size() >= SQUAD_MAX:
+		return "The squad is full (%d)" % SQUAD_MAX
+	if AU.can_buy(c, p) != "":
+		return AU.can_buy(c, p)
+	if AU.base_price(p, lg) > c.purse:
+		return "Not enough in the purse"
+	return ""
+
+
+func sign_replacement(pid: int) -> String:
+	var p = s.players[pid]
+	var why = replacement_block(p)
+	if why != "":
+		return why
+	var c = uc()
+	var price = AU.base_price(p, ul())
+	p.club = c.id
+	p.price = price
+	p.years = 1
+	c.players.append(pid)
+	c.purse -= price
+	s.pool.erase(pid)
+	if not c.has("repl_year"):
+		c["repl_year"] = {}
+	c.repl_year[str(s.year)] = int(c.repl_year.get(str(s.year), 0)) + 1
+	msg("Injury replacement: %s" % pfull(p), "%s joins for the rest of the season at %s." % [pfull(p), money(price)], "squad", pid)
+	return ""
+
+
+func _sack_now():
+	# confidence gone in the middle of a season
+	var u = s.user
+	var c = uc()
+	u.sacked = true
+	_offers()
+	if u.jobs.is_empty():
+		_lower_offers()
+	s.history.append({"year": s.year, "club": c.id, "club_name": c.name, "lg": ul().name, "pos": SN.position(c.id), "finish": SN.position(c.id), "goal": u.goal.get("text", ""),
+		"verdict": "sacked", "w": ul().table[c.id].w, "l": ul().table[c.id].l})
+	msg("You have been sacked", "The owner of %s has lost all confidence and ended your contract.\n\nThe Jobs screen lists the franchises that will talk to you." % c.name, "owner", null, true)
+
+
+func _lower_offers():
+	# after a sacking somebody always calls: the franchises a step below your reputation
+	var u = s.user
+	var opts = s.clubs.filter(func(c): return c.id != u.club and c.rep <= u.rep + 2)
+	opts.sort_custom(func(a, b): return a.rep > b.rep)
+	u.jobs = opts.slice(0, 3).map(func(c): return c.id)
+
 
 func advance_day():
 	# play today's matches (the user's own has been played on the match screen), then move to tomorrow
@@ -604,6 +870,9 @@ func _daily():
 			if p.inj == 0 and p.club == s.user.club:
 				msg("%s is fit again" % pname(p), "%s has recovered and is available for selection." % pfull(p), "medical", p.id)
 	var d = cur
+	if d.weekday == 1:
+		ST.scout_week()
+	_intl_daily()
 	# upgrades finishing
 	for c in s.clubs:
 		var up = c.get("upgrade")
@@ -630,6 +899,11 @@ func _daily():
 		_academy()
 	if d.month == 1 and d.day == 5:
 		_new_year()
+	if d.month == 12 and d.day == 1 and not s.user.sacked:
+		if is_mega(s.year + 1):
+			msg("Mega auction in February", "On 5 January every squad is broken up. Choose up to four players to keep on the Contracts screen. If you don't choose, your four most valuable players are kept.", "owner", null, true)
+		else:
+			msg("Contracts ending", "Some deals end on 5 January. Re-sign the players you want to keep on the Contracts screen; the rest go into the auction.", "squad", null, true)
 	if d.month == 4 and d.day == 20:
 		_develop(0.35)
 
@@ -659,7 +933,7 @@ func next_event_day() -> int:
 func _season_start():
 	for c in s.clubs:
 		var lg = s.leagues[c.lg]
-		var tv = [0, 2500000, 6000000, 15000000][lg.tier]
+		var tv = [0, 2000000, 4500000, 10000000][lg.tier]
 		var sp = int((400000 + c.rep * 30000) * (0.8 + c.fac.commercial * 0.15) * [0, 0.4, 0.8, 1.6][lg.tier])
 		c.balance += tv + sp
 		_fin(c, "income", "Broadcast share", tv)
@@ -674,6 +948,7 @@ func _season_start():
 			upkeep += c.fac[k] * c.fac[k] * 40000
 		c.balance -= upkeep
 		_fin(c, "spend", "Facilities upkeep", upkeep)
+	ST.season_start()
 	if not s.user.sacked:
 		SN.set_goal()
 
@@ -687,21 +962,19 @@ func _season_end():
 	for L in s.leagues:
 		awards.append(_awards(L))
 	s.awards = awards
-	# owner verdict
-	var met = SN.goal_met(c.id)
+	# owner verdict: each goal moves confidence; at zero you are out
 	var fin = SN.finish(c.id)
-	var verdict = ""
-	if met == 0:
-		u.misses += 1
-		u.conf = clampf(u.conf - 22, 0, 100)
-		verdict = "missed"
-	else:
-		u.misses = 0
-		u.conf = clampf(u.conf + (28 if met == 2 else 16), 0, 100)
-		verdict = "beaten" if met == 2 else "met"
+	var met = SN.goal_met(c.id)
+	var delta = 0.0
+	for x in u.get("goals", []):
+		var st = SN.goal_status(x)[0]
+		delta += [-24.0, 12.0, 18.0][st]
+	u.conf = clampf(u.conf + delta, 0, 100)
+	var verdict = ["missed", "met", "beaten"][met]
+	u.misses = u.misses + 1 if met == 0 else 0
 	u.rep = clampf(u.rep + (6 if fin == 1 else (3 if fin <= 4 else (-2 if fin >= 7 else 0))) + (4 if met == 2 else 0), 10, 100)
 	u.seasons += 1
-	var sacked = u.misses >= 2 or u.conf < 12
+	var sacked = u.conf <= 0.5
 	s.history.append({"year": s.year, "club": c.id, "club_name": c.name, "lg": lg.name, "pos": SN.position(c.id), "finish": fin, "goal": u.goal.get("text", ""),
 		"verdict": verdict, "w": lg.table[c.id].w, "l": lg.table[c.id].l})
 	# prize money
@@ -717,7 +990,9 @@ func _season_end():
 	s.review = {"year": s.year, "finish": fin, "verdict": verdict, "sacked": sacked, "awards": awards}
 	if sacked:
 		u.sacked = true
-		msg("You have been sacked", "The owner of %s has ended your contract. %s\n\nLook for a new job: the Jobs screen lists the franchises that want you." % [c.name, "Two missed goals in a row was one too many." if u.misses >= 2 else "Confidence had run out."], "owner", null, true)
+		if u.jobs.is_empty():
+			_lower_offers()
+		msg("You have been sacked", "The owner of %s has ended your contract. %s\n\nLook for a new job: the Jobs screen lists the franchises that want you." % [c.name, "The owner's confidence has run out."], "owner", null, true)
 
 
 func _awards(lg: Dictionary) -> Dictionary:
@@ -755,11 +1030,15 @@ func _develop(k: float):
 			tr = s.clubs[p.club].fac.training
 		var g = 0.0
 		if a <= 23:
-			g = (p.pot - o) * (0.22 + tr * 0.035)
+			g = (p.pot - o) * (0.11 + tr * 0.02)
 		elif a <= 27:
-			g = (p.pot - o) * (0.12 + tr * 0.02)
-		elif a >= 32:
-			g = -(a - 31) * 0.9
+			g = (p.pot - o) * (0.05 + tr * 0.01)
+		elif a >= 31:
+			g = -(a - 30) * 0.9
+		# playing time: young players who play grow faster than those who sit on the bench
+		if a <= 27:
+			var mp = p.st.get(s.year, {}).get("m", 0)
+			g *= 0.7 + min(mp, 14) / 14.0 * 0.6
 		g += (p.form - 50.0) * 0.04
 		g = g * k + rng.randfn(0, 0.8 * k)
 		if absf(g) < 0.3:
@@ -770,18 +1049,40 @@ func _develop(k: float):
 
 
 func _grow(p: Dictionary, g: float):
-	# spread a change in overall over the ratings that make up the player's role
+	# spread a change in overall over the 1-20 attributes that make up the player's role, then rework the composites
 	var keys = []
 	match p.role:
-		"BAT": keys = ["bp", "bs", "pw", "tm", "rn"]
-		"WK": keys = ["bp", "bs", "pw", "tm", "kp"]
-		"BOWL": keys = ["bw", "vr", "dt", "fd"]
-		_: keys = ["bp", "bs", "pw", "bw", "vr", "dt"]
+		"BAT": keys = ["tec", "pow", "tim", "run", "vpa", "vsp", "cmp", "tem"]
+		"WK": keys = ["tec", "pow", "tim", "vpa", "vsp", "kee", "cmp", "tem"]
+		"BOWL": keys = ["spd", "acc", "mov", "var", "dth", "cat"]
+		_: keys = ["tec", "pow", "vpa", "vsp", "spd", "acc", "var", "dth"]
+	var step = g / 5.0
 	for kk in keys:
-		p.a[kk] = W.clampi99(p.a[kk] + g * rng.randf_range(0.7, 1.3))
+		var coach = _coach_boost(p, kk)
+		p.r[kk] = clampf(p.r[kk] + step * rng.randf_range(0.7, 1.3) * (coach if step > 0 else 1.0), 1.0, 20.0)
+	if G_age_decline(p) and step < 0:
+		p.r.fit = clampf(p.r.fit + step * 0.6, 1.0, 20.0)
+		p.r.sta = clampf(p.r.sta + step * 0.4, 1.0, 20.0)
+	W.sync(p)
+
+
+func G_age_decline(p: Dictionary) -> bool:
+	return age(p) >= 32
+
+
+func _coach_boost(p: Dictionary, key: String) -> float:
+	# the franchise's coaches speed up growth in their area
+	if p.club < 0:
+		return 1.0
+	var c = s.clubs[p.club]
+	var role = "bat" if key in ["tec", "pow", "tim", "run", "vpa", "vsp"] else ("bowl" if key in ["spd", "acc", "mov", "var", "dth"] else ("field" if key in ["cat", "thr", "agi", "kee"] else ""))
+	if role == "":
+		return 1.0
+	return 1.0 + ST.stars(c, role) * 0.09
 
 
 func _contracts_run_down():
+	s["ran_down"] = s.year
 	for c in s.clubs:
 		for pid in c.players:
 			var p = s.players[pid]
@@ -793,6 +1094,9 @@ func _new_year():
 	# the new season year: retirements, contracts that ended go to the auction, purses reset
 	s.year += 1
 	s.review = null
+	for c in s.clubs:
+		c["bal_jan"] = c.balance
+		c.fin = {"income": {}, "spend": {}}
 	for lg in s.leagues:
 		lg.auction_done = false
 	var u = s.user
@@ -801,6 +1105,8 @@ func _new_year():
 		var a = age(p)
 		if a >= 36 or (a >= 33 and W.ovr(p) < 55 and rng.randf() < 0.5):
 			gone.append(p.id)
+		elif p.club == -1 and not p.get("retired", false) and (a >= 31 or (a >= 25 and W.ovr(p) < 56 and rng.randf() < 0.5)):
+			gone.append(p.id)     # unsold and not getting younger: leaves the professional game
 	for pid in gone:
 		var p = s.players[pid]
 		if p.club >= 0:
@@ -810,37 +1116,68 @@ func _new_year():
 		s.pool.erase(pid)
 		p.club = -1
 		p["retired"] = true
+		ST.retire_to_staff(p, rng)
+	var mega = is_mega(s.year)
 	for c in s.clubs:
 		var lg = s.leagues[c.lg]
 		var keep = []
-		for pid in c.players:
-			var p = s.players[pid]
-			if p.years > 0:
-				keep.append(pid)
-				continue
-			# contract over: the user decided on the retention screen; the AI keeps its better players
-			var retain = false
-			if c.id == u.club:
-				retain = pid in c.get("retain", [])
+		if mega:
+			# mega auction: everyone goes back into the pool except up to four retained at fixed slab prices
+			var ret = []
+			if c.id == u.club and c.get("retain_touched", false):
+				ret = c.get("retain", []).filter(func(pid): return pid in c.players)
 			else:
-				retain = W.ovr(p) >= 62 + lg.tier * 2 and age(p) <= 31 and rng.randf() < 0.65
-			if retain:
-				p.years = rng.randi_range(1, 3)
-				p.price = int(value(p, lg) * 1.05 / 10000.0) * 10000
-				keep.append(pid)
-			else:
-				p.club = -1
-				s.pool.append(pid)
+				var best = c.players.duplicate()
+				best.sort_custom(func(a, b): return value(s.players[a], lg) > value(s.players[b], lg))
+				for pid in best:
+					if ret.size() >= MEGA_SLABS.size():
+						break
+					if value(s.players[pid], lg) >= slab_price(lg, ret.size()) * 0.55 and age(s.players[pid]) <= 32:
+						ret.append(pid)
+			ret = ret.slice(0, MEGA_SLABS.size())
+			for i in ret.size():
+				var p = s.players[ret[i]]
+				p.price = slab_price(lg, i)
+				p.years = 3
+				keep.append(ret[i])
+			for pid in c.players:
+				if not pid in keep:
+					var p = s.players[pid]
+					p.club = -1
+					p.years = 0
+					s.pool.append(pid)
+		else:
+			for pid in c.players:
+				var p = s.players[pid]
+				if p.years > 0:
+					keep.append(pid)
+					continue
+				# contract over: the user decided on the contracts screen; the AI keeps its better players
+				var retain = false
 				if c.id == u.club:
-					news("%s leaves %s and goes into the auction" % [pfull(p), c.name])
+					retain = pid in c.get("retain", [])
+				else:
+					retain = W.ovr(p) >= 62 + lg.tier * 2 and age(p) <= 31 and rng.randf() < 0.65
+				if retain:
+					p.years = rng.randi_range(1, 3)
+					p.price = resign_price(p, lg)
+					keep.append(pid)
+				else:
+					p.club = -1
+					s.pool.append(pid)
+					if c.id == u.club:
+						news("%s leaves %s and goes into the auction" % [pfull(p), c.name])
 		c.players = keep
 		c.erase("retain")
+		c.erase("retain_touched")
 		var spent = 0
 		for pid in c.players:
 			spent += s.players[pid].price
 		c.purse = max(lg.purse - spent, int(lg.purse * 0.1))
+	if mega:
+		msg("Mega auction year", "Every squad has been broken up: each franchise kept at most four players and the rest are in the auction pool. You have %s to rebuild with." % money(uc().purse), "owner", null, true)
 	# new talent every year
-	for i in 90:
+	for i in 75:
 		var role = W.SQUAD_PLAN[rng.randi() % W.SQUAD_PLAN.size()]
 		var p = W.make_player(rng, s.next_pid, role[0], NM.pick_nat(rng), rng.randfn(54, 8), s.year, role[1])
 		p.born = s.year - rng.randi_range(18, 23)
@@ -848,13 +1185,15 @@ func _new_year():
 		s.next_pid += 1
 		s.pool.append(p.id)
 	SN.make_fixtures(s.year)
+	make_intl(s.year)
 	if u.sacked and s.user.get("club", -1) >= 0:
 		pass
 	msg("Season %d" % s.year, "A new season. The %s auction is on %s. You have %s to spend and %d players under contract." % [ul().name, fmt_date(SN.auction_day(ul())), money(uc().purse), uc().players.size()], "owner")
 
 
 func _academy():
-	# the academy finds local youngsters; the user picks whether to sign them
+	# every academy finds local youngsters each October; they go into the auction pool at the lowest base price.
+	# Their own franchise knows their true ratings, everyone else only a rough range (see CW.known).
 	for c in s.clubs:
 		var lg = s.leagues[c.lg]
 		var n = 1 + (1 if c.fac.academy >= 3 else 0)
@@ -863,33 +1202,13 @@ func _academy():
 			var p = W.make_player(rng, s.next_pid, role[0], lg.country, 44 + c.fac.academy * 3 + rng.randfn(0, 5), s.year, role[1])
 			p.born = s.year - rng.randi_range(17, 19)
 			p.pot = clampi(W.ovr(p) + rng.randi_range(8, 16 + c.fac.academy * 3), 0, 92)
+			p["academy"] = c.id
 			s.players[p.id] = p
 			s.next_pid += 1
+			p.club = -1
+			s.pool.append(p.id)
 			if c.id == s.user.club:
-				p.club = -1
-				c["prospects"] = c.get("prospects", []) + [p.id]
-				msg("Academy prospect: %s" % pfull(p), "Your academy has found %s, %d, a %s from %s. Potential up to %d. Sign him from the Academy screen before the auction or he joins the auction pool." % [pfull(p), age(p), W.ROLE_NAMES[p.role].to_lower(), lg.country, p.pot], "squad", p.id, true)
-			elif c.players.size() < SQUAD_MAX and rng.randf() < 0.6:
-				p.club = c.id
-				p.price = 20000
-				p.years = 3
-				c.players.append(p.id)
-			else:
-				s.pool.append(p.id)
-
-
-func sign_prospect(pid: int) -> String:
-	var c = uc()
-	if c.players.size() >= SQUAD_MAX:
-		return "The squad is full (%d)" % SQUAD_MAX
-	var p = s.players[pid]
-	p.club = c.id
-	p.price = 20000
-	p.years = 3
-	c.players.append(pid)
-	c.prospects.erase(pid)
-	c.purse = max(0, c.purse - 20000)
-	return ""
+				msg("Academy graduate: %s" % pfull(p), "Your academy has produced %s, %d, a %s from %s: overall %d, potential up to %d.\n\nHe goes into the %s auction at the lowest base price. Only you know his real ratings; the other franchises see a rough range." % [pfull(p), age(p), W.ROLE_NAMES[p.role].to_lower(), lg.country, W.ovr(p), p.pot, lg.short], "squad", p.id)
 
 
 func _offers():

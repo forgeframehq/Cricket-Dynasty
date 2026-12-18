@@ -2,6 +2,9 @@ extends Control
 # Application shell (landscape): icon rail, slide-out menus, top bar with Continue,
 # screen stack, sheets and toasts.
 
+const SN = preload("res://scripts/season.gd")
+const ST = preload("res://scripts/staff.gd")
+
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
 	"new_career": preload("res://scripts/screens/new_career.gd"),
@@ -24,6 +27,7 @@ const SCREENS = {
 	"clubview": preload("res://scripts/screens/clubview.gd"),
 	"history": preload("res://scripts/screens/history.gd"),
 	"settings": preload("res://scripts/screens/settings.gd"),
+	"staff": preload("res://scripts/screens/staff.gd"),
 }
 const RAIL_ICON = {"inbox": "mail", "home": "house", "club": "", "manager": "user", "world": "globe", "search": "search", "options": "settings"}
 const RAIL = [["inbox", "mail"], ["home", "house"], ["club", ""], ["manager", "user"], ["world", "globe"], ["search", "search"], ["options", "settings"]]
@@ -817,26 +821,31 @@ func menu_items(key: String) -> Array:
 			if p.years <= 1: ending += 1
 		var f = G.next_user_fixture()
 		a.append(_row("shirt", "Squad", "%d players · %s in the purse" % [c.players.size(), G.money(c.purse)], func(): root("squad", {"tab": 0})))
-		a.append(_row("layout-grid", "Playing XI", "Eleven, batting order, Super Subs", func(): root("squad", {"tab": 1})))
-		a.append(_row("stethoscope", "Medical", "%d injured" % inj if inj > 0 else "All fit", func(): root("squad", {"tab": 2})))
-		a.append(_row("file-text", "Contracts", "%d ending this season" % ending, func(): root("retain")))
+		a.append(_row("layout-grid", "Playing XI", "Eleven, batting order, reserves", func(): root("squad", {"tab": 1})))
+		a.append(_row("stethoscope", "Medical", "%d injured" % inj if inj > 0 else "All fit", func(): root("squad", {"tab": 4})))
+		a.append(_row("file-text", "Contracts", ("Mega auction next: keep up to 4" if G.next_mega() else "%d ending this season" % ending), func(): root("retain")))
+		a.append(_row("layout-list", "Batting plan", "Approach by phase", func(): root("squad", {"tab": 2})))
+		a.append(_row("target", "Bowling plan", "Bowlers and fields by phase", func(): root("squad", {"tab": 3})))
+		a.append(_row("users", "Staff", "%d of 5 jobs filled · %s budget" % [c.get("staff", {}).values().filter(func(x): return int(x) >= 0).size(), G.money(c.get("staff_budget", 0))], func(): root("staff", {"tab": 0})))
+		a.append(_row("search", "Scouting", str(s.user.get("scout_region", "")) if str(s.user.get("scout_region", "")) != "" else "No region set", func(): root("staff", {"tab": 2})))
 		a.append(_row("calendar", "Fixtures", "Next: %s" % s.clubs[f.a if f.h == c.id else f.h].short if f != null else "No match scheduled", func(): root("fixtures")))
 		a.append(_row("wallet", "Finances", "%s in the bank" % G.money(c.balance), func(): root("finances")))
-		a.append(_row("building", "Club City", "%s seats · facilities" % G._thousands(G.capacity(c)), func(): root("club")))
-		a.append(_row("graduation-cap", "Academy", "%d prospect%s" % [c.get("prospects", []).size(), "" if c.get("prospects", []).size() == 1 else "s"], func(): root("club", {"tab": 1})))
+		a.append(_row("building", "Ground", "%s seats · facilities" % G._thousands(G.capacity(c)), func(): root("club")))
+		var grads = s.pool.filter(func(pid): return s.players[pid].get("academy", -1) == c.id).size()
+		a.append(_row("graduation-cap", "Academy", "%d graduate%s in the auction pool" % [grads, "" if grads == 1 else "s"], func(): root("club", {"tab": 1})))
 	elif key == "manager":
 		a.append(_row("user", "Owner", "%d%% confidence · %s" % [int(s.user.conf), s.user.goal.get("text", "No goal yet")], func(): root("owner")))
 		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("history")))
 		a.append(_row("briefcase", "Jobs", "%d franchise%s interested" % [s.user.jobs.size(), "" if s.user.jobs.size() == 1 else "s"], func(): root("jobs")))
 	elif key == "world":
-		a.append(_row("list-ordered", "Points Table", "%s in the %s" % [G.SN.ordinal(G.SN.position(c.id)), lg.name], func(): root("table", {"lg": c.lg})))
+		a.append(_row("list-ordered", "Points Table", "%s in the %s" % [SN.ordinal(SN.position(c.id)), lg.name], func(): root("table", {"lg": c.lg})))
 		for L in s.leagues:
 			if L.id != c.lg:
 				var lid = L.id
 				a.append(_row("", L.name, "%s · tier %d" % [L.country, L.tier], func(): root("table", {"lg": lid}), L.country))
 		a.append(_row("chart-bar", "Leaders", "Most runs, most wickets", func(): root("stats", {"lg": c.lg})))
 	elif key == "search":
-		a.append(_row("hammer", "Auction", ("Live now" if s.auction != null else ("On %s" % G.short_date(G.SN.auction_day(lg)) if not lg.auction_done else "Done for %d" % s.year)), func(): root("auction")))
+		a.append(_row("hammer", "Auction", ("Live now" if s.auction != null else ("On %s" % G.short_date(SN.auction_day(lg)) if not lg.auction_done else "Done for %d" % s.year)), func(): root("auction")))
 		a.append(_row("search", "Player Search", "Every player, sortable", func(): root("search")))
 		a.append(_row("users", "Auction Pool", "%d unsigned players" % s.pool.size(), func(): root("search", {"list": "pool", "grp": "search"})))
 	elif key == "options":
@@ -853,7 +862,7 @@ func menu_items(key: String) -> Array:
 
 # Menu layout: headings with the rows under them, "|" starts the second column. Rows not named land in the last group.
 const MENU_GROUPS = {
-	"club": [["Team", ["Squad", "Playing XI", "Medical", "Contracts"]], "|", ["Franchise", ["Fixtures", "Finances", "Club City", "Academy"]]],
+	"club": [["Team", ["Squad", "Playing XI", "Batting plan", "Bowling plan", "Medical", "Contracts"]], "|", ["Franchise", ["Fixtures", "Finances", "Ground", "Academy", "Staff", "Scouting"]]],
 	"manager": [["Career", ["Owner", "Trophy Cabinet", "Jobs"]]],
 	"world": [["Your league", ["Points Table", "Leaders"]], "|", ["Other leagues", []]],
 	"search": [["Players", ["Auction", "Player Search", "Auction Pool"]]],

@@ -20,7 +20,9 @@ func build():
 	var fin = rv.finish
 	var place = {1: "Champions!", 2: "Runners-up", 3: "Third", 4: "Fourth"}.get(fin, "%s in the table" % SN.ordinal(fin))
 	v.add_child(UI.lbl(place, 40, UI.GOLD if fin == 1 else UI.TEXT, "xbold"))
-	v.add_child(UI.kv("Goal", s.user.goal.get("text", ""), UI.TEXT, 18))
+	for x in s.user.get("goals", []):
+		var gs = SN.goal_status(x)
+		v.add_child(UI.kv(x.text, ["Missed", "Met", "Beaten"][gs[0]] + " · " + gs[1], [UI.RED, UI.GREEN, UI.GOLD][gs[0]], 17))
 	var vc = {"beaten": [UI.GREEN, "Goal beaten. The owner is delighted."], "met": [UI.GREEN, "Goal met. The owner is happy."], "missed": [UI.RED, "Goal missed. The owner is not happy."]}.get(rv.verdict, [UI.TEXT, ""])
 	v.add_child(UI.lbl(vc[1], 22, vc[0], "semi"))
 	if rv.sacked:

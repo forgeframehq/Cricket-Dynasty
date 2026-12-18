@@ -24,7 +24,7 @@ func build():
 	v.add_child(top)
 	v.add_child(UI.kv("Ground", c.ground, UI.TEXT, 16))
 	v.add_child(UI.kv("Seats", G._thousands(G.capacity(c)), UI.TEXT, 16))
-	v.add_child(UI.kv("Pitch", c.pitch.capitalize(), UI.TEXT, 16))
+	v.add_child(UI.kv("Pitch", W.PITCH_NAMES[c.pitch], UI.TEXT, 16))
 	v.add_child(UI.kv("Titles", str(c.get("titles", []).size()), UI.GOLD, 16))
 	v.add_child(UI.kv("Purse", G.money(c.purse), UI.TEXT, 16))
 	v.add_child(UI.caps("Results", 14, UI.accent))

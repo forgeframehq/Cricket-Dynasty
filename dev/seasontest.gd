@@ -27,6 +27,12 @@ func run(main):
 			AU.sim_rest(true)
 			AU.finish()
 			_report_auction()
+		if "sack" in OS.get_cmdline_user_args() and s.day == G.ymd(s.year, 3, 25):
+			s.user.conf = 1.0
+		if s.user.sacked and not s.user.jobs.is_empty() and s.review == null:
+			print("  SACKED on ", G.fmt_date(s.day, true), " jobs ", s.user.jobs)
+			G.take_job(s.user.jobs[0])
+			print("  new job: ", G.uc().name, " in ", G.ul().name)
 		var f = G.user_fixture_today()
 		if f != null:
 			G.play_fixture(f)
@@ -65,6 +71,20 @@ func _report_auction():
 
 
 func _report_season():
+	var sg = G.s.players.values().filter(func(p): return p.club >= 0)
+	var tot = 0.0
+	var top = 0
+	for p in sg:
+		tot += W.ovr(p)
+		if W.ovr(p) >= 85: top += 1
+	print("  ratings: mean %.1f of %d signed, %d at 85+" % [tot / max(1, sg.size()), sg.size(), top])
+	var act = G.s.players.values().filter(func(p): return not p.get("retired", false))
+	var t2 = 0.0
+	var ages = 0.0
+	for p in act:
+		t2 += W.ovr(p)
+		ages += G.age(p)
+	print("  all active: %d, mean %.1f, mean age %.1f, pool %d" % [act.size(), t2 / act.size(), ages / act.size(), G.s.pool.size()])
 	var s = G.s
 	print("==== season %d review ====" % s.year)
 	for lg in s.leagues:

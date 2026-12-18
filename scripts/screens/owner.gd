@@ -13,18 +13,25 @@ func build():
 	var lp = pane(0, 8)
 	h.add_child(lp[0])
 	var v = lp[1]
-	v.add_child(UI.caps("This season's goal", 15, UI.accent))
-	v.add_child(UI.lbl(u.goal.get("text", "Set on 1 March"), 32, UI.TEXT, "xbold"))
-	if not u.goal.is_empty():
-		v.add_child(UI.wrap("The owner rates the squad the %s strongest in the %s." % [SN.ordinal(u.goal.rank), G.ul().name], 17, UI.MUTED))
-		var pos = SN.position(c.id)
-		v.add_child(UI.kv("Now", "%s in the table" % SN.ordinal(pos), UI.GREEN if pos <= u.goal.need else UI.AMBER, 18))
+	var ow = str(c.get("owner", "win"))
+	v.add_child(UI.caps(SN.OWNER_NAMES[ow], 15, UI.GOLD))
+	v.add_child(UI.wrap(SN.OWNER_NOTES[ow], 16, UI.MUTED))
+	v.add_child(UI.caps("Goals for %d" % s.year, 15, UI.accent))
+	var goals = u.get("goals", [])
+	if goals.is_empty():
+		v.add_child(UI.lbl("The owner sets the goals on 1 March.", 20, UI.MUTED))
+	for x in goals:
+		var gs = SN.goal_status(x)
+		var row = UI.hb(10)
+		row.add_child(UI.lbl_fill(x.text, 22, UI.TEXT, "semi"))
+		row.add_child(UI.chip(gs[1], Color([UI.RED, UI.GREEN, UI.GOLD][gs[0]], 0.16), [UI.RED, UI.GREEN, UI.GOLD][gs[0]], 15))
+		v.add_child(row)
 	v.add_child(UI.caps("Confidence", 15, UI.accent))
 	var b = UI.bar(u.conf / 100.0, UI.cond_color(u.conf), 14)
 	v.add_child(b)
-	v.add_child(UI.wrap("%d%%. Wins lift it, defeats cost a little; the season's verdict counts most. Miss the goal two seasons running, or let confidence fall too low, and you are sacked." % int(u.conf), 16, UI.MUTED))
+	v.add_child(UI.wrap("%d%%. Wins lift it a little and defeats cost a little; each goal met or missed at the end of the season counts most. If it reaches zero you are sacked, even in the middle of a season." % int(u.conf), 16, UI.MUTED))
 	if u.misses > 0:
-		v.add_child(UI.wrap("You missed last season's goal: this one matters.", 17, UI.RED))
+		v.add_child(UI.wrap("You missed a goal last season: the owner is watching.", 17, UI.RED))
 	var rp = pane(360, 6)
 	h.add_child(rp[0])
 	var r = rp[1]

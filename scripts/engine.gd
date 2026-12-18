@@ -28,7 +28,8 @@ const BASE = {
 var P: Dictionary              # every player in the game, by id
 var r := RandomNumberGenerator.new()
 var teams: Array = []          # two team dicts, 0 = home
-var pitch := "balanced"
+var pitch := "balanced"        # flat / balanced / green (seam) / turning (spin) / slow
+var dew := false               # night dew: the side bowling second struggles to grip the ball
 var playoff := false
 var inns: Array = []           # innings dicts
 var cur := -1                  # innings being played
@@ -54,6 +55,7 @@ func setup(players: Dictionary, home: Dictionary, away: Dictionary, opts := {}):
 		if not t.has("subs"): t["subs"] = []
 		if not t.has("user"): t["user"] = false
 	pitch = opts.get("pitch", "balanced")
+	dew = opts.get("dew", false)
 	playoff = opts.get("playoff", false)
 	r.seed = opts.get("seed", randi())
 
@@ -66,8 +68,9 @@ func do_toss(user_call := -1) -> Dictionary:
 	toss = {"winner": winner, "bat": -1}
 	if not teams[winner].user:
 		var chase = 0.62
-		if pitch == "turning": chase = 0.4
+		if pitch == "turning" or pitch == "slow": chase = 0.4
 		if pitch == "green": chase = 0.7
+		if dew: chase += 0.25
 		choose_toss(r.randf() >= chase)
 	return toss
 
@@ -98,6 +101,17 @@ func _next_batter(inn: Dictionary) -> int:
 				return _add_batter(inn, pid)
 		return -1
 	var nb = t.get("next", -1)
+	if nb == -1 and t.get("tac", {}).get("bat", {}).get("behind", false) and inn.target != null and inn.balls >= 36:
+		# behind the rate: send in the biggest hitter left
+		var left_balls = OVERS * 6 - inn.balls
+		var need = (inn.target - inn.runs) * 6.0 / max(1, left_balls)
+		if need > crr() + 1.5 and need > 9.0:
+			var best = -1
+			for pid in t.xi:
+				if not inn.card.has(pid) and W.bat_ovr(P[pid]) >= 45 and (best == -1 or P[pid].a.pw > P[best].a.pw):
+					best = pid
+			if best != -1:
+				return _add_batter(inn, best)
 	if nb != -1 and nb in t.xi and not inn.card.has(nb):
 		t["next"] = -1
 		return _add_batter(inn, nb)
@@ -184,6 +198,10 @@ func bowl_skill(p: Dictionary, ph: String) -> float:
 		b += 6 if W.is_spin(p) else -2
 	elif pitch == "green" and W.is_pace(p):
 		b += 4 if ph == "pp" else 2
+	elif pitch == "slow":
+		b += 3 if W.is_spin(p) else 0
+	if dew and cur >= 1 and not super_over:
+		b -= 5 if W.is_spin(p) else 2
 	b += (float(p.conf) - 55.0) * 0.06 + (float(p.form) - 50.0) * 0.05
 	return b
 
@@ -226,6 +244,11 @@ func _auto_bowler(inn: Dictionary) -> int:
 		# spread the overs: someone with many left must bowl soon
 		s += rem * 1.2 * (1.0 if left <= 8 else 0.5)
 		s += r.randf_range(-2.5, 2.5)
+		# the coach's plan: the bowlers named for this phase come first, in the order given
+		var plan = t.get("tac", {}).get("bowl", {}).get(ph, [])
+		var at = plan.find(pid)
+		if at >= 0:
+			s += 9.0 - at * 1.5
 		if s > best_s:
 			best_s = s
 			best = pid
@@ -235,6 +258,9 @@ func _auto_bowler(inn: Dictionary) -> int:
 func _auto_field(inn: Dictionary) -> int:
 	var ov = inn.balls / 6
 	var ph = phase(ov)
+	var tac = teams[inn.bowl].get("tac", {})
+	if not tac.is_empty() and int(tac.get("field", {}).get(ph, -1)) >= 0:
+		return int(tac.field[ph])
 	if inn.target != null:
 		var need = rrr()
 		if need > 12: return 0
@@ -270,7 +296,11 @@ func auto_intent(inn: Dictionary, pid: int) -> int:
 		i = 2
 		if ov >= 13 and inn.wkts <= 4: i = 3
 	var role = W.bat_role(p)
-	if role == "Finisher" and ph != "pp": i += 1
+	var tac = teams[inn.bat].get("tac", {})
+	if not tac.is_empty() and int(tac.get("bat", {}).get(ph, -1)) >= 0:
+		i = int(tac.bat[ph])
+		if role == "Tail" and ph != "death": i = min(i, 2)
+	elif role == "Finisher" and ph != "pp": i += 1
 	if role == "Anchor" and ph == "mid": i -= 0
 	if role == "Tail": i = 3 if ph == "death" else 2
 	# wickets falling: rebuild
@@ -405,7 +435,6 @@ func _innings_done():
 		_so_innings_done()
 		return
 	if cur == 0:
-		_ai_super_sub(0)
 		_start_innings(inn.bowl, inn.runs + 1)
 	else:
 		_finish()
@@ -481,6 +510,11 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 		pr[4] *= 1.1; pr[5] *= 1.14; pr[6] *= 0.92
 	elif pitch == "turning" and spin:
 		pr[6] *= 1.08
+	elif pitch == "slow":
+		pr[4] *= 0.9; pr[5] *= 0.86; pr[1] *= 1.05
+		if inn.plan == "slower": pr[6] *= 1.06
+	if dew and cur == 1:
+		pr[4] *= 1.05; pr[5] *= 1.04
 	# a chase under pressure
 	if inn.target != null:
 		var need = rrr()
