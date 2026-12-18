@@ -1,7 +1,7 @@
 extends "res://scripts/screens/screen.gd"
-# Title screen: a floodlit ground, continue / new / load.
+# Title screen: the night-stadium painting, continue / new / load.
 
-const GROUND = preload("res://scripts/widgets/ground.gd")
+const TITLE_BG = preload("res://assets/title_bg.jpg")
 
 var art: TextureRect
 var song_box: VBoxContainer = null
@@ -14,20 +14,28 @@ func build():
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.clip_contents = true
 	body.add_child(holder)
-	# a floodlit ground drawn in code, on the right
-	var box = Control.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 560
-	box.offset_top = 24
-	box.offset_bottom = -24
-	box.offset_right = -380
-	holder.add_child(box)
-	var gr = GROUND.new()
-	gr.mode = "title"
-	gr.c1 = UI.accent
-	gr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_child(gr)
+	# the night-stadium painting fills the screen; a dark wash on the left keeps the menu readable
+	var bg = TextureRect.new()
+	bg.texture = TITLE_BG
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(bg)
+	var wash = TextureRect.new()
+	var gt = GradientTexture2D.new()
+	var gd = Gradient.new()
+	gd.offsets = PackedFloat32Array([0.0, 0.38, 0.62])
+	gd.colors = PackedColorArray([Color(0.02, 0.03, 0.07, 0.92), Color(0.02, 0.03, 0.07, 0.72), Color(0.02, 0.03, 0.07, 0.0)])
+	gt.gradient = gd
+	gt.width = 256
+	gt.height = 4
+	wash.texture = gt
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash.stretch_mode = TextureRect.STRETCH_SCALE
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(wash)
 	# left column
 	var v = UI.vb(0)
 	v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
@@ -73,7 +81,7 @@ func build():
 	v.add_child(UI.sp(0, 10))
 	v.add_child(_item("Settings", "settings", "Sound, soundtrack, skins", func(): UI.main.open("settings")))
 	v.add_child(UI.sp(0, 16))
-	v.add_child(UI.lbl("v%s · personal build · not for distribution" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
+	v.add_child(UI.lbl("v%s · test build" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
 	_soundtrack(holder)
 
 
