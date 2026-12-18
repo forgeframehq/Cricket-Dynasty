@@ -9,7 +9,7 @@ var songs_box: VBoxContainer = null
 
 func build():
 	title = "Settings"
-	subtitle = "Sound, soundtrack and look"
+	subtitle = "Sound, colours and look"
 	chrome = G.active
 	if not G.active:
 		var h = UI.hb(12)

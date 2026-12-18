@@ -155,7 +155,7 @@ func _auction_hero(live: bool) -> Control:
 	var day = SN.auction_day(lg)
 	dv.add_child(MN.big("ON NOW" if live else G.fmt_date(day).to_upper(), 44))
 	var left = day - s.day
-	dv.add_child(UI.lbl("The hammer is up" if live else ("%d day%s away  ·  %d players in the pool" % [left, "" if left == 1 else "s", s.pool.size()]), 17, UI.MUTED, "semi"))
+	dv.add_child(UI.lbl("The hammer is up" if live else (("Today" if left <= 0 else "%d day%s away" % [left, "" if left == 1 else "s"]) + "  ·  %d players in the pool" % s.pool.size()), 17, UI.MUTED, "semi"))
 	row.add_child(dv)
 	v.add_child(row)
 	v.add_child(UI.sp())

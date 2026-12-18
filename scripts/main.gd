@@ -54,6 +54,7 @@ var topbar: Control
 var dock: Control
 var dock_tabs := {}
 var safe: MarginContainer
+var bg_layer: Control
 var overlay: Control
 var bg: Control
 var stack: Array = []
@@ -160,12 +161,22 @@ func _build():
 	bg = NIGHTBG.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	# full-screen pictures behind the content (the title painting), not held in by the safe-area margins
+	bg_layer = Control.new()
+	bg_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_layer)
 	safe = MarginContainer.new()
 	safe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(safe)
 	var outer = UI.hb(0)
 	safe.add_child(outer)
+	# the index tabs run down the LEFT edge (Sudhi, 2026-12-18); the page is to their right
+	dock = Control.new()
+	dock.custom_minimum_size = Vector2(DOCK_W, 0)
+	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.add_child(dock)
 	var frame = UI.vb(0)
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	outer.add_child(frame)
@@ -178,10 +189,6 @@ func _build():
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.clip_contents = true
 	frame.add_child(holder)
-	dock = Control.new()
-	dock.custom_minimum_size = Vector2(DOCK_W, 0)
-	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer.add_child(dock)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -502,12 +509,12 @@ func _build_top():
 	rule.color = UI.TEXT
 	rule.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	rule.offset_top = -2
-	rule.offset_left = left_inset() + 18
+	rule.offset_left = 18
 	rule.offset_right = -10
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	topbar.add_child(rule)
 	var h = UI.hb(14)
-	var m = UI.margin(h, left_inset() + 18, 6, 10, 8)
+	var m = UI.margin(h, 18, 6, 10, 8)
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	topbar.add_child(m)
 	var can_back = stack.size() > 1 or (stack.size() == 1 and stack[0].sname != "home")
@@ -628,27 +635,29 @@ const NEXT_WORD = {"Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION"
 
 
 class IndexTab extends Control:
-	# one coloured index tab down the right edge, its label written sideways
+	# one coloured index tab down the left edge, its label written sideways (read bottom to top)
 	var label := ""
 	var col := Color.WHITE
 	var on := false
 	var dot := false
+	var inset := 0          # room left of the tab for a camera cut-out
 
 	func _draw():
 		var sb = StyleBoxFlat.new()
 		sb.bg_color = col if on else col.darkened(0.22)
-		sb.corner_radius_top_right = 14
-		sb.corner_radius_bottom_right = 14
+		sb.corner_radius_top_left = 14
+		sb.corner_radius_bottom_left = 14
 		sb.corner_detail = 8
 		sb.anti_aliasing = true
-		var r = Rect2(0 if on else 8, 0, size.x - (0 if on else 12), size.y)
+		var x0 = float(inset)
+		var r = Rect2(x0 + (0 if on else 10), 0, size.x - x0 - (0 if on else 10), size.y)
 		draw_style_box(sb, r)
 		if on:
-			draw_rect(Rect2(0, 0, 3, size.y), UI.TEXT.darkened(0.1) if UI.light else Color.BLACK)
+			draw_rect(Rect2(size.x - 3, 0, 3, size.y), UI.TEXT.darkened(0.1) if UI.light else Color.BLACK)
 		var f = UI.fonts["xbold"]
 		var fs = 21 if on else 18
 		var tw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_set_transform(Vector2(r.position.x + r.size.x / 2 + fs * 0.36, size.y / 2 - tw / 2), PI / 2)
+		draw_set_transform(Vector2(r.position.x + r.size.x / 2 - fs * 0.36, size.y / 2 + tw / 2), -PI / 2)
 		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1d2a3a") if on else Color("1d2a3a", 0.62))
 		draw_set_transform(Vector2.ZERO, 0)
 		if dot:
@@ -659,6 +668,8 @@ func _build_dock():
 	# the index tabs down the right edge
 	_clear(dock)
 	dock_tabs = {}
+	var cut = left_inset()
+	dock.custom_minimum_size = Vector2(DOCK_W + cut, 0)
 	var bgr = ColorRect.new()
 	bgr.color = UI.RAIL
 	bgr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -675,6 +686,7 @@ func _build_dock():
 		tb.label = t[1]
 		tb.col = Color(UI.TAB_COLS[key])
 		tb.on = key == cur
+		tb.inset = cut
 		tb.dot = key == "club" and G.unread() > 0 and not tb.on
 		tb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UI.tap(tb, func(): _dock_tap(key), true)
@@ -922,11 +934,11 @@ func open_menu(key: String):
 	var root_c = Control.new()
 	root_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dock_left = dock.global_position.x
+	var dock_right = dock.global_position.x + dock.size.x
 	var dim = ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.offset_right = -(size.x - dock_left)
+	dim.offset_left = dock_right
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
@@ -973,7 +985,7 @@ func open_menu(key: String):
 	v.add_child(sc2)
 	p.add_child(v)
 	p.custom_minimum_size = Vector2(w, 0)
-	p.position = Vector2(dock_left - w, ty)
+	p.position = Vector2(dock_right, ty)
 	root_c.add_child(p)
 	overlay.add_child(root_c)
 	menu_node = root_c
@@ -985,11 +997,11 @@ func open_menu(key: String):
 	sc2.custom_minimum_size = Vector2(0, hgt - 60)
 	p.size = Vector2(w, hgt)
 	var y = clamp(ty - 10, 12.0, size.y - hgt - 12)
-	p.position = Vector2(dock_left - w + 20, y)
+	p.position = Vector2(dock_right - 20, y)
 	p.modulate.a = 0.0
 	var tw = create_tween().set_parallel(true)
 	tw.tween_property(p, "modulate:a", 1.0, 0.12)
-	tw.tween_property(p, "position:x", dock_left - w - 4, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "position:x", dock_right + 4, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_build_dock()
 
 

@@ -34,6 +34,8 @@ func _inset():
 	if body == null or UI.main == null:
 		return
 	var m = UI.main.left_inset()
+	if chrome and UI.main.dock != null and UI.main.dock.visible:
+		m = 0          # the tab strip on the left already keeps clear of the camera
 	body.offset_left = m
 	# matching margin on the right (less what the frame already keeps there), so the block sits centred
 	body.offset_right = -max(0, m - UI.main.safe.get_theme_constant("margin_right"))

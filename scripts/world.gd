@@ -9,6 +9,7 @@ extends RefCounted
 
 const NM = preload("res://scripts/names.gd")
 const STARS = preload("res://scripts/stars.gd")
+const BADGE = preload("res://scripts/widgets/badge.gd")
 
 const ATTRS = ["bp", "bs", "pw", "rn", "tm", "bw", "vr", "dt", "fd", "kp"]
 const ATTR_NAMES = {"bp": "vs Pace", "bs": "vs Spin", "pw": "Power", "rn": "Running", "tm": "Temperament", "bw": "Bowling", "vr": "Variations",
@@ -307,6 +308,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		apply_stars(w, r, year)
 		place_stars(w, r, year)
 	tune_strength(w, r)
+	BADGE.assign(w.clubs)
 	return w
 
 
@@ -337,6 +339,7 @@ static func revive(w: Dictionary, cid: int, F: Dictionary, r: RandomNumberGenera
 	c.fans = clampf(F.pre * 0.75, 20.0, 80.0)
 	_fill_squad(w, c, lg, r, year)
 	_past_finals(w, lg, lg.short, year)
+	BADGE.assign(w.clubs)
 
 
 static func top11(w: Dictionary, c: Dictionary) -> float:

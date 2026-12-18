@@ -9,7 +9,7 @@ const AU = preload("res://scripts/auction.gd")
 const NM = preload("res://scripts/names.gd")
 const ST = preload("res://scripts/staff.gd")
 
-const SAVE_V = 2          # saves from older test builds (lower numbers) are not loaded
+const SAVE_V = 3          # saves from older test builds (lower numbers) are not loaded
 var load_err := ""
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

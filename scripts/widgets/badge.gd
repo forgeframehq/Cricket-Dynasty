@@ -38,6 +38,20 @@ static func tex(name: String) -> Texture2D:
 	return _tex[name]
 
 
+static func assign(clubs: Array):
+	# every franchise in the world gets its own emblem (Sudhi: no two teams alike), shape and layout from its name
+	var used = {}
+	for e in SKIP:
+		used[e] = true
+	for c in clubs:
+		var pk = pick(str(c.name))
+		var e = pk[1]
+		while used.has(e):
+			e = (e + 1) % N_EMB
+		used[e] = true
+		c["crest"] = [pk[0], e, pk[2]]
+
+
 static func pick(key: String) -> Array:
 	# [shape, emblem, layout] for a club name
 	var h = key.hash() & 0x7fffffff
@@ -53,7 +67,7 @@ func setup(c: Dictionary, sz: int):
 	c1 = Color(c.c1)
 	c2 = Color(c.c2)
 	var key = str(c.get("name", c.get("short", "")))
-	var pk = pick(key)
+	var pk = c.crest if c.has("crest") else pick(key)
 	sh = pk[0]
 	em = pk[1]
 	lay = pk[2]

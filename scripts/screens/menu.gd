@@ -4,11 +4,15 @@ extends "res://scripts/screens/screen.gd"
 const TITLE_BG = preload("res://assets/title_bg.jpg")
 
 var art: TextureRect
+var full_bg := []      # the painting and its wash, drawn edge to edge behind the safe-area margins
 var song_box: VBoxContainer = null
 
 
 func build():
 	chrome = false
+	for n in full_bg:
+		if is_instance_valid(n): n.queue_free()
+	full_bg = []
 	var holder = Control.new()
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -21,7 +25,7 @@ func build():
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(bg)
+	UI.main.bg_layer.add_child(bg)
 	var wash = TextureRect.new()
 	var gt = GradientTexture2D.new()
 	var gd = Gradient.new()
@@ -35,7 +39,11 @@ func build():
 	wash.stretch_mode = TextureRect.STRETCH_SCALE
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(wash)
+	UI.main.bg_layer.add_child(wash)
+	full_bg = [bg, wash]
+	tree_exiting.connect(func():
+		for n in full_bg:
+			if is_instance_valid(n): n.queue_free())
 	# left column
 	var v = UI.vb(0)
 	v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
@@ -79,7 +87,7 @@ func build():
 		v.add_child(UI.sp(0, 10))
 		v.add_child(_item("Load Career", "save", "Three save slots", _load))
 	v.add_child(UI.sp(0, 10))
-	v.add_child(_item("Settings", "settings", "Sound, soundtrack, skins", func(): UI.main.open("settings")))
+	v.add_child(_item("Settings", "settings", "Sound, colours, skins", func(): UI.main.open("settings")))
 	v.add_child(UI.sp(0, 16))
 	v.add_child(UI.lbl("v%s · test build" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
 	_soundtrack(holder)
@@ -255,3 +263,11 @@ static func backups_sheet(i: int, after := Callable()):
 					UI.toast("That backup could not be restored", UI.RED), true))
 			v.add_child(r)
 	UI.sheet("Backups · career %d" % (i + 1), build)
+
+
+func _process(_d):
+	# the painting shows only while the title screen itself is showing
+	var on = is_visible_in_tree()
+	for n in full_bg:
+		if is_instance_valid(n) and n.visible != on:
+			n.visible = on
