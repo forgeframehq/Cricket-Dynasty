@@ -22,16 +22,18 @@ static func r_text(p: Dictionary, key: String) -> String:
 	if w <= 0:
 		return str(int(round(v)))
 	var h = hash(str(p.id) + key)
-	var lo = clampi(int(round(v)) - (h % (w + 1)), 1, 20)
-	return "%d-%d" % [lo, min(20, lo + w)]
+	var lo = clampi(int(round(v)) - (h % (w + 1)), 1, max(1, 20 - w))
+	var hi = min(20, lo + w)
+	return str(lo) if hi <= lo else "%d-%d" % [lo, hi]
 
 
 static func range_text(v: int, p: Dictionary) -> String:
 	var w = span(p) * 3
 	if w <= 0:
 		return str(v)
-	var lo = clampi(v - (p.id % (w + 1)), 1, 99)
-	return "%d-%d" % [lo, min(99, lo + w)]
+	var lo = clampi(v - (p.id % (w + 1)), 1, max(1, 99 - w))
+	var hi = min(99, lo + w)
+	return str(lo) if hi <= lo else "%d-%d" % [lo, hi]
 
 
 static func ovr_chip(p: Dictionary, size := 18) -> Control:
