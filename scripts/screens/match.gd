@@ -8,6 +8,7 @@ const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const E = preload("res://scripts/engine.gd")
 const GROUND = preload("res://scripts/widgets/ground.gd")
+const MN = preload("res://scripts/mn.gd")
 
 const SPEEDS = [0.9, 0.45, 0.12]
 const PAR = {"flat": 192, "balanced": 174, "green": 162, "turning": 158, "slow": 152}
@@ -27,6 +28,8 @@ var l_score: Label
 var l_sub: Label
 var l_bat: VBoxContainer
 var l_over: HBoxContainer
+var l_need: Label
+var need_box: Control
 var feed: VBoxContainer
 
 
@@ -65,8 +68,8 @@ func _pre():
 		h.add_child(pv[0])
 		var v = pv[1]
 		var top = UI.hb(10)
-		top.add_child(UI.badge(c, 40))
-		top.add_child(UI.lbl_fill(c.name, 21, UI.TEXT, "semi"))
+		top.add_child(UI.badge(c, 48))
+		top.add_child(UI.lbl_fill(c.nick.to_upper(), 30, MN.INK, "xbold"))
 		v.add_child(top)
 		var sel = {"xi": c.xi, "wk": c.wk} if cid == s.user.club else G.pick_xi(c)
 		if cid == s.user.club:
@@ -74,33 +77,43 @@ func _pre():
 			sel = {"xi": c.xi, "wk": c.wk}
 		for i in sel.xi.size():
 			var p = s.players[sel.xi[i]]
-			var r = UI.hb(6)
-			r.add_child(UI.lbl("%d" % (i + 1), 15, UI.DIM, "cond"))
-			r.add_child(UI.flag(p.nat, 20))
-			r.add_child(UI.lbl_fill("%s %s%s" % [p.fn[0], p.ln, " (wk)" if p.id == sel.wk else ""], 17, UI.TEXT))
-			r.add_child(CW.role_chip(p, 12))
+			var r = UI.hb(8)
+			var nl = UI.lbl("%d" % (i + 1), 17, MN.FAINT, "xbold")
+			nl.custom_minimum_size = Vector2(22, 0)
+			r.add_child(nl)
+			r.add_child(UI.flag(p.nat, 24))
+			r.add_child(UI.lbl_fill("%s %s%s" % [p.fn[0], p.ln, " (wk)" if p.id == sel.wk else ""], 19, MN.INK, "semi"))
+			r.add_child(UI.lbl(W.role_label(p), 15, MN.role_col(p), "xbold"))
+			r.add_child(UI.lbl(str(W.ovr(p)) if CW.known(p) else "", 17, MN.INK, "xbold"))
 			v.add_child(r)
 	var cv = pane(0, 10)
 	h.add_child(cv[0])
 	var v2 = cv[1]
 	var venue = s.clubs[f.h]
-	v2.add_child(UI.caps(f.stage if f.stage != "" else "League game %d" % f.round, 16, UI.accent))
-	v2.add_child(UI.lbl_fill(venue.ground, 22, UI.TEXT, "semi"))
+	v2.add_child(MN.tag((f.stage if f.stage != "" else "League game %d" % f.round) + "  ·  pitch report", UI.GOLD, 18))
+	v2.add_child(MN.big(venue.ground.to_upper(), 34))
 	var cond = G.conditions(f)
-	v2.add_child(UI.caps("Pitch report", 14, UI.accent))
-	v2.add_child(UI.kv("Pitch", W.PITCH_NAMES[cond.pitch], UI.TEXT, 18))
-	v2.add_child(UI.wrap(W.PITCH_NOTES[cond.pitch], 15, UI.DIM))
-	v2.add_child(UI.kv("Start", "Night game" if cond.night else "Afternoon", UI.TEXT, 18))
+	var chips = UI.hb(6)
+	chips.add_child(MN.cond_chip("Night" if cond.night else "Afternoon"))
+	chips.add_child(MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac")))
 	if cond.night:
-		v2.add_child(UI.kv("Dew", "Expected later on" if cond.dew else "Not expected", UI.BLUE if cond.dew else UI.TEXT, 18))
-	v2.add_child(UI.kv("Par score", str(PAR.get(cond.pitch, 170)), UI.TEXT, 18))
-	v2.add_child(UI.wrap(_toss_advice(cond), 15, UI.MUTED))
+		chips.add_child(MN.cond_chip("Dew later" if cond.dew else "No dew", Color("7dd3fc") if cond.dew else MN.SOFT))
+	v2.add_child(chips)
+	v2.add_child(UI.wrap(W.PITCH_NOTES[cond.pitch], 17, MN.SOFT))
+	v2.add_child(MN.fact("Par score", str(PAR.get(cond.pitch, 170)), UI.GOLD, 40))
+	v2.add_child(UI.wrap(_toss_advice(cond), 17, MN.INK))
 	var probs = G.check_selection(s.clubs[s.user.club])
 	for p in probs:
-		v2.add_child(UI.wrap(p, 15, UI.AMBER))
-	v2.add_child(UI.btn("Edit the XI", func(): UI.main.open("squad", {"tab": 1}), "secondary", "", 50))
-	v2.add_child(UI.btn("Toss", _do_toss, "primary", "play", 56))
-	v2.add_child(UI.btn("Instant result", _instant, "ghost", "", 46))
+		v2.add_child(UI.wrap(p, 16, UI.AMBER, "semi"))
+	v2.add_child(UI.btn("Toss", _do_toss, "gold", "play", 72))
+	var br = UI.hb(8)
+	var e1 = UI.btn("Edit the XI", func(): UI.main.open("squad", {"tab": 1}), "secondary", "", 54)
+	e1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	br.add_child(e1)
+	var e2 = UI.btn("Instant result", _instant, "ghost", "", 54)
+	e2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	br.add_child(e2)
+	v2.add_child(br)
 
 
 func _toss_advice(cond: Dictionary) -> String:
@@ -145,17 +158,17 @@ func _toss_choice():
 	var pv = pane()
 	h.add_child(pv[0])
 	var v = pv[1]
-	v.add_child(UI.lbl("You won the toss.", 30, UI.TEXT, "xbold"))
+	v.add_child(MN.big("YOU WON THE TOSS", 48, UI.GOLD))
 	var venue = G.s.clubs[f.h]
 	v.add_child(UI.wrap(_toss_advice(G.conditions(f)), 19, UI.MUTED))
 	var row = UI.hb(12)
 	var b1 = UI.btn("Bat first", func():
 		m.choose_toss(m.toss.winner == k)
-		refresh(), "primary", "", 64)
+		refresh(), "gold", "", 80)
 	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var b2 = UI.btn("Bowl first", func():
 		m.choose_toss(m.toss.winner != k)
-		refresh(), "secondary", "", 64)
+		refresh(), "secondary", "", 80)
 	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(b1)
 	row.add_child(b2)
@@ -177,7 +190,7 @@ func _live():
 	_header()
 	var h = panes(12, 16)
 	# left: the ground and who is in
-	var lp = UI.panel(UI.CARD, 18, 12, 10, UI.LINE)
+	var lp = UI.panel(Color(0, 0, 0, 0.3), 18, 14, 10)
 	lp.custom_minimum_size = Vector2(430, 0)
 	var lv = UI.vb(6)
 	gr = GROUND.new()
@@ -207,29 +220,51 @@ func _live():
 
 
 func _header():
-	var bar = UI.panel(UI.CARD2, 0, 20, 8, UI.LINE)
-	var h = UI.hb(14)
+	# the broadcast score bug: batting side, the score in big italics, overs, what is needed, this over
+	var h = UI.hb(10)
 	var inn = m.inns[m.cur]
 	var bt = G.s.clubs[m.teams[inn.bat].cid]
-	h.add_child(UI.badge(bt, 44))
-	var sv = UI.vb(-6)
-	l_score = UI.lbl("", 34, UI.TEXT, "xbold")
-	sv.add_child(l_score)
-	l_sub = UI.lbl("", 16, UI.MUTED)
-	sv.add_child(l_sub)
-	h.add_child(sv)
+	var tc = UI.team_col(bt)
+	var tb = UI.panel(tc, 12, 18, 2)
+	var tbh = UI.hb(8)
+	tbh.add_child(UI.badge(bt, 40))
+	var tl = MN.big(bt.short, 34, UI.on_color(tc))
+	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tbh.add_child(tl)
+	tb.add_child(tbh)
+	tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(tb)
+	var sb = UI.panel(Color(0, 0, 0, 0.55), 12, 22, 0)
+	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sh = UI.hb(16)
+	l_score = MN.big("", 50)
+	sh.add_child(l_score)
+	l_sub = UI.lbl("", 18, MN.SOFT, "xbold")
+	l_sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sh.add_child(l_sub)
+	sb.add_child(sh)
+	h.add_child(sb)
+	need_box = UI.panel(UI.BALL, 12, 22, 4)
+	need_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l_need = MN.big("", 28, Color.WHITE)
+	need_box.add_child(l_need)
+	h.add_child(need_box)
 	var spc = Control.new()
 	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(spc)
 	l_over = UI.hb(4)
 	l_over.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(l_over)
+	var cond = G.conditions(f)
+	h.add_child(MN.cond_chip("Night" if cond.night else "Day"))
+	h.add_child(MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac")))
+	if cond.dew and m.cur >= 1:
+		h.add_child(MN.cond_chip("Dew on", Color("7dd3fc")))
 	if m.cur >= 1:
 		var first = m.inns[0]
 		var fc = G.s.clubs[m.teams[first.bat].cid]
-		h.add_child(UI.chip("%s %s" % [fc.short, m.score_text(0).split(" ")[0]], Color(1, 1, 1, 0.06), UI.MUTED, 16))
-	bar.add_child(h)
-	body.add_child(UI.margin(bar, 16, 4, 16, 0))
+		h.add_child(MN.cond_chip("%s %s" % [fc.short, m.score_text(0).split(" ")[0]], MN.INK))
+	body.add_child(UI.margin(h, 16, 8, 16, 2))
 
 
 func _update_live(ev):
@@ -237,18 +272,19 @@ func _update_live(ev):
 		return
 	var inn = m.inns[m.cur]
 	var bt = G.s.clubs[m.teams[inn.bat].cid]
-	l_score.text = "%s  %d/%d" % [bt.short, inn.runs, inn.wkts]
-	var sub = "%s ov · RR %.2f" % [m.overs_text(inn.balls), m.crr()]
+	l_score.text = "%d-%d" % [inn.runs, inn.wkts]
+	var sub = "%s OV  ·  RR %.2f" % [m.overs_text(inn.balls), m.crr()]
 	if inn.get("so", false):
-		sub = "SUPER OVER · %s" % m.overs_text(inn.balls)
+		sub = "SUPER OVER  ·  %s" % m.overs_text(inn.balls)
+	need_box.visible = inn.target != null
 	if inn.target != null:
 		var need = inn.target - inn.runs
 		var left = (6 if inn.get("so", false) else E.OVERS * 6) - inn.balls
-		sub += " · need %d from %d" % [max(0, need), left]
+		l_need.text = "NEED %d OFF %d" % [max(0, need), left]
 		if not inn.get("so", false):
-			sub += " · RRR %.2f" % m.rrr()
+			sub += "  ·  RRR %.2f" % m.rrr()
 	elif not inn.get("so", false):
-		sub += " · %s" % PHASE_NAME[m.phase(m.over_no())]
+		sub += "  ·  %s" % PHASE_NAME[m.phase(m.over_no())].to_upper()
 	l_sub.text = sub
 	for c in l_over.get_children():
 		c.queue_free()
@@ -260,7 +296,7 @@ func _update_live(ev):
 		elif txt == "6": col = UI.GOLD
 		elif txt == ".": col = UI.DIM
 		elif txt.ends_with("wd") or txt.ends_with("nb") or txt.ends_with("lb"): col = UI.BLUE
-		var ch = UI.chip(txt, Color(col, 0.18), col, 16, 34)
+		var ch = UI.chip(txt, Color(col, 0.22), col, 20, 40)
 		l_over.add_child(ch)
 	# batters and bowler
 	for c in l_bat.get_children():
@@ -271,18 +307,18 @@ func _update_live(ev):
 		var cd = inn.card[pid]
 		var p = G.s.players[pid]
 		var r = UI.hb(6)
-		r.add_child(UI.lbl("●" if pid == inn.striker else " ", 14, UI.accent))
-		r.add_child(UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 18, UI.TEXT if pid == inn.striker else UI.MUTED, "semi"))
-		r.add_child(UI.lbl("%d (%d)" % [cd.r, cd.b], 18, UI.TEXT, "cond"))
+		r.add_child(UI.lbl("●" if pid == inn.striker else " ", 16, UI.GOLD))
+		r.add_child(UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 21, MN.INK if pid == inn.striker else MN.SOFT, "semi"))
+		r.add_child(UI.lbl("%d (%d)" % [cd.r, cd.b], 22, MN.INK, "xbold"))
 		l_bat.add_child(r)
 	var bid = inn.bowler if inn.bowler != -1 else inn.last_bowler
 	if bid != -1 and inn.bowling.has(bid):
 		var b = inn.bowling[bid]
 		var bp = G.s.players[bid]
 		var br = UI.hb(6)
-		br.add_child(UI.lbl("◆", 14, UI.DIM))
-		br.add_child(UI.lbl_fill("%s %s" % [bp.fn[0], bp.ln], 17, UI.MUTED))
-		br.add_child(UI.lbl("%s-%d-%d-%d" % [m.overs_text(b.balls), b.maid, b.r, b.w], 17, UI.MUTED, "cond"))
+		br.add_child(UI.lbl("◆", 14, MN.FAINT))
+		br.add_child(UI.lbl_fill("%s %s" % [bp.fn[0], bp.ln], 18, MN.SOFT))
+		br.add_child(UI.lbl("%s-%d-%d-%d" % [m.overs_text(b.balls), b.maid, b.r, b.w], 19, UI.GOLD, "xbold"))
 		l_bat.add_child(br)
 	if gr != null and is_instance_valid(gr):
 		var striker_p = G.s.players.get(inn.striker, null)
@@ -339,12 +375,19 @@ func _controls(r: VBoxContainer):
 	var t = _uteam()
 	var ov = m.over_no()
 	if stop_note != "":
-		r.add_child(UI.wrap(stop_note, 17, UI.AMBER))
-	var head = UI.hb(8)
-	head.add_child(UI.caps(("Super Over" if inn.get("so", false) else "Over %d · %s" % [ov + 1, PHASE_NAME[m.phase(ov)]]), 17, UI.accent))
+		r.add_child(UI.wrap(stop_note, 18, UI.AMBER, "semi"))
+	var head = UI.hb(12)
+	head.add_child(MN.big(("SUPER OVER" if inn.get("so", false) else "OVER %d  ·  YOUR CALL" % [ov + 1]), 40))
+	var phl = UI.lbl("" if inn.get("so", false) else PHASE_NAME[m.phase(ov)].to_upper(), 17, UI.GOLD, "xbold")
+	phl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(phl)
 	head.add_child(UI.sp())
+	var rv_left = inn.reviews[k] if inn.has("reviews") else 0
+	var rl = UI.lbl("REVIEWS %d" % rv_left, 15, MN.SOFT, "xbold")
+	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(rl)
 	if not m.timeout_used[k] and not inn.get("so", false):
-		var to = UI.chip("TIMEOUT", Color(1, 1, 1, 0.06), UI.TEXT, 15)
+		var to = UI.chip("TIMEOUT", Color(1, 1, 1, 0.08), MN.INK, 17)
 		UI.tap(to, func():
 			if m.call_timeout(k):
 				UI.toast("Strategic timeout: your side gets a lift for the next over", UI.GREEN)
@@ -369,10 +412,10 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		var tip = "Steady: keep wickets in hand." if rr < 8.5 else ("Push on: the rate is climbing." if rr < 11.0 else "Time to attack: the rate is getting away.")
 		var wk_left = 10 - inn.wkts
 		if wk_left <= 3 and rr < 11.0: tip = "Wickets are short: rotate the strike and let the set batter finish."
-		r.add_child(UI.wrap("Chase: %d from %d balls (%.2f an over). %s" % [need, left, rr, tip], 17, UI.TEXT))
+		r.add_child(UI.wrap("Chase: %d from %d balls (%.2f an over). %s" % [need, left, rr, tip], 18, MN.INK, "semi"))
 	else:
 		var proj = inn.runs + int(m.crr() * (E.OVERS * 6 - inn.balls) / 6.0 * (1.12 if m.over_no() < 16 else 1.0))
-		r.add_child(UI.wrap("Projected total about %d at this rate." % proj, 17, UI.MUTED))
+		r.add_child(UI.lbl(("Projected total about %d at this rate" % proj).to_upper(), 16, MN.SOFT, "xbold"))
 	for pid in [inn.striker, inn.non]:
 		if pid < 0:
 			continue
@@ -380,7 +423,7 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		var cur_i = m.intent_of(inn, pid)
 		var box = UI.vb(2)
 		var nh = UI.hb(6)
-		nh.add_child(UI.lbl_fill("%s %s  %d (%d)" % [p.fn[0], p.ln, inn.card[pid].r, inn.card[pid].b], 18, UI.TEXT, "semi"))
+		nh.add_child(UI.lbl_fill(("%s. %s   %d (%d)" % [p.fn[0], p.ln, inn.card[pid].r, inn.card[pid].b]).to_upper(), 22, MN.INK, "xbold"))
 		var warn = _matchup(p)
 		if warn != "":
 			nh.add_child(UI.lbl(warn, 14, UI.AMBER))
@@ -388,22 +431,22 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		var id = pid
 		box.add_child(UI.seg(E.INTENTS, cur_i, func(i):
 			t.bat.intent[id] = i
-			refresh(), 15, 5))
+			refresh(), 19, 8))
 		r.add_child(box)
 	var row = UI.hb(10)
 	var rv = UI.vb(2)
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rv.add_child(UI.caps("Running", 13, UI.MUTED))
+	rv.add_child(MN.tag("Running", UI.GOLD, 16))
 	rv.add_child(UI.seg(["Safe", "Aggressive"], int(t.bat.running), func(i):
 		t.bat.running = i
-		refresh(), 15, 5))
+		refresh(), 18, 7))
 	row.add_child(rv)
 	var tv = UI.vb(2)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tv.add_child(UI.caps("Go after", 13, UI.MUTED))
+	tv.add_child(MN.tag("Go after", UI.GOLD, 16))
 	tv.add_child(UI.seg(["Any", "Pace", "Spin"], ["", "pace", "spin"].find(t.bat.target), func(i):
 		t.bat.target = ["", "pace", "spin"][i]
-		refresh(), 15, 5))
+		refresh(), 18, 7))
 	row.add_child(tv)
 	r.add_child(row)
 	var left_b = m.batters_left(k)
@@ -412,9 +455,11 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		if not nxt in left_b:
 			nxt = left_b[0]
 		var nh2 = UI.hb(6)
-		nh2.add_child(UI.caps("Next in", 13, UI.MUTED))
+		var nl = MN.tag("Next in", UI.GOLD, 16)
+		nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nh2.add_child(nl)
 		var np = G.s.players[nxt]
-		var nb = UI.chip("%s %s · %s ▾" % [np.fn[0], np.ln, W.bat_role(np)], Color(1, 1, 1, 0.06), UI.TEXT, 15)
+		var nb = UI.chip("%s %s  ·  %s  ▾" % [np.fn[0], np.ln, W.bat_role(np)], Color(1, 1, 1, 0.08), MN.INK, 19)
 		UI.tap(nb, func(): _next_sheet(left_b), true)
 		nh2.add_child(nb)
 		r.add_child(nh2)
@@ -446,32 +491,44 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 	var sugg = m._auto_bowler(inn)
 	if chosen < 0 or not m.can_bowl(inn, chosen):
 		chosen = -1
-	r.add_child(UI.caps("Bowler", 13, UI.MUTED))
+	r.add_child(MN.tag("Bowler", UI.GOLD, 16))
 	var g = GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 8)
 	var opts = t.xi.filter(func(pid): return G.s.players[pid].style != "" or inn.bowling.has(pid))
 	opts.sort_custom(func(a, b): return m.bowl_skill(G.s.players[a], m.phase(m.over_no())) > m.bowl_skill(G.s.players[b], m.phase(m.over_no())))
+	var striker_p = G.s.players.get(inn.striker, null)
+	var cond = G.conditions(f)
 	for pid in opts:
 		var p = G.s.players[pid]
 		var ok = m.can_bowl(inn, pid)
 		var on = pid == chosen or (chosen == -1 and pid == sugg)
 		var b = inn.bowling.get(pid, {"balls": 0, "r": 0, "w": 0, "maid": 0})
-		var cell = UI.panel(Color(UI.accent, 0.2) if on else Color(1, 1, 1, 0.03 if ok else 0.0), 10, 8, 4, Color(UI.accent, 0.6) if on else UI.LINE)
+		var cell = UI.panel(UI.accent if on else Color(1, 1, 1, 0.06 if ok else 0.02), 12, 16, 6)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fg = UI.on_color(UI.accent) if on else (MN.INK if ok else MN.FAINT)
 		var cv = UI.vb(-4)
-		var top = UI.hb(4)
-		top.add_child(UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 16, UI.TEXT if ok else UI.DIM, "semi"))
-		top.add_child(UI.lbl(p.style, 13, UI.MUTED, "cond"))
-		cv.add_child(top)
-		var fig = "%d-%d-%d" % [b.balls / 6, b.r, b.w] if b.balls > 0 else "yet to bowl"
-		var why = ""
-		if not ok:
-			why = " · bowled last over" if pid == inn.last_bowler else " · overs done"
+		cv.add_child(UI.lbl_fill(("%s. %s" % [p.fn[0], p.ln]).to_upper(), 20, fg, "xbold"))
+		cv.add_child(UI.lbl(p.style, 14, Color(fg, 0.75), "xbold"))
+		cv.add_child(MN.big("%d-%d-%d-%d" % [b.balls / 6, b.maid, b.r, b.w] if b.balls > 0 else "0-0-0-0", 28, fg))
+		var foot = UI.hb(4)
+		var left = E.MAX_OVERS - m.bowled_overs(inn, pid)
+		foot.add_child(UI.lbl_fill(("LEFT: %d" % left) if ok else ("BOWLED LAST" if pid == inn.last_bowler else "OVERS DONE"), 14, Color(fg, 0.8), "xbold"))
+		var note = ""
+		var good = true
+		if cond.dew and m.cur == 1 and W.is_spin(p):
+			note = "SPIN · DEW ✗"
+			good = false
+		elif striker_p != null and str(p.style) == "OB" and striker_p.hand == "L":
+			note = "vs LHB ✓"
+		elif striker_p != null and str(p.style) in ["SLA", "LWS"] and striker_p.hand == "R":
+			note = "vs RHB ✓"
 		elif pid == sugg and chosen == -1:
-			why = " · suggested"
-		cv.add_child(UI.lbl_fill(fig + why, 13, UI.MUTED if ok else UI.DIM))
+			note = "SUGGESTED"
+		if note != "":
+			foot.add_child(UI.lbl(note, 14, (UI.GREEN if good else UI.RED) if not on else fg, "xbold"))
+		cv.add_child(foot)
 		cell.add_child(cv)
 		if ok:
 			var id = pid
@@ -480,19 +537,28 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 				refresh(), true)
 		g.add_child(cell)
 	r.add_child(g)
-	r.add_child(UI.caps("Field", 13, UI.MUTED))
-	r.add_child(UI.seg(["Auto"] + E.FIELDS, int(t.bowl.field) + 1, func(i):
+	var fp = UI.hb(16)
+	var fv = UI.vb(4)
+	fv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fv.add_child(MN.tag("Field", UI.GOLD, 16))
+	fv.add_child(UI.seg(["Auto"] + E.FIELDS, int(t.bowl.field) + 1, func(i):
 		t.bowl.field = i - 1
-		refresh(), 15, 5))
-	r.add_child(UI.caps("Plan", 13, UI.MUTED))
-	r.add_child(UI.seg(["Auto", "Stumps", "Yorkers", "Short", "Slower", "Wide"], E.PLANS.find(str(t.bowl.plan)), func(i):
+		refresh(), 19, 8))
+	fp.add_child(fv)
+	var pv = UI.vb(4)
+	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pv.size_flags_stretch_ratio = 1.3
+	pv.add_child(MN.tag("Plan", UI.GOLD, 16))
+	pv.add_child(UI.seg(["Auto", "Stumps", "Yorkers", "Short", "Slower", "Wide"], E.PLANS.find(str(t.bowl.plan)), func(i):
 		t.bowl.plan = E.PLANS[i]
-		refresh(), 14, 5))
+		refresh(), 17, 8))
+	fp.add_child(pv)
+	r.add_child(fp)
 
 
 func _play_buttons(r: VBoxContainer, inn: Dictionary):
 	var row = UI.hb(8)
-	var b1 = UI.btn("Next over", func(): _go("over"), "primary", "play", 54)
+	var b1 = UI.btn("Bat the over" if _batting() else "Bowl the over", func(): _go("over"), "gold", "play", 72)
 	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(b1)
 	if not inn.get("so", false):
@@ -503,12 +569,12 @@ func _play_buttons(r: VBoxContainer, inn: Dictionary):
 				targets.append(x)
 		if not targets.is_empty():
 			var tx = targets[0]
-			var b2 = UI.btn("To over %d" % tx if tx < 20 else "Sim innings", func():
+			var b2 = UI.btn("Sim to over %d" % tx if tx < 20 else "Sim innings", func():
 				if tx >= 20:
 					_go("inns")
 				else:
 					to_over = tx
-					_go("to"), "secondary", "fast-forward", 54)
+					_go("to"), "secondary", "fast-forward", 72)
 			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(b2)
 	r.add_child(row)
@@ -703,18 +769,25 @@ func _result_view():
 	h.add_child(lp[0])
 	var v = lp[1]
 	var won_c = s.clubs[res.win_cid]
-	v.add_child(UI.wrap(res.text, 22, UI.GOLD if res.win_cid == s.user.club else UI.TEXT, "xbold"))
+	var mine = res.win_cid == s.user.club
+	v.add_child(MN.tag(("You won" if mine else ("Result" if not (f.h == s.user.club or f.a == s.user.club) else "You lost")), UI.GREEN if mine else (UI.BALL if (f.h == s.user.club or f.a == s.user.club) else UI.GOLD), 18))
+	v.add_child(UI.wrap(res.text.to_upper(), 26, UI.GOLD if mine else MN.INK, "xbold"))
 	for i in res.card.size():
 		var cd = res.card[i]
 		var c = s.clubs[[f.h, f.a][cd.bat]]
-		var row = UI.hb(8)
-		row.add_child(UI.badge(c, 30))
-		row.add_child(UI.lbl_fill(c.short, 20, UI.TEXT, "semi"))
-		row.add_child(UI.lbl("%d/%d (%s)" % [cd.runs, cd.wkts, _ov(cd.balls)], 20, UI.TEXT, "cond"))
+		var row = UI.panel(Color(UI.team_col(c), 0.25) if c.id == res.win_cid else Color(0, 0, 0, 0.3), 12, 14, 4)
+		var rh = UI.hb(10)
+		rh.add_child(UI.badge(c, 36))
+		rh.add_child(UI.lbl_fill(c.short, 26, MN.INK, "xbold"))
+		rh.add_child(MN.big("%d-%d" % [cd.runs, cd.wkts], 34))
+		var ol = UI.lbl("(%s)" % _ov(cd.balls), 17, MN.SOFT, "xbold")
+		ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rh.add_child(ol)
+		row.add_child(rh)
 		v.add_child(row)
 	if res.pom >= 0:
 		var pp = s.players[res.pom]
-		v.add_child(UI.caps("Player of the match", 14, UI.accent))
+		v.add_child(MN.tag("Player of the match", UI.GOLD, 16))
 		v.add_child(CW.prow(pp, func(): CW.open_player(pp.id)))
 	if f.has("crowd"):
 		v.add_child(UI.lbl("Crowd %s at %s" % [G._thousands(f.crowd), home.ground], 15, UI.DIM))
@@ -739,26 +812,26 @@ func _result_view():
 	if tab >= res.card.size():
 		return
 	var cd2 = res.card[tab]
-	var bw = [0, -50, -44, -34, -34, -64]
-	r.add_child(UI.trow(["Batter", "R", "B", "4s", "6s", "SR"], bw, {"head": true}))
+	var bw = [0, -56, -48, -38, -38, -70]
+	r.add_child(UI.trow(["Batter", "R", "B", "4s", "6s", "SR"], bw, {"head": true, "size": 21}))
 	for b in cd2.b:
 		var p = s.players[b[0]]
 		var nv = UI.vb(-5)
-		nv.add_child(UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 17, UI.TEXT, "semi"))
-		nv.add_child(UI.lbl_fill(_how(b), 13, UI.MUTED))
+		nv.add_child(UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 20, MN.INK, "semi"))
+		nv.add_child(UI.lbl_fill(_how(b), 14, MN.SOFT))
 		var sr = "%.1f" % (b[1] * 100.0 / b[2]) if b[2] > 0 else "-"
-		r.add_child(UI.trow([nv, str(b[1]), str(b[2]), str(b[3]), str(b[4]), sr], bw, {"cols": {1: UI.GOLD if b[1] >= 50 else UI.TEXT}}))
+		r.add_child(UI.trow([nv, str(b[1]), str(b[2]), str(b[3]), str(b[4]), sr], bw, {"size": 21, "cols": {1: UI.GOLD if b[1] >= 50 else MN.INK}}))
 	var ex = cd2.ext
 	r.add_child(UI.kv("Extras", "%d (w %d, nb %d, lb %d)" % [ex.w + ex.nb + ex.lb + ex.get("b", 0), ex.w, ex.nb, ex.lb], UI.MUTED, 15))
 	if not cd2.yet.is_empty():
 		r.add_child(UI.wrap("Did not bat: " + ", ".join(cd2.yet.map(func(pid): return G.pname(s.players[pid]))), 14, UI.DIM))
 	r.add_child(UI.sp(0, 4))
-	var ww = [0, -44, -30, -40, -34, -58]
-	r.add_child(UI.trow(["Bowler", "O", "M", "R", "W", "Econ"], ww, {"head": true}))
+	var ww = [0, -50, -36, -46, -40, -64]
+	r.add_child(UI.trow(["Bowler", "O", "M", "R", "W", "Econ"], ww, {"head": true, "size": 21}))
 	for b in cd2.w:
 		var p = s.players[b[0]]
 		var ec = "%.2f" % (b[3] * 6.0 / b[1]) if b[1] > 0 else "-"
-		r.add_child(UI.trow(["%s %s" % [p.fn[0], p.ln], _ov(b[1]), str(b[2]), str(b[3]), str(b[4]), ec], ww, {"cols": {4: UI.GOLD if b[4] >= 3 else UI.TEXT}}))
+		r.add_child(UI.trow(["%s %s" % [p.fn[0], p.ln], _ov(b[1]), str(b[2]), str(b[3]), str(b[4]), ec], ww, {"size": 21, "cols": {4: UI.GOLD if b[4] >= 3 else MN.INK}}))
 
 
 func _ov(balls: int) -> String:

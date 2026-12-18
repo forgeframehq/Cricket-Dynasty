@@ -125,6 +125,14 @@ func run(m):
 	while mt.running:
 		await main.get_tree().create_timer(0.3).timeout
 	await snap("match_inns_break")
+	for g2 in 20:
+		if mt.m.cur >= 1 or mt.m.done:
+			break
+		if mt.m.pending != null:
+			mt._answer_review(false)
+		mt._go("inns")
+		while mt.running:
+			await main.get_tree().create_timer(0.3).timeout
 	if mt.m.pending != null:
 		mt._answer_review(false)
 	G.ui["break_seen"] = true

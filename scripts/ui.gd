@@ -5,34 +5,37 @@ const BADGE = preload("res://scripts/widgets/badge.gd")
 const BAR = preload("res://scripts/widgets/bar.gd")
 const FLAG = preload("res://scripts/widgets/flag.gd")
 
-# The default look is a T20 night game: deep navy surfaces under floodlights, an electric accent, gold for
-# highlights. Settings offers other skins; these seven are the colours a skin changes.
-var BG: Color = Color("060b18")
-var BG2: Color = Color("0a1124")
-var CARD: Color = Color("101a33")
-var CARD2: Color = Color("182647")
-var BRAND: Color = Color("38bdf8")
-var MUTED: Color = Color("8b9bbd")
-var DIM: Color = Color("56658a")
-var RAIL: Color = Color("070d1d")
+# The default look is "Match Night": a T20 broadcast under floodlights. Deep pitch-green dark, slanted panels,
+# italic condensed numbers, the franchise's own colour as the accent and gold for the big button.
+# Settings offers other skins; these are the colours a skin changes.
+var BG: Color = Color("07130e")
+var BG2: Color = Color("0b1a14")
+var CARD: Color = Color("10211a")
+var CARD2: Color = Color("183128")
+var BRAND: Color = Color("ffc83d")
+var MUTED: Color = Color("93a7a0")
+var DIM: Color = Color("5a6f67")
+var RAIL: Color = Color("050c09")
+var TOPC: Color = Color("0c2219")
 const SKINS = [
-	{"id": "floodlights", "name": "Floodlights", "sub": "Night navy, electric blue", "bg": "060b18", "bg2": "0a1124", "card": "101a33", "card2": "182647", "brand": "38bdf8", "muted": "8b9bbd", "dim": "56658a", "rail": "070d1d"},
-	{"id": "dynasty", "name": "Dynasty", "sub": "Purple, gold", "bg": "0a0816", "bg2": "110d22", "card": "17132b", "card2": "201a3b", "brand": "9a5cff", "muted": "958fb0", "dim": "625c82", "rail": "0b0919"},
-	{"id": "midnight", "name": "Midnight", "sub": "Navy and blue", "bg": "070b15", "bg2": "0c1220", "card": "121a2c", "card2": "1b2640", "brand": "4da3ff", "muted": "8c98b0", "dim": "5a657c", "rail": "080d18"},
-	{"id": "outfield", "name": "Outfield", "sub": "Dark green", "bg": "06110c", "bg2": "0a1912", "card": "10231a", "card2": "183326", "brand": "2ee59d", "muted": "8aa89a", "dim": "587265", "rail": "07140e"},
-	{"id": "crimson", "name": "Crimson", "sub": "Deep red", "bg": "130608", "bg2": "1c0a0e", "card": "271016", "card2": "381720", "brand": "ff5c72", "muted": "b0909a", "dim": "7c5c66", "rail": "16070a"},
-	{"id": "graphite", "name": "Graphite", "sub": "Black, gold", "bg": "0b0b0d", "bg2": "121215", "card": "1a1a1f", "card2": "26262d", "brand": "e9c46a", "muted": "9a9aa6", "dim": "66666f", "rail": "0d0d10"},
+	{"id": "matchnight", "name": "Match Night", "sub": "Floodlit green, gold", "bg": "07130e", "bg2": "0b1a14", "card": "10211a", "card2": "183128", "brand": "ffc83d", "muted": "93a7a0", "dim": "5a6f67", "rail": "050c09", "top": "0c2219"},
+	{"id": "floodlights", "name": "Floodlights", "sub": "Night navy, electric blue", "bg": "060b18", "bg2": "0a1124", "card": "101a33", "card2": "182647", "brand": "38bdf8", "muted": "8b9bbd", "dim": "56658a", "rail": "070d1d", "top": "0e1a36"},
+	{"id": "dynasty", "name": "Dynasty", "sub": "Purple, gold", "bg": "0a0816", "bg2": "110d22", "card": "17132b", "card2": "201a3b", "brand": "9a5cff", "muted": "958fb0", "dim": "625c82", "rail": "0b0919", "top": "1a1236"},
+	{"id": "crimson", "name": "Crimson", "sub": "Deep red", "bg": "130608", "bg2": "1c0a0e", "card": "271016", "card2": "381720", "brand": "ff5c72", "muted": "b0909a", "dim": "7c5c66", "rail": "16070a", "top": "2a0c12"},
+	{"id": "graphite", "name": "Graphite", "sub": "Black, gold", "bg": "0b0b0d", "bg2": "121215", "card": "1a1a1f", "card2": "26262d", "brand": "e9c46a", "muted": "9a9aa6", "dim": "66666f", "rail": "0d0d10", "top": "1c1c22"},
 ]
+const SLANT = 14.0     # how far every panel leans, in pixels (the broadcast look)
 const LINE = Color(1, 1, 1, 0.07)
 const TEXT = Color("f3f6fb")
-const GOLD = Color("e9c46a")
+const GOLD = Color("ffc83d")
+const BALL = Color("e5383b")
 const GREEN = Color("2ee59d")
 const RED = Color("ff5c72")
 const AMBER = Color("f6ad3c")
 const BLUE = Color("4da3ff")
 const LINE_COL = [Color("f6ad3c"), Color("4da3ff"), Color("2ee59d"), Color("ff6b81")]
 
-var accent: Color = Color("38bdf8")
+var accent: Color = Color("ffc83d")
 var fonts: Dictionary = {}
 var icon_src: Dictionary = {}
 var icon_cache: Dictionary = {}
@@ -49,6 +52,12 @@ func _ready():
 		"disp": load("res://assets/fonts/BarlowCondensed-Bold.ttf"),
 		"xbold": load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf"),
 	}
+	# the broadcast look: condensed faces lean forward
+	for k in ["cond", "disp", "xbold"]:
+		var fv = FontVariation.new()
+		fv.base_font = fonts[k]
+		fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
+		fonts[k] = fv
 	var f = FileAccess.open("res://data/icons.json", FileAccess.READ)
 	if f != null:
 		icon_src = JSON.parse_string(f.get_as_text())
@@ -74,7 +83,7 @@ var song_cached := false
 
 
 func skin() -> Dictionary:
-	var id = G.settings.get("skin", "floodlights")
+	var id = G.settings.get("skin", "matchnight")
 	for k in SKINS:
 		if k.id == id:
 			return k
@@ -91,21 +100,29 @@ func apply_skin():
 	MUTED = Color(k.muted)
 	DIM = Color(k.dim)
 	RAIL = Color(k.rail)
+	TOPC = Color(k.get("top", k.bg2))
 	apply_accent()
 
 
 func apply_accent():
 	# the accent is the skin's colour, or the club's own colour when that option is on
 	accent = BRAND
-	if G.settings.get("club_accent", false) and G.active and G.s.has("user"):
+	if G.settings.get("club_accent", true) and G.active and G.s.has("user"):
 		var c = G.uc()
 		if c is Dictionary and c.has("c1"):
-			var col = Color(c.c1)
-			if col.get_luminance() < 0.16 and c.has("c2"):
-				col = Color(c.c2)
-			if col.get_luminance() < 0.16:
-				col = col.lightened(0.45)
-			accent = col
+			accent = team_col(c)
+
+
+func team_col(c: Dictionary) -> Color:
+	# a franchise colour bright enough to fill a tab or a bar on the dark background
+	var col = Color(c.c1)
+	if col.get_luminance() < 0.16 and c.has("c2") and Color(c.c2).get_luminance() > col.get_luminance():
+		col = Color(c.c2)
+	if col.get_luminance() < 0.22:
+		col = col.lightened(0.4)
+	if col.get_luminance() > 0.85:
+		col = col.darkened(0.15)
+	return col
 
 
 var in3d := 0        # how many 3D views are on screen
@@ -445,7 +462,7 @@ func sp(w := 0, h := 0) -> Control:
 func sbox(color: Color, radius := 22, border := Color(0, 0, 0, 0), bw := 1) -> StyleBoxFlat:
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = color
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(radius if radius <= 7 else 4)
 	sb.corner_detail = 10
 	sb.anti_aliasing = true
 	if border.a > 0:
@@ -463,11 +480,32 @@ func panel(color: Color, radius := 22, pad_h := 22, pad_v := 20, border := Color
 	sb.content_margin_bottom = pad_v
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if radius > 7:
+		p.resized.connect(func(): lean(p))
+	return p
+
+
+func lean(p: Control, px := -1.0):
+	# keep a panel's slant a fixed number of pixels whatever its height (StyleBoxFlat.skew scales with height)
+	if p.has_meta("upright") or p.size.y <= 0:
+		return
+	var sb = p.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var w = px if px >= 0 else min(SLANT, p.size.y * 0.32)
+		sb.skew = Vector2(w / p.size.y, 0)
+
+
+func upright(p: Control) -> Control:
+	# a panel that must stay square (rows inside a list, full-screen backgrounds)
+	p.set_meta("upright", true)
+	var sb = p.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		sb.skew = Vector2.ZERO
 	return p
 
 
 func card(pad_h := 22, pad_v := 20) -> PanelContainer:
-	return panel(CARD, 24, pad_h, pad_v, LINE)
+	return panel(Color(1, 1, 1, 0.05), 24, pad_h, pad_v)
 
 
 func margin(node: Control, l := 24, t := 0, r := 24, b := 0) -> MarginContainer:
@@ -582,7 +620,7 @@ func btn(text: String, cb: Callable, kind := "primary", icon_name := "", height 
 		border = Color(RED, 0.4)
 	elif kind == "gold":
 		bg = GOLD
-		fg = Color("0a0e17")
+		fg = Color("1a1003")
 	var p = panel(bg, 20, 22, 0, border)
 	p.custom_minimum_size = Vector2(0, height)
 	var h = hb(10)
@@ -702,10 +740,10 @@ func seg(options: Array, sel: int, cb: Callable, size := 22, vpad := 9) -> Panel
 func section(text: String, right := "") -> HBoxContainer:
 	var h = hb(8)
 	h.set_meta("glue", true)
-	h.add_child(caps(text, 22, MUTED))
+	h.add_child(lbl(text.to_upper(), 18, GOLD, "xbold"))
 	h.add_child(sp())
 	if right != "":
-		h.add_child(caps(right, 20, DIM))
+		h.add_child(lbl(right.to_upper(), 16, MUTED, "xbold"))
 	return h
 
 
@@ -743,7 +781,7 @@ func form_dots(form: Array, size := 14) -> HBoxContainer:
 	var h = hb(5)
 	for r in form:
 		var c = GREEN if r == "W" else (RED if r == "L" else DIM)
-		var d = panel(c, size / 2, 0, 0)
+		var d = upright(panel(c, size / 2, 0, 0))
 		d.custom_minimum_size = Vector2(size, size)
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(d)
@@ -756,7 +794,7 @@ func trow(cells: Array, widths: Array, opt := {}) -> PanelContainer:
 	var hi = opt.get("hi", false)
 	var r = panel(Color(accent, 0.16) if hi else Color(1, 1, 1, 0.0 if head else (0.045 if opt.get("alt", false) else 0.02)), 5, 8, opt.get("pad", 4))
 	var h = hb(opt.get("sep", 6))
-	var size = opt.get("size", 19)
+	var size = opt.get("size", 20)
 	for i in cells.size():
 		var c = cells[i]
 		var w = widths[i] if i < widths.size() else 0

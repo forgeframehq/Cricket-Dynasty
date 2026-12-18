@@ -33,7 +33,7 @@ func _inset():
 	# screens without the rail: backgrounds fill the glass; the content steps just far enough right that text clears the camera
 	if body == null or UI.main == null:
 		return
-	var m = 0 if chrome else UI.main.left_inset()
+	var m = UI.main.left_inset()
 	body.offset_left = m
 	# matching margin on the right (less what the frame already keeps there), so the block sits centred
 	body.offset_right = -max(0, m - UI.main.safe.get_theme_constant("margin_right"))
@@ -129,7 +129,7 @@ func column(sep := 12, pad := 0) -> VBoxContainer:
 
 func pane(w := 0.0, sep := 12) -> Array:
 	# card-backed scrolling pane: returns [panel node, inner VBox]
-	var p = UI.panel(UI.CARD, 18, 16, 14, UI.LINE)
+	var p = UI.panel(Color(1, 1, 1, 0.045), 18, 22, 14)
 	var v = UI.vb(sep)
 	var s = UI.scroll(v)
 	p.add_child(s)

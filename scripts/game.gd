@@ -505,6 +505,7 @@ func apply_match(f: Dictionary, m):
 	f.res = res
 	SN.record(f, m)
 	_player_stats(f, m)
+	_last_five(m)
 	_after_match_people(f, m)
 	_gate(f)
 	if f.stage != "":
@@ -537,6 +538,33 @@ func _card(m) -> Array:
 		out.append({"bat": inn.bat, "runs": inn.runs, "wkts": inn.wkts, "balls": inn.balls, "ext": inn.ext, "b": bat, "w": bowl, "yet": yet,
 			"fow": inn.fow, "shots": inn.shots, "overs": inn.overs.map(func(o): return o.runs)})
 	return out
+
+
+func _last_five(m):
+	# each player's last five games as a short line ("54 (31)", "3/24") and a grade: 2 good, 1 fair, 0 poor
+	for k in 2:
+		for pid in m.teams[k].xi:
+			var p = s.players[pid]
+			var bat = null
+			var bowl = null
+			for i in min(2, m.inns.size()):
+				var inn = m.inns[i]
+				if inn.card.has(pid):
+					bat = inn.card[pid]
+				if inn.bowling.has(pid) and inn.bowling[pid].balls > 0:
+					bowl = inn.bowling[pid]
+			var e = null
+			if bowl != null and (p.role == "BOWL" or bat == null or bowl.w >= 2 or bat.r < 20):
+				var econ = bowl.r * 6.0 / max(1, bowl.balls)
+				e = {"t": "%d/%d" % [bowl.w, bowl.r], "g": 2 if bowl.w >= 3 or (bowl.w >= 2 and econ < 8.5) else (1 if bowl.w >= 1 or econ < 8.5 else 0)}
+			elif bat != null:
+				var out = bool(bat.out)
+				e = {"t": "%d%s (%d)" % [bat.r, "" if out else "*", bat.b], "g": 2 if bat.r >= 40 or (bat.r >= 20 and bat.r * 100.0 / max(1, bat.b) >= 150) else (1 if bat.r >= 15 else 0)}
+			if e == null:
+				continue
+			var l = p.get("last", [])
+			l.append(e)
+			p["last"] = l.slice(max(0, l.size() - 5))
 
 
 func _new_stats() -> Dictionary:

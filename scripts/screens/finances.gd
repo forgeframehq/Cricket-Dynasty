@@ -1,36 +1,51 @@
 extends "res://scripts/screens/screen.gd"
 # Money: the bank balance, this season's income and spending, the auction purse.
 
+const MN = preload("res://scripts/mn.gd")
+
 
 func build():
 	var c = G.uc()
 	var lg = G.ul()
 	body.add_child(UI.clubbar())
-	var h = panes()
-	var lp = pane(330, 8)
-	h.add_child(lp[0])
-	var v = lp[1]
-	v.add_child(UI.stat_tile("Bank balance", G.money(c.balance), UI.GREEN if c.balance >= 0 else UI.RED))
-	v.add_child(UI.stat_tile("Auction purse", G.money(c.purse)))
+	var h = panes(16, 22)
+	var lp = UI.panel(MN.PANEL, 18, 26, 16)
+	lp.custom_minimum_size = Vector2(360, 0)
+	lp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var v = UI.vb(12)
+	lp.add_child(UI.scroll(v))
+	h.add_child(lp)
+	v.add_child(MN.tag("The money", UI.GOLD, 18))
+	v.add_child(MN.fact("Bank balance", G.money(c.balance), UI.GREEN if c.balance >= 0 else UI.RED, 52))
+	v.add_child(MN.fact("Auction purse", G.money(c.purse), UI.GOLD, 44))
 	var wages = 0
 	for pid in c.players:
 		wages += G.s.players[pid].price
-	v.add_child(UI.kv("Salaries this season", G.money(wages), UI.TEXT, 17))
-	v.add_child(UI.kv("League purse cap", G.money(lg.purse), UI.TEXT, 17))
-	v.add_child(UI.wrap("The purse is what you can spend on players: the league cap minus the salaries you already owe. The bank balance pays for the stadium and facilities.", 14, UI.DIM))
+	var fr = UI.hb(24)
+	fr.add_child(MN.fact("Salaries", G.money(wages), MN.INK, 30))
+	fr.add_child(MN.fact("Purse cap", G.money(lg.purse), MN.INK, 30))
+	v.add_child(fr)
+	v.add_child(UI.wrap("The purse is what you can spend on players: the league cap minus the salaries you already owe. The bank balance pays for the stadium and facilities.", 15, MN.SOFT))
 	for side in [["income", "Income", UI.GREEN], ["spend", "Spending", UI.RED]]:
-		var pp = pane(0, 4)
-		h.add_child(pp[0])
-		var r = pp[1]
-		r.add_child(UI.caps(side[1] + " since the last reset", 15, side[2]))
+		var pp = UI.panel(MN.PANEL, 18, 26, 16)
+		pp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var r = UI.vb(6)
+		pp.add_child(UI.scroll(r))
+		h.add_child(pp)
+		r.add_child(MN.tag(side[1] + " this season", side[2], 18))
 		var d = c.fin[side[0]]
 		var tot = 0
 		var keys = d.keys()
 		keys.sort_custom(func(a, b): return d[a] > d[b])
 		for k in keys:
 			tot += d[k]
-			r.add_child(UI.kv(k, G.money(d[k]), UI.TEXT, 17))
+		r.add_child(MN.big(G.money(tot), 52, side[2]))
+		for k in keys:
+			var row = UI.hb(8)
+			row.add_child(UI.lbl_fill(k, 19, MN.INK, "semi"))
+			row.add_child(UI.lbl(G.money(d[k]), 20, MN.INK, "xbold"))
+			r.add_child(row)
+			r.add_child(UI.bar(float(d[k]) / max(1, tot), side[2], 8))
 		if keys.is_empty():
-			r.add_child(UI.lbl("Nothing yet", 16, UI.DIM))
-		r.add_child(UI.divider())
-		r.add_child(UI.kv("Total", G.money(tot), side[2], 18))
+			r.add_child(UI.lbl("Nothing yet", 18, MN.SOFT, "semi"))

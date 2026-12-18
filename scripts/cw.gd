@@ -3,6 +3,7 @@ extends RefCounted
 
 const W = preload("res://scripts/world.gd")
 const SN = preload("res://scripts/season.gd")
+const MN = preload("res://scripts/mn.gd")
 
 const ROLE_COL = {"OPN": "38bdf8", "ANC": "60a5fa", "FIN": "f472b6", "WK": "a78bfa", "AR-P": "34d399", "AR-S": "2dd4bf", "PACE": "f87171", "SPIN": "fbbf24"}
 
@@ -27,6 +28,17 @@ static func r_text(p: Dictionary, key: String) -> String:
 	return str(lo) if hi <= lo else "%d-%d" % [lo, hi]
 
 
+static func r_range(p: Dictionary, key: String) -> Vector2i:
+	# the range the user sees for one attribute (lo == hi when known exactly)
+	var v = int(round(p.r[key]))
+	var w = span(p)
+	if w <= 0:
+		return Vector2i(v, v)
+	var h = hash(str(p.id) + key)
+	var lo = clampi(v - (h % (w + 1)), 1, max(1, 20 - w))
+	return Vector2i(lo, max(lo, min(20, lo + w)))
+
+
 static func range_text(v: int, p: Dictionary) -> String:
 	var w = span(p) * 3
 	if w <= 0:
@@ -49,16 +61,19 @@ static func role_chip(p: Dictionary, size := 14) -> Control:
 
 
 static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
-	# a player in one line: flag, name, role, age, overall, then any extra cells
-	var r = UI.panel(Color(UI.accent, 0.16) if hi else Color(1, 1, 1, 0.03), 10, 10, 5, UI.LINE)
-	var h = UI.hb(10)
-	h.add_child(UI.flag(p.nat, 26))
-	var nv = UI.vb(-5)
+	# a player in one broadcast line: role-coloured rating block, flag, name, the four key attributes as
+	# segment bars (when the row is wide enough), then any extra cells
+	var r = UI.panel(Color(UI.accent, 0.22) if hi else Color(1, 1, 1, 0.055), 10, 0, 0)
+	r.custom_minimum_size = Vector2(0, 56)
+	var h = UI.hb(14)
+	h.add_child(MN.rating_block(p, 104, 56, 36))
+	h.add_child(UI.flag(p.nat, 30))
+	var nv = UI.vb(-6)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var nm = "%s %s" % [p.fn, p.ln]
-	nv.add_child(UI.lbl_fill(nm, 20, UI.TEXT, "semi"))
-	var sub = "%d · %s" % [G.age(p), W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))]
-	var sc = UI.MUTED
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nv.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 23, MN.INK, "xbold"))
+	var sub = MN.sub_line(p)
+	var sc = MN.SOFT
 	if p.inj > 0:
 		sub = "Injured, %d days" % p.inj
 		sc = UI.RED
@@ -66,17 +81,21 @@ static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false
 		sub = "International duty until %s" % G.short_date(p.away)
 		sc = UI.BLUE
 	elif int(p.get("tired", 0)) > 0:
-		sub = "Tired · " + sub
+		sub = "Tired  ·  " + sub
 		sc = UI.AMBER
-	nv.add_child(UI.lbl_fill(sub, 14, sc))
+	nv.add_child(UI.lbl_fill(sub.to_upper(), 14, sc, "xbold"))
 	h.add_child(nv)
+	var stats = MN.stat_cols(p, 78)
+	stats.visible = false
+	h.add_child(stats)
+	r.resized.connect(func(): stats.visible = r.size.x > 860)
 	for c in right:
 		if c is Control:
+			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(c)
 		else:
-			h.add_child(UI.lbl(str(c), 17, UI.MUTED, "cond"))
-	h.add_child(role_chip(p))
-	h.add_child(ovr_chip(p))
+			h.add_child(UI.lbl(str(c), 18, MN.SOFT, "xbold"))
+	h.add_child(UI.sp(8, 0))
 	r.add_child(h)
 	if cb.is_valid():
 		UI.tap(r, cb)

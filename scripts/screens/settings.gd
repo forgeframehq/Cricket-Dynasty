@@ -239,7 +239,7 @@ func _look(row: Control):
 		v.add_child(r)
 	v.add_child(UI.sp(0, 2))
 	_head(v, "Accent colour")
-	v.add_child(UI.seg(["From skin", "My club's"], 1 if G.settings.get("club_accent", false) else 0, func(i):
+	v.add_child(UI.seg(["From skin", "My club's"], 1 if G.settings.get("club_accent", true) else 0, func(i):
 		_put("club_accent", i == 1)
 		UI.main.reskin(), 19, 5))
 	v.add_child(UI.sp(0, 2))
