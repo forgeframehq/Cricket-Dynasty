@@ -2,37 +2,53 @@ extends RefCounted
 # The season: fixtures, the points table with net run rate, the playoffs, and what happens when a season ends
 # (awards, owner verdicts, development, contracts). Static functions working on G.s.
 #
-# Calendar of a year (every league runs on it):
-#   Jan 5   new season year begins; retention decisions are due by the auction
-#   Feb 3-12 auctions: the big league first, the small league last
-#   Mar 1   the owner sets this season's goal
-#   Mar 20 - May 18  fourteen league games each (a round every four days)
-#   May 21-28  playoffs: Qualifier 1, Eliminator, Qualifier 2, Final
-#   Jun 2   season review: awards, owner verdict, development, contracts run down, job offers
-#   Oct 1   academy intake
+# Calendar (Sudhi, 2026-12-18: real-world dates). A season year Y runs from 15 November of Y-1 to 14 November of Y,
+# and each league keeps its real months (CAL below; the third number moves the date into the year before):
+#   Nov 1   contracts ending / mega-auction retentions announced; due on Nov 15, when the new season year begins
+#   Grand T20 League (India): auction mid-December, league late March to May, final at the end of May
+#   Southern Cross Smash (Australia): draft late November, league from mid-December, final in late January
+#   Northern Lights (England): draft in March, league from late July, final at the end of August
+#   Island Carnival (West Indies): draft in May, league from mid-August, final in late September
+#   21 days before its league starts: money for the season comes in, the owner sets the goals (user's league)
+#   a few days after its final: the league's review (awards, prize money; the user's owner verdict and job offers)
+#   Oct 1  academy intake.  Oct 20  development and contracts run down for everyone.
+# A new career starts on 17 December 2026, the day after the real Indian auction, with squads as they stand.
 
 const W = preload("res://scripts/world.gd")
 
-const LEAGUE_START = [3, 20]
-const ROUND_GAP = 4
-const PLAYOFF_DAYS = [[5, 21], [5, 22], [5, 25], [5, 28]]
 const STAGES = ["Qualifier 1", "Eliminator", "Qualifier 2", "Final"]
-const AUCTION_DAYS = {3: [2, 3], 2: [2, 6], 1: [2, 12]}     # tier -> [month, day]; the second tier-2 league goes on the 9th
+const CAL = {
+	"GTL": {"auction": [12, 16, -1], "start": [3, 28, 0], "gap": 3, "po": [[5, 21, 0], [5, 22, 0], [5, 25, 0], [5, 31, 0]], "review": [6, 4, 0]},
+	"SCS": {"auction": [11, 24, -1], "start": [12, 14, -1], "gap": 2, "po": [[1, 13, 0], [1, 14, 0], [1, 17, 0], [1, 22, 0]], "review": [1, 27, 0]},
+	"NLT": {"auction": [3, 12, 0], "start": [7, 30, 0], "gap": 2, "po": [[8, 27, 0], [8, 28, 0], [8, 30, 0], [8, 31, 0]], "review": [9, 4, 0]},
+	"ICT": {"auction": [5, 20, 0], "start": [8, 16, 0], "gap": 2, "po": [[9, 14, 0], [9, 15, 0], [9, 18, 0], [9, 21, 0]], "review": [9, 25, 0]},
+}
+const NEW_YEAR = [11, 15]          # the season year Y begins on this date of Y-1
+const START_DAY = [12, 17]         # a new career begins on this date of Y-1
+
+
+static func cal(lg: Dictionary) -> Dictionary:
+	return CAL.get(lg.short, CAL["GTL"])
+
+
+static func cal_day(lg: Dictionary, key: String, year := -1, i := 0) -> int:
+	# a date of league lg's season year (this season unless year is given)
+	var y = G.s.year if year < 0 else year
+	var md = cal(lg)[key]
+	if key == "po":
+		md = md[i]
+	return G.ymd(y + md[2], md[0], md[1])
 
 
 static func auction_day(lg: Dictionary) -> int:
-	var md = AUCTION_DAYS[lg.tier]
-	var d = md[1]
-	if lg.tier == 2 and lg.id % 2 == 0:
-		d = 9
-	return G.ymd(G.s.year, md[0], d)
+	return cal_day(lg, "auction")
 
 
 static func make_fixtures(year: int):
 	var s = G.s
 	s.fixtures = []
-	var start = G.ymd(year, LEAGUE_START[0], LEAGUE_START[1])
 	for lg in s.leagues:
+		var start = cal_day(lg, "start", year)
 		var teams = lg.clubs.duplicate()
 		teams.shuffle()
 		var n = teams.size()
@@ -56,7 +72,7 @@ static func make_fixtures(year: int):
 			second.append(pr)
 		rounds.append_array(second)
 		for ri in rounds.size():
-			var day = start + ri * ROUND_GAP + (lg.id % 2)
+			var day = start + ri * int(cal(lg).gap)
 			for pp in rounds[ri]:
 				s.fixtures.append({"id": s.fixtures.size(), "lg": lg.id, "day": day, "h": pp[0], "a": pp[1], "played": false, "stage": "", "res": null, "round": ri + 1})
 		lg["table"] = {}
@@ -151,8 +167,7 @@ static func schedule_playoffs(lg: Dictionary):
 
 static func _add_po(lg: Dictionary, stage: String, h: int, a: int, di: int):
 	var s = G.s
-	var dd = PLAYOFF_DAYS[di]
-	var day = G.ymd(s.year, dd[0], dd[1]) + (lg.id % 2)
+	var day = cal_day(lg, "po", -1, di)
 	var f = {"id": s.fixtures.size(), "lg": lg.id, "day": day, "h": h, "a": a, "played": false, "stage": stage, "res": null, "round": 0}
 	s.fixtures.append(f)
 	G.build_index()
@@ -182,6 +197,10 @@ static func after_playoff(f: Dictionary):
 			G.scrap("Champions", "%s won the %s %d" % [s.clubs[w].name, lg.name, s.year])
 		elif l == s.user.club:
 			G.msg("Beaten in the final", "%s lost the %s final. %s" % [s.clubs[l].name, lg.name, f.res.text], "league", null, true)
+
+
+static func league_over(lg: Dictionary) -> bool:
+	return not lg.champions.is_empty() and lg.champions[-1][0] == G.s.year
 
 
 static func season_over() -> bool:
@@ -241,7 +260,9 @@ static func set_goal():
 	var ow = str(c.get("owner", "win"))
 	if ow == "win":
 		gi = max(0, gi - 1) if rk <= 5 else gi
-	var g = GOALS[gi]
+	var g = GOALS[gi].duplicate()
+	if g[0] == "top7":
+		g[2] = lg.clubs.size() - 1        # off the bottom in a league of any size
 	s.user.goal = {"key": g[0], "text": g[1], "need": g[2], "rank": rk, "year": s.year}
 	var goals = [{"kind": "finish", "text": g[1], "need": g[2]}]
 	match ow:

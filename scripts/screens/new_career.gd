@@ -186,10 +186,34 @@ func _clubs(h: HBoxContainer):
 		var tt = t.strip_edges()
 		if tt != "":
 			c.nick = tt
-			c.name = "%s %s" % [c.city, tt]
-			c.short = W._short(c.city, tt))
+			c.name = "%s %s" % [c.get("place", c.city), tt]
+			c.short = W._short(c.get("place", c.city), tt))
 	nm.custom_minimum_size = Vector2(0, 60)
 	d.add_child(nm)
+	if c.has("classic"):
+		d.add_child(UI.wrap("Classic franchise: %s. A tough rebuild: a weak squad, a full purse." % c.classic, 16, UI.GOLD))
+	var cl = NM.CLASSICS.get(L.short, [])
+	var used = {}
+	for cc in world.clubs:
+		used[cc.get("key", "")] = true
+	cl = cl.filter(func(F): return not used.has(F.key))
+	if not cl.is_empty():
+		d.add_child(UI.caps("Or bring back a classic franchise in its place", 16, UI.accent))
+		var fl = HFlowContainer.new()
+		fl.add_theme_constant_override("h_separation", 8)
+		fl.add_theme_constant_override("v_separation", 8)
+		for F in cl:
+			var chip = UI.chip("%s %s" % [F.place, F.nick], Color(F.c1), Color.WHITE, 16)
+			chip.tooltip_text = F.was
+			var FF = F
+			var cid = club_i
+			UI.tap(chip, func():
+				var r = RandomNumberGenerator.new()
+				r.seed = seed_v + FF.key.hash()
+				W.revive(world, cid, FF, r, year)
+				refresh(), true)
+			fl.add_child(chip)
+		d.add_child(fl)
 	d.add_child(UI.btn("Take the job", _start, "gold", "check"))
 
 

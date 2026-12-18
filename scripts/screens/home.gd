@@ -98,17 +98,17 @@ func _match_hero(f: Dictionary) -> Control:
 	var lv = UI.vb(-6)
 	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lv.add_child(UI.lbl_fill(c.nick.to_upper(), 40, MN.INK, "xbold"))
-	lv.add_child(UI.lbl_fill(("Home" if home else "Away") + "  ·  " + pos_txt.call(c), 16, MN.SOFT, "semi"))
+	lv.add_child(UI.lbl_fill(c.nick.to_upper(), 40, UI.TEXT, "xbold"))
+	lv.add_child(UI.lbl_fill(("Home" if home else "Away") + "  ·  " + pos_txt.call(c), 16, UI.MUTED, "semi"))
 	row.add_child(lv)
 	row.add_child(MN.vs(38))
 	var rv = UI.vb(-6)
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var on = UI.lbl_fill(o.nick.to_upper(), 40, MN.INK, "xbold")
+	var on = UI.lbl_fill(o.nick.to_upper(), 40, UI.TEXT, "xbold")
 	on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rv.add_child(on)
-	var os = UI.lbl_fill(pos_txt.call(o), 16, MN.SOFT, "semi")
+	var os = UI.lbl_fill(pos_txt.call(o), 16, UI.MUTED, "semi")
 	os.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rv.add_child(os)
 	row.add_child(rv)
@@ -155,14 +155,14 @@ func _auction_hero(live: bool) -> Control:
 	var day = SN.auction_day(lg)
 	dv.add_child(MN.big("ON NOW" if live else G.fmt_date(day).to_upper(), 44))
 	var left = day - s.day
-	dv.add_child(UI.lbl("The hammer is up" if live else ("%d day%s away  ·  %d players in the pool" % [left, "" if left == 1 else "s", s.pool.size()]), 17, MN.SOFT, "semi"))
+	dv.add_child(UI.lbl("The hammer is up" if live else ("%d day%s away  ·  %d players in the pool" % [left, "" if left == 1 else "s", s.pool.size()]), 17, UI.MUTED, "semi"))
 	row.add_child(dv)
 	v.add_child(row)
 	v.add_child(UI.sp())
 	var facts = UI.hb(40)
 	var need = max(0, G.SQUAD_MIN - c.players.size())
 	facts.add_child(MN.fact("Purse", G.money(c.purse), UI.GOLD, 34))
-	facts.add_child(MN.fact("Squad", "%d of %d-%d" % [c.players.size(), G.SQUAD_MIN, G.SQUAD_MAX], MN.INK, 34))
+	facts.add_child(MN.fact("Squad", "%d of %d-%d" % [c.players.size(), G.SQUAD_MIN, G.SQUAD_MAX], UI.TEXT, 34))
 	facts.add_child(MN.fact("Still to buy", str(need) if need > 0 else "None", UI.AMBER if need > 0 else UI.GREEN, 34))
 	v.add_child(facts)
 	var grads = s.pool.filter(func(pid): return s.players[pid].get("academy", -1) == c.id)
@@ -180,7 +180,7 @@ func _quiet_hero() -> Control:
 	_head(v, "Off-season")
 	v.add_child(UI.sp())
 	v.add_child(MN.big("NO MATCH SCHEDULED", 40))
-	v.add_child(UI.lbl("Press NEXT to move on to the next event.", 17, MN.SOFT, "semi"))
+	v.add_child(UI.lbl("Press NEXT to move on to the next event.", 17, UI.MUTED, "semi"))
 	v.add_child(UI.sp())
 	return hp[0]
 
@@ -189,9 +189,9 @@ func _tile(label: String, value: String, col: Color, sub: String, cb := Callable
 	var p = UI.panel(MN.PANEL, 14, 20, 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(-2)
-	v.add_child(UI.lbl(label.to_upper(), 15, MN.SOFT, "xbold"))
+	v.add_child(UI.lbl(label.to_upper(), 15, UI.MUTED, "xbold"))
 	v.add_child(MN.big(value, 42, col))
-	v.add_child(UI.lbl_fill(sub, 14, MN.SOFT, "semi"))
+	v.add_child(UI.lbl_fill(sub, 14, UI.MUTED, "semi"))
 	p.add_child(v)
 	if cb.is_valid():
 		UI.tap(p, cb)
@@ -206,18 +206,18 @@ func _tiles() -> Control:
 	var played = G.club_fixtures(c.id).filter(func(x): return x.played)
 	if not played.is_empty():
 		var t = lg.table[c.id]
-		h.add_child(_tile("Position", SN.ordinal(SN.position(c.id)).to_upper(), UI.GOLD if SN.position(c.id) <= 4 else MN.INK, "W%d  L%d  ·  %d pts" % [t.w, t.l, t.pts], func(): UI.main.root("table", {"lg": c.lg})))
+		h.add_child(_tile("Position", SN.ordinal(SN.position(c.id)).to_upper(), UI.GOLD if SN.position(c.id) <= 4 else UI.TEXT, "W%d  L%d  ·  %d pts" % [t.w, t.l, t.pts], func(): UI.main.root("table", {"lg": c.lg})))
 		var n = SN.nrr(t)
 		h.add_child(_tile("Net run rate", ("+" if n >= 0 else "") + "%.2f" % n, UI.GREEN if n >= 0 else UI.RED, "%d played" % played.size()))
 	else:
 		var last = s.history.filter(func(x): return x.club == c.id)
 		if not last.is_empty():
-			h.add_child(_tile("Last season", SN.ordinal(int(last[-1].finish)).to_upper(), MN.INK, last[-1].lg, func(): UI.main.root("history")))
+			h.add_child(_tile("Last season", SN.ordinal(int(last[-1].finish)).to_upper(), UI.TEXT, last[-1].lg, func(): UI.main.root("history")))
 		else:
-			h.add_child(_tile("Last season", "NEW", MN.INK, "Your first season here"))
-		h.add_child(_tile("Bank", G.money(c.balance), MN.INK, "Staff budget %s" % G.money(c.get("staff_budget", 0)), func(): UI.main.root("finances")))
+			h.add_child(_tile("Last season", "NEW", UI.TEXT, "Your first season here"))
+		h.add_child(_tile("Bank", G.money(c.balance), UI.TEXT, "Staff budget %s" % G.money(c.get("staff_budget", 0)), func(): UI.main.root("finances")))
 	var need = max(0, G.SQUAD_MIN - c.players.size())
-	h.add_child(_tile("Squad", "%d / %d" % [c.players.size(), G.SQUAD_MAX], UI.AMBER if need > 0 else MN.INK, ("Need %d more" % need) if need > 0 else "Squad complete", func(): UI.main.root("squad", {"tab": 0})))
+	h.add_child(_tile("Squad", "%d / %d" % [c.players.size(), G.SQUAD_MAX], UI.AMBER if need > 0 else UI.TEXT, ("Need %d more" % need) if need > 0 else "Squad complete", func(): UI.main.root("squad", {"tab": 0})))
 	var mine = SN.squad_strength(c.id)
 	var rank = 1
 	for cid in lg.clubs:
@@ -247,7 +247,7 @@ func _owner_card() -> Control:
 	gl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	g.add_child(gl)
 	gw.add_child(g)
-	var cl = UI.lbl("CONFIDENCE", 13, MN.SOFT, "xbold")
+	var cl = UI.lbl("CONFIDENCE", 13, UI.MUTED, "xbold")
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gw.add_child(cl)
 	row.add_child(gw)
@@ -256,12 +256,12 @@ func _owner_card() -> Control:
 	gv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var goals = u.get("goals", [])
 	if goals.is_empty():
-		gv.add_child(UI.lbl_fill("Goals are set on 1 March", 19, MN.INK, "semi"))
-		gv.add_child(UI.lbl(SN.OWNER_NOTES.get(str(c.get("owner", "win")), ""), 14, MN.SOFT, "semi"))
+		gv.add_child(UI.lbl_fill("Goals are set on %s" % G.short_date(SN.cal_day(G.ul(), "start") - 21), 19, UI.TEXT, "semi"))
+		gv.add_child(UI.lbl(SN.OWNER_NOTES.get(str(c.get("owner", "win")), ""), 14, UI.MUTED, "semi"))
 	for x in goals:
 		var gs = SN.goal_status(x)
 		var gi = UI.vb(-4)
-		gi.add_child(UI.wrap(x.text, 18, MN.INK, "semi"))
+		gi.add_child(UI.wrap(x.text, 18, UI.TEXT, "semi"))
 		gi.add_child(UI.lbl(str(gs[1]).to_upper(), 14, [UI.RED, UI.GREEN, UI.GOLD][gs[0]], "xbold"))
 		gv.add_child(gi)
 	row.add_child(gv)
@@ -278,19 +278,19 @@ func _table_card() -> Control:
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p.size_flags_stretch_ratio = 1.4
 	var v = UI.vb(0)
-	v.add_child(MN.tag(lg.name, MN.SOFT))
+	v.add_child(MN.tag(lg.name, UI.MUTED))
 	var st = SN.standings(lg)
 	for i in st.size():
 		var cl = G.s.clubs[st[i]]
 		var me = cl.id == c.id
 		var r = UI.panel(Color(UI.accent, 0.3) if me else Color(0, 0, 0, 0), 8, 10, 1)
 		var rh = UI.hb(10)
-		var pl = UI.lbl(str(i + 1), 17, UI.GREEN if i < 4 else MN.SOFT, "xbold")
+		var pl = UI.lbl(str(i + 1), 17, UI.GREEN if i < 4 else UI.MUTED, "xbold")
 		pl.custom_minimum_size = Vector2(22, 0)
 		rh.add_child(pl)
 		rh.add_child(UI.badge(cl, 24))
-		rh.add_child(UI.lbl_fill(cl.name, 17, MN.INK if me else MN.SOFT, "bold" if me else "semi"))
-		rh.add_child(UI.lbl(str(lg.table[cl.id].pts), 18, MN.INK, "xbold"))
+		rh.add_child(UI.lbl_fill(cl.name, 17, UI.TEXT if me else UI.MUTED, "bold" if me else "semi"))
+		rh.add_child(UI.lbl(str(lg.table[cl.id].pts), 18, UI.TEXT, "xbold"))
 		r.add_child(rh)
 		v.add_child(r)
 	p.add_child(v)

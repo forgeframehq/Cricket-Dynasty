@@ -20,7 +20,7 @@ func build():
 	gp.add_child(UI.scroll(gv))
 	h.add_child(gp)
 	gv.add_child(MN.tag("The owner  ·  " + SN.OWNER_NAMES[ow].replace(" owner", ""), UI.GOLD, 18))
-	gv.add_child(UI.wrap(SN.OWNER_NOTES[ow], 17, MN.SOFT))
+	gv.add_child(UI.wrap(SN.OWNER_NOTES[ow], 17, UI.MUTED))
 	var g = MN.gauge(u.conf, 300)
 	var gl = MN.big(str(int(u.conf)), 84)
 	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -30,10 +30,10 @@ func build():
 	gl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	g.add_child(gl)
 	gv.add_child(UI.center(g))
-	var cl = UI.lbl("CONFIDENCE", 18, MN.SOFT, "xbold")
+	var cl = UI.lbl("CONFIDENCE", 18, UI.MUTED, "xbold")
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gv.add_child(cl)
-	gv.add_child(UI.wrap("Wins lift it a little and defeats cost a little; each goal met or missed at the end of the season counts most. At zero you are sacked, even mid-season.", 15, MN.SOFT))
+	gv.add_child(UI.wrap("Wins lift it a little and defeats cost a little; each goal met or missed at the end of the season counts most. At zero you are sacked, even mid-season.", 15, UI.MUTED))
 	if u.misses > 0:
 		gv.add_child(UI.wrap("You missed a goal last season: the owner is watching.", 17, UI.RED, "semi"))
 	# ---- this season's goals
@@ -47,7 +47,7 @@ func build():
 	var goals = u.get("goals", [])
 	if goals.is_empty():
 		v.add_child(MN.big("SET ON 1 MARCH", 40))
-		v.add_child(UI.wrap("Before the league starts the owner gives you two goals: a finishing place from your squad's strength, and one that matches the owner's personality.", 17, MN.SOFT))
+		v.add_child(UI.wrap("Before the league starts the owner gives you two goals: a finishing place from your squad's strength, and one that matches the owner's personality.", 17, UI.MUTED))
 	for x in goals:
 		var gs = SN.goal_status(x)
 		var col = [UI.RED, UI.GREEN, UI.GOLD][gs[0]]
@@ -55,7 +55,7 @@ func build():
 		var gh = UI.hb(14)
 		var gtv = UI.vb(-4)
 		gtv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gtv.add_child(UI.wrap(x.text.to_upper(), 28, MN.INK, "xbold"))
+		gtv.add_child(UI.wrap(x.text.to_upper(), 28, UI.TEXT, "xbold"))
 		gtv.add_child(UI.lbl(["Behind", "On track", "Beating it"][gs[0]].to_upper(), 16, col, "xbold"))
 		gh.add_child(gtv)
 		var st = MN.big(str(gs[1]).to_upper(), 30, col)
@@ -75,7 +75,7 @@ func build():
 	rr.add_child(MN.big(str(int(u.rep)), 56))
 	var sv = UI.vb(0)
 	sv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sv.add_child(UI.lbl("REPUTATION", 14, MN.SOFT, "xbold"))
+	sv.add_child(UI.lbl("REPUTATION", 14, UI.MUTED, "xbold"))
 	sv.add_child(UI.stars(u.rep, 24))
 	rr.add_child(sv)
 	r.add_child(rr)
@@ -85,4 +85,4 @@ func build():
 	fr.add_child(MN.fact("Lost", str(u.record.l), UI.RED))
 	r.add_child(fr)
 	r.add_child(MN.fact("Trophies", str(u.trophies.size()), UI.GOLD, 40))
-	r.add_child(UI.wrap("A good reputation brings offers from bigger franchises after each season.", 15, MN.SOFT))
+	r.add_child(UI.wrap("A good reputation brings offers from bigger franchises after each season.", 15, UI.MUTED))

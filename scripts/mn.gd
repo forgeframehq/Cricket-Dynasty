@@ -5,19 +5,19 @@ extends RefCounted
 const W = preload("res://scripts/world.gd")
 const CW = preload("res://scripts/cw.gd")
 
-const INK = Color("f4f7f5")
-const SOFT = Color("93a7a0")
-const FAINT = Color("5a6f67")
 const DARK = Color("1a1003")
 const PANEL = Color(1, 1, 1, 0.05)
 
 
 static func tag(text: String, col := Color(-1, 0, 0), size := 16) -> Label:
-	# the small italic caption over a panel ("UP NEXT · LEAGUE GAME 1")
-	return UI.lbl(text.to_upper(), size, UI.GOLD if col.r < 0 else col, "xbold")
+	# the small caption over a panel ("UP NEXT · LEAGUE GAME 1"): red on the light ledger, gold on dark skins
+	var c = col
+	if col.r < 0 or (UI.light and col == UI.GOLD):
+		c = UI.RED if UI.light else UI.GOLD
+	return UI.lbl(text.to_upper(), size, c, "xbold")
 
 
-static func big(text, size := 40, col := INK) -> Label:
+static func big(text, size := 40, col := UI.TEXT) -> Label:
 	return UI.lbl(str(text), size, col, "xbold")
 
 
@@ -32,6 +32,52 @@ static func card(pad_h := 24, pad_v := 16) -> PanelContainer:
 
 static func role_col(p: Dictionary) -> Color:
 	return Color(CW.ROLE_COL.get(W.role_label(p), "8b9bbd"))
+
+
+static func role_ink(p: Dictionary) -> Color:
+	# the role colour as text: deeper on the light page
+	var c = role_col(p)
+	return c.darkened(0.3) if UI.light else c
+
+
+static func group_avg(p: Dictionary, g: int) -> Vector2:
+	# batting / bowling / fielding as one 1-20 number, as the user sees it: [low, high]
+	var keys = W.R_GROUPS[g][1]
+	var lo = 0.0
+	var hi = 0.0
+	for k in keys:
+		var r = CW.r_range(p, k)
+		lo += r.x
+		hi += r.y
+	return Vector2(lo / keys.size(), hi / keys.size())
+
+
+static func ring(p: Dictionary, size := 46.0) -> Control:
+	# the overall in a clean ring coloured by its band (a range when the scouts are unsure)
+	var rg = Ring.new()
+	var o = W.ovr(p)
+	rg.text = str(o) if CW.known(p) else CW.range_text(o, p)
+	rg.col = UI.ovr_color(o) if CW.known(p) else UI.MUTED
+	if UI.light and rg.col.get_luminance() > 0.55:
+		rg.col = rg.col.darkened(0.3)
+	rg.custom_minimum_size = Vector2(size if rg.text.length() <= 2 else size * 1.7, size)
+	rg.size = rg.custom_minimum_size
+	rg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return rg
+
+
+static func gbar(v: Vector2, w := 64.0) -> HBoxContainer:
+	# a short bar and its number for one group (BAT / BOWL / FIELD)
+	var h = UI.hb(6)
+	h.custom_minimum_size = Vector2(w + 34, 0)
+	var mid = (v.x + v.y) * 0.5
+	var b = UI.bar(mid / 20.0, ink(band(mid)), 12)
+	b.custom_minimum_size = Vector2(w, 12)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	h.add_child(b)
+	var t = "%d" % int(round(mid))
+	h.add_child(UI.lbl(t, 17, UI.TEXT, "xbold"))
+	return h
 
 
 static func rating_block(p: Dictionary, w := 116.0, h := 58.0, size := 40) -> Control:
@@ -52,7 +98,13 @@ static func rating_block(p: Dictionary, w := 116.0, h := 58.0, size := 40) -> Co
 	return b
 
 
-static func price(text: String, size := 26, minw := 120.0) -> PanelContainer:
+static func price(text: String, size := 26, minw := 120.0) -> Control:
+	if UI.light:
+		var l = big(text, size, UI.GREEN)
+		l.custom_minimum_size = Vector2(minw, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return l
 	var p = UI.panel(UI.GOLD, 10, 16, 4)
 	p.custom_minimum_size = Vector2(minw, 0)
 	var l = big(text, size, DARK)
@@ -101,7 +153,7 @@ static func stat_cols(p: Dictionary, w := 96.0) -> HBoxContainer:
 		var v = UI.vb(2)
 		v.custom_minimum_size = Vector2(w, 0)
 		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		v.add_child(UI.lbl(st[0], 14, FAINT, "xbold"))
+		v.add_child(UI.lbl(st[0], 14, UI.DIM, "xbold"))
 		v.add_child(segbar(p, st[1], w))
 		h.add_child(v)
 	return h
@@ -122,7 +174,7 @@ static func ticker(lines: Array) -> Control:
 	var nb = UI.panel(UI.BALL, 10, 18, 0)
 	nb.add_child(UI.lbl("NEWS", 17, Color.WHITE, "xbold"))
 	t.add_child(nb)
-	var l = UI.lbl_fill("   ·   ".join(lines), 16, INK, "semi")
+	var l = UI.lbl_fill("   ·   ".join(lines), 16, UI.TEXT, "semi")
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.add_child(l)
 	var bg = UI.upright(UI.panel(Color(0, 0, 0, 0.5), 0, 0, 0))
@@ -137,17 +189,48 @@ static func vs(size := 40) -> Control:
 	return p
 
 
-static func fact(label: String, value: String, col := INK, size := 32) -> VBoxContainer:
+static func fact(label: String, value: String, col := UI.TEXT, size := 32) -> VBoxContainer:
 	var v = UI.vb(-4)
-	v.add_child(UI.lbl(label.to_upper(), 14, SOFT, "xbold"))
+	v.add_child(UI.lbl(label.to_upper(), 14, UI.MUTED, "xbold"))
 	v.add_child(big(value, size, col))
 	return v
 
 
-static func cond_chip(text: String, col := INK) -> PanelContainer:
+static func ink(col: Color) -> Color:
+	# a colour picked for a dark page, made readable on the light one
+	if UI.light and col.get_luminance() > 0.55:
+		return col.darkened(0.5)
+	return col
+
+
+static func cond_chip(text: String, col := Color(-1, 0, 0)) -> PanelContainer:
+	col = UI.TEXT if col.r < 0 else ink(col)
 	var p = UI.panel(Color(0, 0, 0, 0.45), 10, 14, 3)
 	p.add_child(UI.lbl(text.to_upper(), 16, col, "xbold"))
 	return p
+
+
+class Ring extends Control:
+	var text := ""
+	var col := Color.WHITE
+
+	func _draw():
+		var c = size / 2
+		var r = min(size.x, size.y) / 2 - 2
+		if size.x > size.y * 1.2:
+			var sb = StyleBoxFlat.new()
+			sb.bg_color = Color(0, 0, 0, 0)
+			sb.border_color = col
+			sb.set_border_width_all(3)
+			sb.set_corner_radius_all(int(size.y / 2))
+			sb.anti_aliasing = true
+			draw_style_box(sb, Rect2(Vector2(1, 1), size - Vector2(2, 2)))
+		else:
+			draw_arc(c, r, 0, TAU, 48, col, 3, true)
+		var f = UI.fonts["xbold"]
+		var fs = int(size.y * 0.5)
+		var tw = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2(c.x - tw / 2, c.y + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.TEXT)
 
 
 class SegBar extends Control:
@@ -162,12 +245,12 @@ class SegBar extends Control:
 		for i in n:
 			var x = i * gw
 			var a = (i + 1) * step
-			var col = Color(1, 1, 1, 0.07)
+			var col = Color(UI.TEXT, 0.1) if UI.light else Color(1, 1, 1, 0.07)
 			if a <= lo + step * 0.5:
 				col = MN_band(lo)
 			elif a <= hi + step * 0.5:
 				col = Color(MN_band(hi), 0.35)
-			var sk = size.y * 0.35
+			var sk = size.y * 0.35 if UI.slant else 0.0
 			draw_colored_polygon(PackedVector2Array([Vector2(x + sk, 0), Vector2(x + gw - 2, 0), Vector2(x + gw - 2 - sk, size.y), Vector2(x, size.y)]), col)
 
 	func MN_band(v: float) -> Color:
@@ -184,6 +267,6 @@ class Gauge extends Control:
 	func _draw():
 		var r = min(size.x * 0.5, size.y) - 8
 		var c = Vector2(size.x / 2, size.y - 2)
-		draw_arc(c, r, PI, TAU, 48, Color(1, 1, 1, 0.08), 12, true)
+		draw_arc(c, r, PI, TAU, 48, Color(UI.TEXT, 0.1) if UI.light else Color(1, 1, 1, 0.08), 12, true)
 		if v > 0:
 			draw_arc(c, r, PI, PI + PI * v, 48, col, 12, true)

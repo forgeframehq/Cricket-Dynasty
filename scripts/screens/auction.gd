@@ -50,12 +50,12 @@ func build():
 	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var nr = UI.hb(12)
 	nr.add_child(UI.flag(p.nat, 44))
-	nr.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 42, MN.INK, "xbold"))
+	nr.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 42, UI.TEXT, "xbold"))
 	tv.add_child(nr)
 	var sub = "%s  ·  %s" % [p.nat, MN.sub_line(p)]
 	if W.overseas(p, lg):
 		sub += "  ·  OVERSEAS"
-	tv.add_child(UI.lbl_fill(sub.to_upper(), 17, UI.BLUE if W.overseas(p, lg) else MN.SOFT, "xbold"))
+	tv.add_child(UI.lbl_fill(sub.to_upper(), 17, UI.BLUE if W.overseas(p, lg) else UI.MUTED, "xbold"))
 	var tr = []
 	for t in p.traits:
 		tr.append(W.TRAITS[t][0])
@@ -71,13 +71,13 @@ func build():
 	var ac = int(p.get("academy", -1))
 	if ac >= 0 and p.st.is_empty():
 		var acl = "Your academy graduate: true ratings shown" if ac == c.id else "%s academy graduate: ratings are a guess" % s.clubs[ac].short
-		v.add_child(UI.lbl(acl.to_upper(), 16, UI.GREEN if ac == c.id else MN.SOFT, "xbold"))
+		v.add_child(UI.lbl(acl.to_upper(), 16, UI.GREEN if ac == c.id else UI.MUTED, "xbold"))
 	var kr = UI.hb(22)
 	for st in MN.stats4(p):
 		var kv = UI.vb(2)
 		kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var kh = UI.hb(6)
-		kh.add_child(UI.lbl_fill(st[0], 16, MN.SOFT, "xbold"))
+		kh.add_child(UI.lbl_fill(st[0], 16, UI.MUTED, "xbold"))
 		var rr = CW.r_range(p, st[1])
 		kh.add_child(MN.big(CW.r_text(p, st[1]), 24, W.band((rr.x + rr.y) * 0.5)))
 		kv.add_child(kh)
@@ -86,14 +86,14 @@ func build():
 	v.add_child(kr)
 	var last = p.st.get(s.year - 1, null)
 	if last != null and last.m > 0:
-		v.add_child(UI.lbl(("Last season: %d runs, %d wickets in %d games" % [last.r, last.wk, last.m]).to_upper(), 15, MN.SOFT, "xbold"))
+		v.add_child(UI.lbl(("Last season: %d runs, %d wickets in %d games" % [last.r, last.wk, last.m]).to_upper(), 15, UI.MUTED, "xbold"))
 	# the bidding
 	var bp = UI.panel(Color(0, 0, 0, 0.4), 18, 24, 12, Color(UI.GOLD, 0.5))
 	bp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var bv = UI.vb(8)
 	var row = UI.hb(18)
 	var pv = UI.vb(-10)
-	pv.add_child(UI.lbl("CURRENT BID" if a.leader >= 0 else "BASE PRICE", 15, MN.SOFT, "xbold"))
+	pv.add_child(UI.lbl("CURRENT BID" if a.leader >= 0 else "BASE PRICE", 15, UI.MUTED, "xbold"))
 	pv.add_child(MN.big(G.money(a.price), 66, UI.GOLD))
 	row.add_child(pv)
 	var call0 = ["", "GOING ONCE…", "GOING TWICE…", "SOLD"][min(calls, 3)]
@@ -109,11 +109,11 @@ func build():
 		row.add_child(lb)
 		var lv = UI.vb(-6)
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lv.add_child(MN.big(lc.short, 34, UI.accent if lc.id == c.id else MN.INK))
-		lv.add_child(UI.lbl("YOU LEAD" if lc.id == c.id else "LEADS", 15, UI.GREEN if lc.id == c.id else MN.SOFT, "xbold"))
+		lv.add_child(MN.big(lc.short, 34, UI.accent if lc.id == c.id else UI.TEXT))
+		lv.add_child(UI.lbl("YOU LEAD" if lc.id == c.id else "LEADS", 15, UI.GREEN if lc.id == c.id else UI.MUTED, "xbold"))
 		row.add_child(lv)
 	else:
-		var nl = UI.lbl("NO BIDS YET", 20, MN.SOFT, "xbold")
+		var nl = UI.lbl("NO BIDS YET", 20, UI.MUTED, "xbold")
 		nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(nl)
 	bv.add_child(row)
@@ -174,15 +174,15 @@ func build():
 	var cn = AU.counts(c)
 	var fr = UI.hb(18)
 	fr.add_child(MN.fact("Purse", G.money(c.purse), UI.GOLD, 34))
-	fr.add_child(MN.fact("Squad", "%d" % c.players.size(), MN.INK if c.players.size() >= G.SQUAD_MIN else UI.AMBER, 34))
-	fr.add_child(MN.fact("Overseas", "%d/%d" % [cn.os, lg.overseas_squad], MN.INK, 34))
+	fr.add_child(MN.fact("Squad", "%d" % c.players.size(), UI.TEXT if c.players.size() >= G.SQUAD_MIN else UI.AMBER, 34))
+	fr.add_child(MN.fact("Overseas", "%d/%d" % [cn.os, lg.overseas_squad], UI.TEXT, 34))
 	rv.add_child(fr)
 	var need = UI.hb(4)
 	for kk in ["BAT", "WK", "AR", "PACE", "SPIN"]:
 		var ok = cn[kk] >= AU.TARGET[kk]
 		need.add_child(UI.chip("%s %d/%d" % [kk, cn[kk], AU.TARGET[kk]], Color(UI.GREEN if ok else UI.AMBER, 0.16), UI.GREEN if ok else UI.AMBER, 14))
 	rv.add_child(need)
-	rv.add_child(MN.tag("Coming up", MN.SOFT, 16))
+	rv.add_child(MN.tag("Coming up", UI.MUTED, 16))
 	var shown = 0
 	for j in range(a.i + 1, a.lots.size()):
 		if shown >= 4:
@@ -193,13 +193,13 @@ func build():
 		shown += 1
 		var qr = UI.hb(6)
 		qr.add_child(UI.flag(q.nat, 20))
-		qr.add_child(UI.lbl_fill("%s %s" % [q.fn[0], q.ln], 18, MN.INK, "semi"))
+		qr.add_child(UI.lbl_fill("%s %s" % [q.fn[0], q.ln], 18, UI.TEXT, "semi"))
 		qr.add_child(UI.lbl(W.role_label(q), 15, MN.role_col(q), "xbold"))
-		qr.add_child(UI.lbl(str(W.ovr(q)) if CW.known(q) else CW.range_text(W.ovr(q), q), 17, MN.INK, "xbold"))
+		qr.add_child(UI.lbl(str(W.ovr(q)) if CW.known(q) else CW.range_text(W.ovr(q), q), 17, UI.TEXT, "xbold"))
 		rv.add_child(qr)
-	rv.add_child(MN.tag("Sold", MN.SOFT, 16))
+	rv.add_child(MN.tag("Sold", UI.MUTED, 16))
 	for t in a.log.slice(0, 6):
-		rv.add_child(UI.lbl_fill(t, 15, MN.SOFT))
+		rv.add_child(UI.lbl_fill(t, 15, UI.MUTED))
 	rv.add_child(UI.sp(0, 4))
 	rv.add_child(UI.btn("Let the AI bid for me", func(): UI.confirm("Hand over the paddle?", "Your scouts bid for the rest of the auction for you, aiming for a balanced squad.", "Hand over", func():
 		ticking = false

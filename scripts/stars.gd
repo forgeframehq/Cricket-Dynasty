@@ -527,3 +527,43 @@ static func parse(line: String) -> Dictionary:
 static func parse_legend(line: String) -> Dictionary:
 	var f = line.split("|")
 	return {"fn": f[0], "ln": f[1], "nat": f[2], "born": int(f[3]), "role": f[4], "stars": float(f[5])}
+
+
+# Each lookalike's starting franchise (key from names.gd FRANCHISES), from the real squads of late 2026:
+# IPL 2027 squads after the 16 Dec 2026 auction, BBL|16 lists, The Hundred 2026, CPL 2026. Where a player is in
+# several leagues the first franchise listed wins (the Indian league comes first). Others start wherever apply_stars put them.
+const TEAMS = {
+	"DLE": ["Ashootosh Sharmah", "Akshar Patell", "Dave Millar", "K.L. Rahool", "Kyle Jamiesen", "Lungi Ngidy", "Mukesh Kumaar", "Prithvee Shaw", "Sameer Rizvee", "Tristan Stubb", "Vipraaj Nigum", "Jayadev Unadkut", "Sonny Bakar", "Rishab Pantt", "Zeeshan Ansaree"],
+	"AHF": ["Anuj Rawwat", "Glen Philips", "Jasen Holdar", "Jos Buttlar", "Kagiso Rabadah", "Kumar Kushagrah", "Manav Sutharr", "Mohamad Siraaj", "Prasid Krishnah", "Sai Kishor", "Rahool Tewatiya", "Rashid Khaan", "Sai Sudharshun", "Shubhman Gil", "Tom Bantun", "Washingtun Sundur", "Anrich Nortjie", "Harshul Patell"],
+	"KLT": ["Angkrish Raghuvanshee", "Cameron Grene", "Fin Allan", "Harshith Ranah", "Kartick Tyagee", "Manish Pandeh", "Ramandip Sing", "Rinkoo Sing", "Rovmen Powel", "Sunil Nareen", "Tim Siefert", "Varoon Chakravarty", "Ben Stoaks", "Nehaal Wadera", "Dan Lawrance", "Rahool Tripathee", "Shamarr Josef"],
+	"LKN": ["Abdool Samadd", "Aidan Markrum", "Akash Sing", "Arjun Tendulkur", "Arshin Kulkarnee", "Aayush Badonee", "Digvesh Raathi", "Josh Ingliss", "Mayunk Yadhav", "Mitchel Marshe", "Mohsin Khaan", "Nicolas Pooraan", "Prince Yadhav", "Shahbaaz Ahmadd", "Dipak Chaharr", "Spenser Jonson", "Dushmanta Chameerah", "Kuldip Yadhav", "Sam Curren"],
+	"MBT": ["Ashwani Kumarr", "Corbin Bosh", "Jasprit Bumrha", "Mitchel Santnor", "Namun Dhirr", "Quinton de Kok", "Rohith Sharmah", "Ryan Rickleton", "Shardool Thakurr", "Sherfaine Rutherferd", "Suryakumar Yadhav", "Tilac Verma", "Matheesha Pathiranah", "Arshdip Sing", "Will Jaxx"],
+	"MOW": ["Azmatulla Omarzay", "Ben Dwarshuys", "Cooper Conolly", "Harpreet Brarr", "Marco Janssen", "Marcus Stoynis", "Musheer Khaan", "Prabsimran Sing", "Priyansh Aaria", "Shashunk Sing", "Shreyash Iyar", "Xavier Bartlet", "Yash Thakurr", "Yuzvender Chahall", "Trent Bolt", "Hardick Pandiya", "Aakash Dip", "Vijaykumar Vyshakh"],
+	"JPM": ["Dasun Shanakah", "Dhruva Jurell", "Donovan Ferrera", "Jofra Archar", "Lhuan-dre Pretorious", "Nandre Berger", "Ravee Bishnoy", "Ravindar Jadeija", "Ryan Paraag", "Sandip Sharmah", "Shubham Doobey", "Vaibav Suryavanshee", "Yashasvee Jaisval", "Nahid Ranah", "Mohamad Shamee"],
+	"BLR": ["Bhuvaneshwar Kumarr", "Devdut Padikal", "Jacob Duffey", "Jitesh Sharmah", "Jordon Coxx", "Josh Hazelwud", "Kroonal Pandiya", "Nuwan Tushara", "Phil Saltt", "Rajath Patidaar", "Rasikh Salaam", "Romaario Shepard", "Suyaash Sharmah", "Tim Davidd", "Venkatesh Ayer", "Virad Kohly", "Yash Dayaal", "Tom Curren"],
+	"HYS": ["Abhishekh Sharmah", "Aniket Vermah", "Brydon Kars", "Eshan Malingah", "Heinrich Klassen", "Eeshan Kishen", "Nitesh Kumar Reddi", "Pat Cummyns", "Rachin Ravindrah", "Abhisek Porell", "Shay Hope", "Shimran Hetmeyer", "Khalil Ahmadd", "Nathan Elliss", "T. Natrajan"],
+	"CSL": ["Rituraj Gaekwad", "Sanjoo Samsun", "Shivum Dubey", "Nur Ahmadd", "Rahool Chaharr", "Anshool Kamboj", "Dewald Brevys", "Akeel Hossein", "Jamie Overtun", "Sarfaraaz Khaan", "Aayush Mhaatre", "Shreyas Gopaal", "Mukesh Choudhari", "Tushaar Deshpandey", "Aavesh Khaan", "Nathan Smyth", "Nitesh Ranah", "Jack Edwardz", "Liam Livingston", "M.S. Dhonee"],
+	"PRI": ["Ashtun Agarr", "Cooper Conolly", "Zak Crawly", "Aaron Hardee", "Mitchel Marshe", "Lance Morriss", "Jhye Richardsun"],
+	"HBC": ["Tim Davidd", "Nathan Elliss", "Shay Hope", "Rishaad Hosain", "Ben McDermot", "Riley Merideth", "Mitchel Owens", "Beau Webstar", "Adam Zamppa"],
+	"SYD": ["Shaun Abbot", "Olivar Daviss", "Ben Dwarshuys", "Jack Edwardz", "Chris Jordann", "Josh Phillipe", "Tim Siefert", "Steve Smithe"],
+	"WSS": ["Wes Agarr", "Trent Bolt", "Lockey Fergusson", "Daniel Samms", "Tanvir Sangah", "David Warnor", "Sam Konstass"],
+	"MCO": ["Fin Allan", "Glen Maxwel", "Jamie Overtun", "Marcus Stoynis"],
+	"MOL": ["Jonny Bairstoe", "Jason Berendorf", "Michael Bracewel", "Jake Fraser-McGurck", "Chris Lyn", "Mustafizur Rahmaan"],
+	"BRB": ["Xavier Bartlet", "Tom Curren", "Spenser Jonson", "Usman Khawajah", "Marnus Labuschain", "Tim Robinsen"],
+	"ADH": ["Alex Carrey", "Mark Chapmann", "Mackenzie Harvy", "Nathan Mclandrew", "Lloyd Poap", "Haris Raoof", "Mathew Shortt", "Ben Stoaks"],
+	"BHF": ["Jacob Bethel", "Rehaan Ahmadd", "Donovan Ferrera", "Saqib Mahmud", "Mitchel Owens", "Mustafizur Rahmaan"],
+	"LSP": ["Liam Livingston", "Jonny Bairstoe", "Dewald Brevys", "Tymal Mils", "Adam Milnes", "Jamie Overtun", "Lhuan-dre Pretorious", "David Wiley", "Adam Zamppa"],
+	"MST": ["Aidan Markrum", "Gus Atkinsen", "Sonny Bakar", "Jos Buttlar", "Liam Dawsun", "Tom Hartly", "Heinrich Klassen", "Nur Ahmadd", "Tim Siefert", "Josh Tung"],
+	"LTR": ["Sam Curren", "Trent Bolt", "Tom Curren", "Rashid Khaan", "Ollie Pop", "Nicolas Pooraan", "Jason Roye", "Sherfaine Rutherferd", "Olly Stoan", "James Vinse", "Will Jaxx"],
+	"STV": ["Chris Jordann", "Tom Abel", "Jofra Archar", "Dave Millar", "Michael Pepar", "Adill Rashidd", "Jamey Smith", "Marcus Stoynis", "Tristan Stubb", "Luke Woode"],
+	"LDS": ["Zak Crawly", "Abraar Ahmadd", "Harry Brooke", "Brydon Kars", "Nathan Elliss", "Benny Howel", "Dan Lawrance", "Mitchel Marshe", "Ryan Rickleton", "Reese Toplee"],
+	"NTJ": ["Fin Allan", "Mohamad Aamer", "Tom Bantun", "Danny Briggz", "Tim Davidd", "Ben Duckitt", "Mat Henery", "Mitchel Santnor"],
+	"CDF": ["Phil Saltt", "Jordon Coxx", "Lockey Fergusson", "Marco Janssen", "Rachin Ravindrah", "Joe Roote", "Mathew Shortt", "Chris Woaks"],
+	"SJF": ["Alzari Josef", "Evin Lewiss", "Fabian Allan", "Jaydan Seales", "Shamar Springar"],
+	"BGP": ["Gudakesh Moti", "Sherfaine Rutherferd", "Brandan King"],
+	"GTA": ["Shimran Hetmeyer", "Romaario Shepard", "Shay Hope", "Shamarr Josef"],
+	"KGL": ["Rovmen Powel", "Andre Russel", "Keemo Paull", "Odean Smyth", "Saim Ayoob"],
+	"BSS": ["Johnsen Charles", "Jasen Holdar", "Kyle Myers", "Obed McKoy", "Alick Athanaz"],
+	"CTP": ["Roston Chaise", "Mathew Fordde"],
+	"POS": ["Sunil Nareen", "Nicolas Pooraan", "Akeel Hossein"],
+}

@@ -1,5 +1,5 @@
 extends Control
-# The Match Night background: a floodlit pitch-dark gradient, faint light beams and the boundary rope.
+# The page: flat paper on the light skin; on dark skins: a floodlit pitch-dark gradient, faint light beams and the boundary rope.
 
 
 func _ready():
@@ -8,6 +8,9 @@ func _ready():
 
 
 func _draw():
+	if UI.light:
+		draw_rect(Rect2(Vector2.ZERO, size), UI.BG)
+		return
 	var top = UI.TOPC
 	var bot = UI.BG.darkened(0.55)
 	var n = 24

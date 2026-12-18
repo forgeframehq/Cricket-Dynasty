@@ -60,7 +60,97 @@ static func role_chip(p: Dictionary, size := 14) -> Control:
 	return UI.chip(rl, Color(c, 0.16), c, size, int(size * 3.6))
 
 
+static func ledger_head(extra: Array = []) -> Control:
+	# column heads for ledger rows. extra: [label, width] for each extra cell, in order
+	var r = UI.upright(UI.panel(Color(0, 0, 0, 0), 0, 14, 2))
+	var h = UI.hb(14)
+	var f = UI.lbl("", 15)
+	f.custom_minimum_size = Vector2(30, 0)
+	h.add_child(f)
+	h.add_child(_head_lbl("Player", 0))
+	h.add_child(_head_lbl("Role", 54))
+	var bars = UI.hb(14)
+	for g in ["Bat", "Bowl", "Field"]:
+		bars.add_child(_head_lbl(g, 98))
+	bars.visible = false
+	h.add_child(bars)
+	r.resized.connect(func(): bars.visible = r.size.x > 820)
+	for e in extra:
+		h.add_child(_head_lbl(e[0], e[1]))
+	h.add_child(_head_lbl("Rating", 56))
+	h.add_child(UI.sp(4, 0))
+	r.add_child(h)
+	return r
+
+
+static func _head_lbl(t: String, w: int) -> Label:
+	var l = UI.lbl(t.to_upper(), 15, UI.RED if UI.light else UI.GOLD, "xbold")
+	if w > 0:
+		l.custom_minimum_size = Vector2(w, 0)
+	else:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
+	# a player as one ledger line: flag, name and age, role, bat / bowl / field bars (when wide), extras, rating ring
+	var r = UI.upright(UI.panel(Color("fff1bf") if hi else UI.CARD, 4, 14, 6))
+	r.get_theme_stylebox("panel").border_color = UI.LINE
+	r.get_theme_stylebox("panel").set_border_width_all(0)
+	r.get_theme_stylebox("panel").border_width_bottom = 1
+	r.custom_minimum_size = Vector2(0, 58)
+	var h = UI.hb(14)
+	h.add_child(UI.flag(p.nat, 30))
+	var nv = UI.vb(-5)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nv.add_child(UI.lbl_fill("%s %s" % [p.fn, p.ln], 22, UI.TEXT, "semi"))
+	var sub = MN.sub_line(p)
+	var sc = UI.MUTED
+	if p.inj > 0:
+		sub = "Injured, %d days" % p.inj
+		sc = UI.RED
+	elif int(p.get("away", 0)) > 0:
+		sub = "International duty until %s" % G.short_date(p.away)
+		sc = UI.BLUE
+	elif int(p.get("tired", 0)) > 0:
+		sub = "Tired  ·  " + sub
+		sc = UI.AMBER
+	nv.add_child(UI.lbl_fill(sub, 15, sc))
+	h.add_child(nv)
+	var rl = UI.lbl(W.role_label(p), 19, MN.role_ink(p), "xbold")
+	rl.custom_minimum_size = Vector2(54, 0)
+	h.add_child(rl)
+	var bars = UI.hb(14)
+	for g in 3:
+		bars.add_child(MN.gbar(MN.group_avg(p, g), 64))
+	bars.visible = false
+	h.add_child(bars)
+	r.resized.connect(func(): bars.visible = r.size.x > 820)
+	for c in right:
+		if c is Control:
+			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(c)
+		else:
+			h.add_child(UI.lbl(str(c), 18, UI.MUTED, "semi"))
+	var rg = MN.ring(p, 46)
+	var rw = Control.new()
+	rw.custom_minimum_size = Vector2(56, 46)
+	rw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rg.position = Vector2(0, 0)
+	rw.add_child(rg)
+	if rg.custom_minimum_size.x > 56:
+		rw.custom_minimum_size.x = rg.custom_minimum_size.x
+	h.add_child(rw)
+	r.add_child(h)
+	if cb.is_valid():
+		UI.tap(r, cb)
+	return r
+
+
 static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
+	if UI.light:
+		return ledger_row(p, cb, right, hi)
 	# a player in one broadcast line: role-coloured rating block, flag, name, the four key attributes as
 	# segment bars (when the row is wide enough), then any extra cells
 	var r = UI.panel(Color(UI.accent, 0.22) if hi else Color(1, 1, 1, 0.055), 10, 0, 0)
@@ -71,9 +161,9 @@ static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false
 	var nv = UI.vb(-6)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	nv.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 23, MN.INK, "xbold"))
+	nv.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 23, UI.TEXT, "xbold"))
 	var sub = MN.sub_line(p)
-	var sc = MN.SOFT
+	var sc = UI.MUTED
 	if p.inj > 0:
 		sub = "Injured, %d days" % p.inj
 		sc = UI.RED
@@ -94,7 +184,7 @@ static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false
 			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(c)
 		else:
-			h.add_child(UI.lbl(str(c), 18, MN.SOFT, "xbold"))
+			h.add_child(UI.lbl(str(c), 18, UI.MUTED, "xbold"))
 	h.add_child(UI.sp(8, 0))
 	r.add_child(h)
 	if cb.is_valid():

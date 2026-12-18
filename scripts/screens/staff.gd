@@ -31,7 +31,7 @@ func _budget_box(v: VBoxContainer):
 	v.add_child(UI.kv("Set by the owner", G.money(c.staff_budget), UI.TEXT, 18))
 	v.add_child(UI.kv("Wages", G.money(ST.spend(c)), UI.TEXT, 18))
 	v.add_child(UI.kv("Room", G.money(c.staff_budget - ST.spend(c)), UI.GREEN, 18))
-	v.add_child(UI.wrap("Separate from the auction purse. It grows with your franchise's reputation and is reset each March.", 14, UI.DIM))
+	v.add_child(UI.wrap("Separate from the auction purse. It grows with your franchise's reputation and is reset three weeks before each season.", 14, UI.DIM))
 
 
 func _mine():

@@ -147,10 +147,11 @@ static func fill(c: Dictionary, max_stars := 5.0):
 			hire(c, best)
 
 
-static func season_start():
+static func season_start(lg: Dictionary):
 	# the owners set staff budgets; franchises run by the AI fill their empty jobs with the best they can afford
 	var s = G.s
-	for c in s.clubs:
+	for cid in lg.clubs:
+		var c = s.clubs[cid]
 		if not c.has("staff"):
 			c["staff"] = {}
 		c["staff_budget"] = budget(c)
@@ -158,7 +159,8 @@ static func season_start():
 			continue
 		fill(c)
 	# wages come out of the bank
-	for c in s.clubs:
+	for cid in lg.clubs:
+		var c = s.clubs[cid]
 		var w = spend(c)
 		c.balance -= w
 		G._fin(c, "spend", "Staff wages", w)

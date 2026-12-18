@@ -31,7 +31,7 @@ func build():
 			v.add_child(UI.sp(0, 4))
 		var fx = G.club_fixtures(c.id)
 		if fx.is_empty():
-			v.add_child(UI.lbl("The fixtures come out on 5 January.", 18, UI.MUTED))
+			v.add_child(UI.lbl("The fixtures come out on 15 November.", 18, UI.MUTED))
 		for f in fx:
 			var ff = f
 			var cb = Callable()

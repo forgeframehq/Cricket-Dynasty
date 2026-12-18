@@ -25,7 +25,7 @@ func build():
 	ps.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
 	var committed = 0
 	if mega:
-		v.add_child(UI.wrap("MEGA AUCTION next: on 5 January every squad is broken up. Pick up to four players to keep; the first costs the most.", 17, UI.GOLD))
+		v.add_child(UI.wrap("MEGA AUCTION next: on 15 November every squad is broken up. Pick up to four players to keep; the first costs the most.", 17, UI.GOLD))
 		for p in ps:
 			var i = c.retain.find(p.id)
 			var ch: Control
@@ -50,7 +50,7 @@ func build():
 		var cut = 0 if int(s.get("ran_down", -1)) == s.year else 1
 		var ending = ps.filter(func(p): return p.years <= cut)
 		var staying = ps.filter(func(p): return p.years > cut)
-		v.add_child(UI.caps("Deals ending: re-sign or let go (decided on 5 January)", 15, UI.AMBER))
+		v.add_child(UI.caps("Deals ending: re-sign or let go (decided on 15 November)", 15, UI.AMBER))
 		if ending.is_empty():
 			v.add_child(UI.lbl("Nobody", 16, UI.DIM))
 		for p in ending:
@@ -86,7 +86,7 @@ func build():
 	if not lg.auction_done:
 		r.add_child(UI.caps("This year's auction: %s" % G.short_date(G.SN_auction_day()), 15, UI.GOLD))
 		r.add_child(UI.kv("Purse", G.money(c.purse), UI.GREEN, 18))
-		r.add_child(UI.wrap("Releasing a player now adds his salary back to this purse. Re-signing decisions below apply next January.", 14, UI.DIM))
+		r.add_child(UI.wrap("Releasing a player now adds his salary back to this purse. Re-signing decisions below apply on 15 November.", 14, UI.DIM))
 		r.add_child(UI.divider())
 	r.add_child(UI.caps("Mega auction next year" if mega else "Next year", 15, UI.GOLD if mega else UI.accent))
 	r.add_child(UI.kv("League purse", G.money(lg.purse), UI.TEXT, 18))

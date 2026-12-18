@@ -207,7 +207,7 @@ func unread() -> int:
 # ---------------------------------------------------------------- new career
 
 func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
-	s = {"v": SAVE_V, "year": year, "start_year": year, "day": ymd(year, 1, 10), "leagues": world.leagues, "clubs": world.clubs, "players": world.players,
+	s = {"v": SAVE_V, "year": year, "start_year": year, "day": ymd(year - 1, SN.NEW_YEAR[0], SN.NEW_YEAR[1] + 1), "leagues": world.leagues, "clubs": world.clubs, "players": world.players,
 		"pool": world.pool, "next_pid": world.next_pid, "fixtures": [], "inbox": [], "news": [], "msg_id": 1, "history": [], "auction": null,
 		"review": null, "seed": rng.randi(), "awards": []}
 	s.user = {"name": profile.get("name", "Manager"), "nat": profile.get("nat", "India"), "face": profile.get("face", {}), "club": club_id,
@@ -239,7 +239,23 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	active = true
 	var c = uc()
 	auto_select(c)
-	msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s.\n\nBuild a squad of %d to %d players. Then fourteen games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), ul().name, fmt_date(SN.auction_day(ul())), SQUAD_MIN, SQUAD_MAX], "owner", null, true)
+	# the season year began on 15 November: live through the weeks before the start date in a moment, so the
+	# auctions that have already happened (the Indian one on 16 December) are done and the Australian league
+	# is under way, as in the real world
+	s["catchup"] = true
+	var first = ymd(year - 1, SN.START_DAY[0], SN.START_DAY[1])
+	while s.day < first:
+		advance_day()
+	s.erase("catchup")
+	s.inbox = []
+	s.news = []
+	auto_select(c)
+	var lg0 = ul()
+	var games = (lg0.clubs.size() - 1) * 2
+	if lg0.auction_done:
+		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. The %s auction was on %s, so the squad is already built: %d players, %s left in the purse.\n\nThe season starts on %s: %d league games, then the top four go into the playoffs." % [c.name, lg0.name, fmt_date(SN.auction_day(lg0)), c.players.size(), money(c.purse), fmt_date(SN.cal_day(lg0, "start")), games], "owner", null, true)
+	else:
+		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s.\n\nBuild a squad of %d to %d players. Then %d league games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), lg0.name, fmt_date(SN.auction_day(lg0)), SQUAD_MIN, SQUAD_MAX, games], "owner", null, true)
 	return s
 
 
@@ -780,9 +796,8 @@ func SN_auction_day() -> int:
 
 
 func next_mega() -> bool:
-	# the decisions made now apply on 5 January: the coming year, unless that date has passed this year
-	var y = s.year + 1 if s.day >= ymd(s.year, 1, 5) else s.year
-	return is_mega(y)
+	# the decisions made now apply on 15 November, when the next season year begins
+	return is_mega(s.year + 1)
 
 
 func slab_price(lg: Dictionary, i: int) -> int:
@@ -795,7 +810,7 @@ func resign_price(p: Dictionary, lg: Dictionary) -> int:
 
 func can_release() -> bool:
 	# players can be released between the end of the season and the auction
-	return s.auction == null and (s.review != null or not ul().auction_done or cur.month >= 6 or cur.month == 1)
+	return s.auction == null and (s.review != null or not ul().auction_done or int(ul().get("reviewed", 0)) == s.year)
 
 
 func release(pid: int) -> String:
@@ -809,8 +824,7 @@ func release(pid: int) -> String:
 	p.club = -1
 	p.years = 0
 	s.pool.append(pid)
-	if s.day >= ymd(s.year, 1, 5):
-		c.purse += p.price          # after 5 January the purse has already been worked out
+	c.purse += p.price          # the purse was worked out on 15 November
 	news("%s released by %s" % [pfull(p), c.name])
 	return ""
 
@@ -826,7 +840,7 @@ func replacement_block(p: Dictionary) -> String:
 	var lg = ul()
 	if p.club != -1 or p.get("retired", false):
 		return "Not available"
-	if not lg.auction_done or s.auction != null or SN.season_over():
+	if not lg.auction_done or s.auction != null or SN.league_over(lg):
 		return "Replacements can be signed during the season"
 	var long_inj = c.players.filter(func(pid): return int(s.players[pid].inj) >= 10).size()
 	if long_inj == 0:
@@ -916,26 +930,35 @@ func _daily():
 	# auctions
 	for lg in s.leagues:
 		if not lg.auction_done and s.day >= SN.auction_day(lg):
-			if lg.id == uc().lg and s.auction == null and not s.user.sacked:
+			if lg.id == uc().lg and s.has("catchup") and s.auction == null:
+				AU.start(lg)          # before a new career's first day: the AI bids for the user's franchise too
+				AU.sim_rest(true)
+				AU.finish()
+			elif lg.id == uc().lg and s.auction == null and not s.user.sacked:
 				AU.start(lg)          # the user's own auction waits for the auction screen
 				stop_flag = true
 			elif lg.id != uc().lg or s.user.sacked:
 				AU.start(lg)
 				AU.sim_rest()
 				AU.finish()
-	if d.month == 3 and d.day == 1:
-		_season_start()
-	if d.month == 6 and d.day == 2 and s.review == null and SN.season_over():
-		_season_end()
+	# each league on its own real calendar (season.gd CAL)
+	for lg in s.leagues:
+		if s.day == SN.cal_day(lg, "start") - 21:
+			_season_start(lg)
+		if s.day >= SN.cal_day(lg, "review") and int(lg.get("reviewed", 0)) != s.year and SN.league_over(lg):
+			_season_end(lg)
 	if d.month == 10 and d.day == 1:
 		_academy()
-	if d.month == 1 and d.day == 5:
+	if d.month == 10 and d.day == 20:
+		_develop(1.0)
+		_contracts_run_down()
+	if d.month == SN.NEW_YEAR[0] and d.day == SN.NEW_YEAR[1]:
 		_new_year()
-	if d.month == 12 and d.day == 1 and not s.user.sacked:
+	if d.month == SN.NEW_YEAR[0] and d.day == 1 and not s.user.sacked:
 		if is_mega(s.year + 1):
-			msg("Mega auction in February", "On 5 January every squad is broken up. Choose up to four players to keep on the Contracts screen. If you don't choose, your four most valuable players are kept.", "owner", null, true)
+			msg("Mega auction this season", "On 15 November every squad is broken up. Choose up to four players to keep on the Contracts screen. If you don't choose, your four most valuable players are kept.", "owner", null, true)
 		else:
-			msg("Contracts ending", "Some deals end on 5 January. Re-sign the players you want to keep on the Contracts screen; the rest go into the auction.", "squad", null, true)
+			msg("Contracts ending", "Some deals end on 15 November. Re-sign the players you want to keep on the Contracts screen; the rest go into the auction.", "squad", null, true)
 	if d.month == 4 and d.day == 20:
 		_develop(0.35)
 
@@ -950,8 +973,10 @@ func next_event_day() -> int:
 	if not lg.auction_done:
 		cands.append(SN.auction_day(lg))
 	var y = s.year
-	for md in [[3, 1], [6, 2], [10, 1], [1, 5]]:
-		for yy in [y, y + 1]:
+	cands.append(SN.cal_day(lg, "start") - 21)
+	cands.append(SN.cal_day(lg, "review"))
+	for md in [[10, 1], [10, 20], [SN.NEW_YEAR[0], 1], SN.NEW_YEAR]:
+		for yy in [y - 1, y, y + 1]:
 			var dd = ymd(yy, md[0], md[1])
 			if dd > s.day:
 				cands.append(dd)
@@ -962,9 +987,11 @@ func next_event_day() -> int:
 	return best
 
 
-func _season_start():
-	for c in s.clubs:
-		var lg = s.leagues[c.lg]
+func _season_start(league: Dictionary):
+	# three weeks before a league starts: its franchises' money for the season, and the user's goals
+	for cid in league.clubs:
+		var c = s.clubs[cid]
+		var lg = league
 		var tv = [0, 2000000, 4500000, 10000000][lg.tier]
 		var sp = int((400000 + c.rep * 30000) * (0.8 + c.fac.commercial * 0.15) * [0, 0.4, 0.8, 1.6][lg.tier])
 		c.balance += tv + sp
@@ -980,19 +1007,26 @@ func _season_start():
 			upkeep += c.fac[k] * c.fac[k] * 40000
 		c.balance -= upkeep
 		_fin(c, "spend", "Facilities upkeep", upkeep)
-	ST.season_start()
-	if not s.user.sacked:
+	ST.season_start(league)
+	if not s.user.sacked and league.id == uc().lg:
 		SN.set_goal()
 
 
-func _season_end():
+func _season_end(league: Dictionary):
+	# a few days after a league's final: its awards and prize money; for the user's league also the owner's verdict
+	league["reviewed"] = s.year
+	league["awards"] = _awards(league)
+	for cid in league.clubs:
+		var f2 = SN.finish(cid)
+		var prize = int([0, 1, 1.6, 3.2][league.tier] * [0, 2000000, 1200000, 700000, 600000, 300000, 250000, 200000, 150000][mini(f2, 8)])
+		s.clubs[cid].balance += prize
+		_fin(s.clubs[cid], "income", "Prize money", prize)
+	if league.id != uc().lg or s.has("catchup"):
+		return
 	var u = s.user
 	var c = uc()
 	var lg = ul()
-	# awards in each league
-	var awards = []
-	for L in s.leagues:
-		awards.append(_awards(L))
+	var awards = [league.awards]
 	s.awards = awards
 	# owner verdict: each goal moves confidence; at zero you are out
 	var fin = SN.finish(c.id)
@@ -1009,15 +1043,6 @@ func _season_end():
 	var sacked = u.conf <= 0.5
 	s.history.append({"year": s.year, "club": c.id, "club_name": c.name, "lg": lg.name, "pos": SN.position(c.id), "finish": fin, "goal": u.goal.get("text", ""),
 		"verdict": verdict, "w": lg.table[c.id].w, "l": lg.table[c.id].l})
-	# prize money
-	for L in s.leagues:
-		for cid in L.clubs:
-			var f2 = SN.finish(cid)
-			var prize = int([0, 1, 1.6, 3.2][L.tier] * [0, 2000000, 1200000, 700000, 600000, 300000, 250000, 200000, 150000][f2])
-			s.clubs[cid].balance += prize
-			_fin(s.clubs[cid], "income", "Prize money", prize)
-	_develop(1.0)
-	_contracts_run_down()
 	_offers()
 	s.review = {"year": s.year, "finish": fin, "verdict": verdict, "sacked": sacked, "awards": awards}
 	if sacked:

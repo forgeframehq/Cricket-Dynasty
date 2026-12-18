@@ -4,7 +4,7 @@ extends RefCounted
 const TIPS = {
 	"home": ["Welcome, coach", [
 		"Continue (top right) moves the calendar on to the next thing that needs you: the auction, a match day or a message.",
-		"The owner sets goals on 1 March. Meet them and confidence rises. Miss them and it falls; at zero you are sacked.",
+		"The owner sets goals three weeks before the season starts. Meet them and confidence rises. Miss them and it falls; at zero you are sacked.",
 		"The menus on the left hold your squad, plans, staff, scouting, the ground and the finances.",
 		"Every league, franchise and player in Cricket Dynasty is made up."]],
 	"auction": ["The auction", [

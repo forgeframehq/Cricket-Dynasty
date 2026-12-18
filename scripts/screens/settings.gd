@@ -21,7 +21,8 @@ func build():
 		body.add_child(UI.margin(h, 20, 10, 20, 6))
 	var row = panes(12, 20)
 	_audio(row)
-	_soundtrack(row)
+	if not UI.songs().is_empty():
+		_soundtrack(row)
 	_look(row)
 	_backups()
 	if not UI.song_changed.is_connected(_fill_songs):
@@ -72,7 +73,8 @@ func _audio(row: Control):
 	left_v = v
 	row.add_child(pn[0])
 	_head(v, "Volume")
-	_vol(v, "Music", "vol_music")
+	if not UI.songs().is_empty():
+		_vol(v, "Music", "vol_music")
 	_vol(v, "Effects", "vol_sfx")
 	_vol(v, "Match crowd", "vol_crowd")
 	v.add_child(UI.sp(0, 4))

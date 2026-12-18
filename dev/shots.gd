@@ -43,10 +43,10 @@ func run(m):
 	nc.step = 1
 	nc.refresh()
 	await snap("new_league")
-	nc.lg_i = 0
+	nc.lg_i = 2 if "eng" in only else 0
 	nc.step = 2
 	nc.refresh()
-	nc.club_i = nc.world.leagues[0].clubs[3]
+	nc.club_i = nc.world.leagues[nc.lg_i].clubs[3]
 	nc.refresh()
 	await snap("new_club")
 	nc._start()
@@ -77,7 +77,7 @@ func run(m):
 	await snap("owner_jan")
 	# to the auction
 	var s = G.s
-	while s.auction == null and s.day < G.ymd(s.year, 3, 1):
+	while s.auction == null and s.day < G.ymd(s.year, 6, 1):
 		G.advance_day()
 	main.root("auction")
 	await snap("auction_lot", 1.0)
@@ -94,7 +94,7 @@ func run(m):
 	await snap("squad_after")
 	# to the first match
 	var guard = 0
-	while G.user_fixture_today() == null and guard < 120:
+	while G.user_fixture_today() == null and guard < 400:
 		G.advance_day()
 		guard += 1
 	main.root("home")

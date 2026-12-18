@@ -48,7 +48,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var ot = str(o) if CW.known(p) else CW.range_text(o, p)
 	ov.add_child(MN.big(ot, 104 if ot.length() <= 2 else 64, Color.WHITE))
 	var style = W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))
-	ov.add_child(UI.lbl(("%s  ·  %s" % [W.role_label(p), style]).to_upper(), 20, MN.INK, "xbold"))
+	ov.add_child(UI.lbl(("%s  ·  %s" % [W.role_label(p), style]).to_upper(), 20, UI.TEXT, "xbold"))
 	top.add_child(ov)
 	if p.club >= 0:
 		var c = s.clubs[p.club]
@@ -60,7 +60,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var nb = UI.panel(Color(0, 0, 0, 0.5), 12, 16, 6)
 	var nh = UI.hb(14)
 	nh.add_child(UI.flag(p.nat, 52))
-	nh.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 36, MN.INK, "xbold"))
+	nh.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 36, UI.TEXT, "xbold"))
 	nb.add_child(nh)
 	v.add_child(nb)
 	var info = "%s  ·  Age %d" % [p.nat, G.age(p)]
@@ -68,7 +68,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 		info += "  ·  Potential %d" % p.pot
 	if p.club < 0:
 		info += "  ·  " + ("Retired" if p.get("retired", false) else "Unsigned")
-	v.add_child(UI.lbl(info.to_upper(), 17, MN.SOFT, "xbold"))
+	v.add_child(UI.lbl(info.to_upper(), 17, UI.MUTED, "xbold"))
 	if not p.traits.is_empty():
 		var tr = UI.hb(6)
 		for t in p.traits:
@@ -78,7 +78,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 		v.add_child(tr)
 	var last = p.get("last", [])
 	if not last.is_empty():
-		v.add_child(MN.tag("Last %d" % last.size(), MN.SOFT, 15))
+		v.add_child(MN.tag("Last %d" % last.size(), UI.MUTED, 15))
 		var lr = UI.hb(6)
 		for e in last:
 			var col = [UI.RED, UI.AMBER, UI.GREEN][int(e.g)]
@@ -90,30 +90,30 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var st = p.st.get(s.year, p.st.get(s.year - 1, null))
 	if p.club >= 0:
 		facts.add_child(_fact("Salary", G.money(p.price), UI.GOLD))
-		facts.add_child(_fact("Contract", "%d YR%s" % [p.years, "" if p.years == 1 else "S"], MN.INK))
+		facts.add_child(_fact("Contract", "%d YR%s" % [p.years, "" if p.years == 1 else "S"], UI.TEXT))
 	else:
 		facts.add_child(_fact("Value", G.money(G.value(p)), UI.GOLD))
 	if st != null and st.m > 0:
 		if p.role == "BOWL" or (p.role == "AR" and st.wk > st.r / 25):
-			facts.add_child(_fact("Wickets", str(st.wk), MN.INK))
-			facts.add_child(_fact("Economy", "%.1f" % (st.rc * 6.0 / st.bb) if st.bb > 0 else "-", MN.INK))
+			facts.add_child(_fact("Wickets", str(st.wk), UI.TEXT))
+			facts.add_child(_fact("Economy", "%.1f" % (st.rc * 6.0 / st.bb) if st.bb > 0 else "-", UI.TEXT))
 		else:
-			facts.add_child(_fact("Runs", str(st.r), MN.INK))
-			facts.add_child(_fact("Strike rate", "%.0f" % (st.r * 100.0 / st.b) if st.b > 0 else "-", MN.INK))
+			facts.add_child(_fact("Runs", str(st.r), UI.TEXT))
+			facts.add_child(_fact("Strike rate", "%.0f" % (st.r * 100.0 / st.b) if st.b > 0 else "-", UI.TEXT))
 	v.add_child(facts)
 	var cr = UI.hb(14)
 	for it in [["Form", p.form], ["Confidence", p.conf]]:
 		var cv = UI.vb(2)
 		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var ch = UI.hb(6)
-		ch.add_child(UI.lbl_fill(it[0].to_upper(), 14, MN.SOFT, "xbold"))
+		ch.add_child(UI.lbl_fill(it[0].to_upper(), 14, UI.MUTED, "xbold"))
 		ch.add_child(UI.lbl("%d" % int(it[1]), 16, UI.cond_color(it[1]), "xbold"))
 		cv.add_child(ch)
 		cv.add_child(UI.bar(it[1] / 100.0, UI.cond_color(it[1]), 10))
 		cr.add_child(cv)
 	v.add_child(cr)
 	if not CW.known(p):
-		v.add_child(UI.wrap("Ratings are a scout's estimate. Send your head scout to %s to learn more." % ST.region_of(p.nat), 14, MN.SOFT))
+		v.add_child(UI.wrap("Ratings are a scout's estimate. Send your head scout to %s to learn more." % ST.region_of(p.nat), 14, UI.MUTED))
 	# actions
 	var c2 = G.uc()
 	if p.club == c2.id and G.can_release():
@@ -128,14 +128,14 @@ func _card(h: HBoxContainer, p: Dictionary):
 				UI.toast(err if err != "" else "%s signed" % G.pname(p), UI.RED if err != "" else UI.GREEN)
 				refresh(), "gold", "", 46))
 		elif G.ul().auction_done and G.s.auction == null:
-			v.add_child(UI.wrap("Injury replacement: " + why.to_lower(), 14, MN.SOFT))
+			v.add_child(UI.wrap("Injury replacement: " + why.to_lower(), 14, UI.MUTED))
 
 
 func _fact(label: String, value: String, col: Color) -> Control:
 	var p = UI.panel(Color(0, 0, 0, 0.35), 10, 14, 6)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(-4)
-	v.add_child(UI.lbl(label.to_upper(), 13, MN.SOFT, "xbold"))
+	v.add_child(UI.lbl(label.to_upper(), 13, UI.MUTED, "xbold"))
 	v.add_child(MN.big(value, 28, col))
 	p.add_child(v)
 	return p
@@ -159,14 +159,14 @@ func _attributes(h: HBoxContainer, p: Dictionary):
 		var avg = tot / grp[1].size()
 		var ar = UI.hb(10)
 		ar.add_child(MN.big(("%d" if known else "~%d") % int(round(avg)), 50, W.band(avg)))
-		var al = UI.lbl("GROUP AVERAGE", 13, MN.FAINT, "xbold")
+		var al = UI.lbl("GROUP AVERAGE", 13, UI.DIM, "xbold")
 		al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ar.add_child(al)
 		v.add_child(ar)
 		for k in grp[1]:
 			var nm = W.R_SPIN_NAMES.get(k, W.R_NAMES[k]) if spin else W.R_NAMES[k]
 			var row = UI.hb(6)
-			row.add_child(UI.lbl_fill(nm.to_upper(), 17, MN.INK, "xbold"))
+			row.add_child(UI.lbl_fill(nm.to_upper(), 17, UI.TEXT, "xbold"))
 			var rr = CW.r_range(p, k)
 			row.add_child(MN.big(CW.r_text(p, k), 22, W.band((rr.x + rr.y) * 0.5)))
 			v.add_child(row)
@@ -176,7 +176,7 @@ func _attributes(h: HBoxContainer, p: Dictionary):
 
 func _cond_row(v: VBoxContainer, label: String, val: float, note := ""):
 	var hh = UI.hb(10)
-	hh.add_child(UI.lbl_fill(label.to_upper(), 18, MN.INK, "xbold"))
+	hh.add_child(UI.lbl_fill(label.to_upper(), 18, UI.TEXT, "xbold"))
 	if note != "":
 		hh.add_child(UI.lbl(note.to_upper(), 15, UI.cond_color(val), "xbold"))
 	hh.add_child(MN.big("%d" % int(val), 26, UI.cond_color(val)))
@@ -207,7 +207,7 @@ func _profile(h: HBoxContainer, p: Dictionary):
 	var fr = UI.hb(8)
 	if p.club >= 0:
 		fr.add_child(_fact("Salary", G.money(p.price), UI.GOLD))
-		fr.add_child(_fact("Years left", str(p.years), MN.INK))
+		fr.add_child(_fact("Years left", str(p.years), UI.TEXT))
 	fr.add_child(_fact("Value", G.money(G.value(p)), UI.GREEN))
 	v.add_child(fr)
 	if p.club >= 0 and G.is_overseas(p, s.clubs[p.club]):
@@ -220,11 +220,11 @@ func _profile(h: HBoxContainer, p: Dictionary):
 	h.add_child(rp)
 	r.add_child(MN.tag("Traits", UI.GOLD, 18))
 	if p.traits.is_empty():
-		r.add_child(UI.lbl("No special traits", 18, MN.SOFT, "semi"))
+		r.add_child(UI.lbl("No special traits", 18, UI.MUTED, "semi"))
 	for t in p.traits:
 		var tr = W.TRAITS.get(t, [t, ""])
 		r.add_child(MN.big(str(tr[0]).to_upper(), 26, UI.GOLD))
-		r.add_child(UI.wrap(tr[1], 17, MN.INK))
+		r.add_child(UI.wrap(tr[1], 17, UI.TEXT))
 	if int(p.get("academy", -1)) >= 0:
 		r.add_child(UI.wrap("Academy graduate of %s" % s.clubs[p.academy].name, 17, UI.GREEN))
 	var ws = G.intl_for(p.id)
@@ -233,7 +233,7 @@ func _profile(h: HBoxContainer, p: Dictionary):
 	if int(p.get("away", 0)) > 0:
 		r.add_child(UI.lbl("Away now, back %s" % G.short_date(p.away), 18, UI.BLUE, "semi"))
 	if ws.is_empty() and int(p.get("away", 0)) <= 0:
-		r.add_child(UI.lbl("No call-ups expected", 18, MN.SOFT, "semi"))
+		r.add_child(UI.lbl("No call-ups expected", 18, UI.MUTED, "semi"))
 	for w in ws:
 		r.add_child(UI.wrap("%s, %s to %s" % [w.name, G.short_date(w.start), G.short_date(w.end)], 17, UI.BLUE))
 
@@ -256,7 +256,7 @@ func _stats(h: HBoxContainer, p: Dictionary):
 		var sr = "%.0f" % (st.r * 100.0 / st.b) if st.b > 0 else "-"
 		r2.add_child(UI.trow([str(y), str(st.m), str(st.r), str(st.hs), avg, sr, str(st["50"] + st["100"])], bw))
 	if years.is_empty():
-		r2.add_child(UI.lbl("No matches yet", 18, MN.SOFT, "semi"))
+		r2.add_child(UI.lbl("No matches yet", 18, UI.MUTED, "semi"))
 	if p.style != "":
 		var bp = pane(0, 3)
 		h.add_child(bp[0])

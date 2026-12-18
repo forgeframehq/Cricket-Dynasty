@@ -30,7 +30,7 @@ func build():
 	r.add_child(UI.caps("Playoffs", 15, UI.accent))
 	var po = lg.get("playoffs", {})
 	if po.is_empty():
-		r.add_child(UI.wrap("Start on %s, after the league stage." % G.short_date(G.ymd(s.year, 5, 21)), 16, UI.MUTED))
+		r.add_child(UI.wrap("Start on %s, after the league stage." % G.short_date(SN.cal_day(lg, "po")), 16, UI.MUTED))
 	for stage in SN.STAGES:
 		for f in s.fixtures:
 			if f.lg == lg.id and f.stage == stage:

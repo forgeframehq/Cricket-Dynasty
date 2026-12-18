@@ -5,38 +5,68 @@ const BADGE = preload("res://scripts/widgets/badge.gd")
 const BAR = preload("res://scripts/widgets/bar.gd")
 const FLAG = preload("res://scripts/widgets/flag.gd")
 
-# The default look is "Match Night": a T20 broadcast under floodlights. Deep pitch-green dark, slanted panels,
-# italic condensed numbers, the franchise's own colour as the accent and gold for the big button.
-# Settings offers other skins; these are the colours a skin changes.
-var BG: Color = Color("07130e")
-var BG2: Color = Color("0b1a14")
-var CARD: Color = Color("10211a")
-var CARD2: Color = Color("183128")
-var BRAND: Color = Color("ffc83d")
-var MUTED: Color = Color("93a7a0")
-var DIM: Color = Color("5a6f67")
-var RAIL: Color = Color("050c09")
-var TOPC: Color = Color("0c2219")
+# The default look is "Scorebook": a clean light ledger. Warm off-white page, white cards with fine rules, navy
+# ink, the franchise colour as the accent, ball red for the NEXT button, coloured index tabs down the right edge.
+# Settings also offers dark skins (Match Night and others). A skin sets these colours; "light" flips the
+# meaning of the translucent white panels the screens use (see tone()).
+var BG: Color = Color("f6f3ec")
+var BG2: Color = Color("fbf9f4")
+var CARD: Color = Color("ffffff")
+var CARD2: Color = Color("f1ede3")
+var BRAND: Color = Color("1d2a3a")
+var MUTED: Color = Color("6b7280")
+var DIM: Color = Color("a3a7ae")
+var RAIL: Color = Color("2a2f38")
+var TOPC: Color = Color("f6f3ec")
+var TEXT: Color = Color("1d2a3a")
+var LINE: Color = Color(0.11, 0.16, 0.23, 0.12)
+var GOLD: Color = Color("b7791f")
+var GREEN: Color = Color("2f7d4a")
+var RED: Color = Color("c8272d")
+var AMBER: Color = Color("c27c0e")
+var BLUE: Color = Color("2563eb")
+var BALL: Color = Color("c8272d")
+var light := true
+var slant := false
 const SKINS = [
-	{"id": "matchnight", "name": "Match Night", "sub": "Floodlit green, gold", "bg": "07130e", "bg2": "0b1a14", "card": "10211a", "card2": "183128", "brand": "ffc83d", "muted": "93a7a0", "dim": "5a6f67", "rail": "050c09", "top": "0c2219"},
+	{"id": "scorebook", "name": "Scorebook", "sub": "Clean light ledger", "light": true, "bg": "f6f3ec", "bg2": "fbf9f4", "card": "ffffff", "card2": "f1ede3", "brand": "1d2a3a", "muted": "6b7280", "dim": "a3a7ae", "rail": "2a2f38", "top": "f6f3ec", "well": "ece7dc"},
+	{"id": "ice", "name": "Ice", "sub": "Cool white, navy", "light": true, "bg": "eef2f7", "bg2": "f6f8fb", "card": "ffffff", "card2": "e3e9f1", "brand": "16325c", "muted": "5f6b7c", "dim": "a0a9b6", "rail": "1e2a3d", "top": "eef2f7", "well": "e1e7ef"},
+	{"id": "sand", "name": "Sand", "sub": "Warm beige, brown", "light": true, "bg": "f1e9dc", "bg2": "f7f1e7", "card": "fffdf8", "card2": "e8dcc8", "brand": "4a3321", "muted": "77685a", "dim": "b0a492", "rail": "3a2a1c", "top": "f1e9dc", "well": "e6dac6"},
+	{"id": "mint", "name": "Pitch", "sub": "Pale green, deep green", "light": true, "bg": "edf4ee", "bg2": "f5f9f5", "card": "ffffff", "card2": "dfeae0", "brand": "1f4d2c", "muted": "5c6e61", "dim": "9fb0a3", "rail": "1b3524", "top": "edf4ee", "well": "dde9de"},
+	{"id": "matchnight", "name": "Match Night", "sub": "Dark broadcast, gold", "slant": true, "bg": "07130e", "bg2": "0b1a14", "card": "10211a", "card2": "183128", "brand": "ffc83d", "muted": "93a7a0", "dim": "5a6f67", "rail": "050c09", "top": "0c2219"},
 	{"id": "floodlights", "name": "Floodlights", "sub": "Night navy, electric blue", "bg": "060b18", "bg2": "0a1124", "card": "101a33", "card2": "182647", "brand": "38bdf8", "muted": "8b9bbd", "dim": "56658a", "rail": "070d1d", "top": "0e1a36"},
-	{"id": "dynasty", "name": "Dynasty", "sub": "Purple, gold", "bg": "0a0816", "bg2": "110d22", "card": "17132b", "card2": "201a3b", "brand": "9a5cff", "muted": "958fb0", "dim": "625c82", "rail": "0b0919", "top": "1a1236"},
-	{"id": "crimson", "name": "Crimson", "sub": "Deep red", "bg": "130608", "bg2": "1c0a0e", "card": "271016", "card2": "381720", "brand": "ff5c72", "muted": "b0909a", "dim": "7c5c66", "rail": "16070a", "top": "2a0c12"},
 	{"id": "graphite", "name": "Graphite", "sub": "Black, gold", "bg": "0b0b0d", "bg2": "121215", "card": "1a1a1f", "card2": "26262d", "brand": "e9c46a", "muted": "9a9aa6", "dim": "66666f", "rail": "0d0d10", "top": "1c1c22"},
 ]
-const SLANT = 14.0     # how far every panel leans, in pixels (the broadcast look)
-const LINE = Color(1, 1, 1, 0.07)
-const TEXT = Color("f3f6fb")
-const GOLD = Color("ffc83d")
-const BALL = Color("e5383b")
-const GREEN = Color("2ee59d")
-const RED = Color("ff5c72")
-const AMBER = Color("f6ad3c")
-const BLUE = Color("4da3ff")
+const SLANT = 14.0     # how far panels lean on the slanted (Match Night) skin, in pixels
 const LINE_COL = [Color("f6ad3c"), Color("4da3ff"), Color("2ee59d"), Color("ff6b81")]
+# index tab colours down the right edge (Scorebook)
+const TAB_COLS = {"home": "f6c5c0", "squad": "c9e2c3", "auction": "ffe08a", "season": "bfd8f2", "club": "f7d3a8", "you": "e2cdf0"}
 
-var accent: Color = Color("ffc83d")
+
+func tone(c: Color) -> Color:
+	# the screens were drawn for a dark page: a faint white panel means "a card", a faint black one "a well".
+	# On a light skin a faint white becomes a white card and a faint black a soft grey.
+	if not light:
+		return c
+	if c.a <= 0.0:
+		return c
+	if c.r > 0.97 and c.g > 0.97 and c.b > 0.97 and c.a < 0.3:
+		return Color(1, 1, 1, 1) if c.a >= 0.035 else Color(TEXT, 0.03)
+	if c.r < 0.03 and c.g < 0.03 and c.b < 0.03 and c.a < 0.9:
+		return Color(skin().get("well", "ece7dc"))
+	return c
+
+
+func fg(c: Color) -> Color:
+	# text colours written for a dark page (white-ish) read as ink on a light one
+	if light and c.get_luminance() > 0.9 and c.a > 0.5:
+		return Color(TEXT, c.a)
+	return c
+
+
+var accent: Color = Color("1d2a3a")
 var fonts: Dictionary = {}
+var base_fonts: Dictionary = {}
 var icon_src: Dictionary = {}
 var icon_cache: Dictionary = {}
 var main = null
@@ -52,12 +82,7 @@ func _ready():
 		"disp": load("res://assets/fonts/BarlowCondensed-Bold.ttf"),
 		"xbold": load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf"),
 	}
-	# the broadcast look: condensed faces lean forward
-	for k in ["cond", "disp", "xbold"]:
-		var fv = FontVariation.new()
-		fv.base_font = fonts[k]
-		fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
-		fonts[k] = fv
+	base_fonts = fonts.duplicate()
 	var f = FileAccess.open("res://data/icons.json", FileAccess.READ)
 	if f != null:
 		icon_src = JSON.parse_string(f.get_as_text())
@@ -83,7 +108,7 @@ var song_cached := false
 
 
 func skin() -> Dictionary:
-	var id = G.settings.get("skin", "matchnight")
+	var id = G.settings.get("skin", "scorebook")
 	for k in SKINS:
 		if k.id == id:
 			return k
@@ -101,6 +126,22 @@ func apply_skin():
 	DIM = Color(k.dim)
 	RAIL = Color(k.rail)
 	TOPC = Color(k.get("top", k.bg2))
+	light = k.get("light", false)
+	slant = k.get("slant", false)
+	if light:
+		TEXT = Color("1d2a3a"); LINE = Color(0.11, 0.16, 0.23, 0.12)
+		GOLD = Color("b7791f"); GREEN = Color("2f7d4a"); RED = Color("c8272d"); AMBER = Color("c27c0e"); BLUE = Color("2563eb"); BALL = Color("c8272d")
+	else:
+		TEXT = Color("f3f6fb"); LINE = Color(1, 1, 1, 0.07)
+		GOLD = Color("ffc83d"); GREEN = Color("2ee59d"); RED = Color("ff5c72"); AMBER = Color("f6ad3c"); BLUE = Color("4da3ff"); BALL = Color("e5383b")
+	# the broadcast skin leans its condensed faces forward
+	fonts = base_fonts.duplicate()
+	if slant:
+		for f in ["cond", "disp", "xbold"]:
+			var fv = FontVariation.new()
+			fv.base_font = base_fonts[f]
+			fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
+			fonts[f] = fv
 	apply_accent()
 
 
@@ -118,6 +159,10 @@ func team_col(c: Dictionary) -> Color:
 	var col = Color(c.c1)
 	if col.get_luminance() < 0.16 and c.has("c2") and Color(c.c2).get_luminance() > col.get_luminance():
 		col = Color(c.c2)
+	if light:
+		if col.get_luminance() > 0.55:
+			col = col.darkened(0.35)
+		return col
 	if col.get_luminance() < 0.22:
 		col = col.lightened(0.4)
 	if col.get_luminance() > 0.85:
@@ -461,12 +506,16 @@ func sp(w := 0, h := 0) -> Control:
 
 func sbox(color: Color, radius := 22, border := Color(0, 0, 0, 0), bw := 1) -> StyleBoxFlat:
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(radius if radius <= 7 else 4)
+	sb.bg_color = tone(color)
+	sb.set_corner_radius_all(radius if (radius <= 7 or not slant) else 4)
+	if light and radius > 7:
+		sb.set_corner_radius_all(min(radius, 12))
 	sb.corner_detail = 10
 	sb.anti_aliasing = true
+	if light and color.r > 0.97 and color.g > 0.97 and color.b > 0.97 and color.a >= 0.035 and color.a < 0.3 and border.a <= 0:
+		border = LINE
 	if border.a > 0:
-		sb.border_color = border
+		sb.border_color = border if not light or border.get_luminance() < 0.9 else LINE
 		sb.set_border_width_all(bw)
 	return sb
 
@@ -487,7 +536,7 @@ func panel(color: Color, radius := 22, pad_h := 22, pad_v := 20, border := Color
 
 func lean(p: Control, px := -1.0):
 	# keep a panel's slant a fixed number of pixels whatever its height (StyleBoxFlat.skew scales with height)
-	if p.has_meta("upright") or p.size.y <= 0:
+	if not slant or p.has_meta("upright") or p.size.y <= 0:
 		return
 	var sb = p.get_theme_stylebox("panel")
 	if sb is StyleBoxFlat:
@@ -704,6 +753,8 @@ func flag(nat: String, w := 34.0) -> Control:
 
 func bar(frac: float, color: Color, h := 8, bg := Color(1, 1, 1, 0.08)) -> Control:
 	var b = BAR.new()
+	if light and bg == Color(1, 1, 1, 0.08):
+		bg = Color(TEXT, 0.1)
 	b.frac = clamp(frac, 0.0, 1.0)
 	b.color = color
 	b.bg = bg

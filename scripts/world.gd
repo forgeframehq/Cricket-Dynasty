@@ -255,29 +255,44 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 			var t = cities[k]
 			cities[k] = cities[j]
 			cities[j] = t
-		for ci in 8:
-			var nick = ""
-			for tries in 50:
-				nick = NM.NICKS[r.randi() % NM.NICKS.size()]
-				if not used_nicks.has(nick):
-					break
+		var fr = NM.FRANCHISES.get(L.short, [])
+		var n_clubs = fr.size() if fr.size() >= 4 else 8
+		for ci in n_clubs:
+			var F = fr[ci] if ci < fr.size() else {}
+			var nick = F.get("nick", "")
+			if nick == "":
+				for tries in 50:
+					nick = NM.NICKS[r.randi() % NM.NICKS.size()]
+					if not used_nicks.has(nick):
+						break
 			used_nicks[nick] = true
-			var city = cities[ci]
+			var city = F.get("city", cities[ci])
+			var place = F.get("place", city)
 			var cid = w.clubs.size()
-			var c1 = NM.COLOURS[r.randi() % NM.COLOURS.size()]
-			var c2 = NM.COLOURS[r.randi() % NM.COLOURS.size()]
+			var c1 = F.get("c1", NM.COLOURS[r.randi() % NM.COLOURS.size()])
+			var c2 = F.get("c2", NM.COLOURS[r.randi() % NM.COLOURS.size()])
 			while c2 == c1:
 				c2 = NM.COLOURS[r.randi() % NM.COLOURS.size()]
+			# rep = prestige (income, fans, owner hopes, job offers); str = how good the starting squad is
 			var rep = TIER_Q[L.tier] + r.randf_range(-5, 5)
-			var c = {"id": cid, "name": "%s %s" % [city, nick], "city": city, "nick": nick, "short": _short(city, nick), "lg": li,
-				"c1": c1, "c2": c2, "rep": rep, "players": [], "purse": 0, "fans": 50.0,
+			var sq = rep
+			if F.has("pre"):
+				rep = TIER_Q[L.tier] + (F.pre - 80.0) * 0.4 + r.randf_range(-1, 1)
+				sq = TIER_Q[L.tier] + (F.str - 82.0) * 0.45
+			var c = {"id": cid, "name": "%s %s" % [place, nick], "city": city, "nick": nick, "short": F.get("key", _short(place, nick)), "lg": li,
+				"c1": c1, "c2": c2, "rep": rep, "str": sq, "players": [], "purse": 0, "fans": clampf(F.get("pre", 62) * 0.75, 20.0, 80.0),
+				"founded": F.get("founded", year - 10), "key": F.get("key", ""), "place": place,
 				"ground": "%s %s" % [city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]], "fac": {"stadium": 1 + int(r.randi() % 2), "training": 1, "academy": 1, "medical": 1, "analytics": 1, "commercial": 1},
 				"budget": int(L.purse * 0.35), "pitch": ["flat", "balanced", "balanced", "green", "turning", "slow"][r.randi() % 6]}
 			if L.tier == 3:
 				c.fac.stadium += 1
+			if F.get("pre", 0) >= 90:
+				c.fac.stadium += 1
+				c.fac.commercial += 1
 			lg.clubs.append(cid)
 			w.clubs.append(c)
 			_fill_squad(w, c, lg, r, year)
+		_past_finals(w, lg, L.short, year)
 		w.leagues.append(lg)
 	# unsigned players for the auctions: enough to fill every squad, with some left over
 	for i in 420:
@@ -290,7 +305,194 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		w.pool.append(p.id)
 	if STARS.ENABLED:
 		apply_stars(w, r, year)
+		place_stars(w, r, year)
+	tune_strength(w, r)
 	return w
+
+
+static func revive(w: Dictionary, cid: int, F: Dictionary, r: RandomNumberGenerator, year: int):
+	# swap franchise cid for a classic side (names.gd CLASSICS): a new identity, a weak squad of its own, a full
+	# purse, and the old side's stars back in the auction pool for everyone to bid on
+	var c = w.clubs[cid]
+	var lg = w.leagues[c.lg]
+	for pid in c.players.duplicate():
+		var p = w.players[pid]
+		p.club = -1
+		p.years = 0
+		w.pool.append(pid)
+	c.players = []
+	c.name = "%s %s" % [F.place, F.nick]
+	c.place = F.place
+	c.city = F.city
+	c.nick = F.nick
+	c.short = F.key
+	c.key = F.key
+	c.c1 = F.c1
+	c.c2 = F.c2
+	c.founded = F.founded
+	c["classic"] = F.was
+	c.ground = "%s %s" % [F.city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]]
+	c.rep = TIER_Q[lg.tier] + (F.pre - 80.0) * 0.4
+	c.str = TIER_Q[lg.tier] + (F.str - 82.0) * 0.45
+	c.fans = clampf(F.pre * 0.75, 20.0, 80.0)
+	_fill_squad(w, c, lg, r, year)
+	_past_finals(w, lg, lg.short, year)
+
+
+static func top11(w: Dictionary, c: Dictionary) -> float:
+	var o = c.players.map(func(pid): return float(ovr(w.players[pid])))
+	o.sort()
+	o.reverse()
+	var t = 0.0
+	for i in mini(11, o.size()):
+		t += o[i]
+	return t / max(1, mini(11, o.size()))
+
+
+static func tune_strength(w: Dictionary, r: RandomNumberGenerator):
+	# squads end up in the order of the franchises' starting strength (names.gd str): each squad is lifted or
+	# lowered a little towards its target, so the champions start strongest and the rebuilding sides weaker
+	for lg in w.leagues:
+		var cs = lg.clubs.map(func(cid): return w.clubs[cid]).filter(func(c): return c.has("str") and c.get("key", "") != "")
+		if cs.size() < 4:
+			continue
+		var fr = {}
+		for F in NM.FRANCHISES.get(lg.short, []):
+			fr[F.key] = F
+		var mean_now = 0.0
+		var mean_str = 0.0
+		for c in cs:
+			mean_now += top11(w, c)
+			mean_str += fr[c.key].str
+		mean_now /= cs.size()
+		mean_str /= cs.size()
+		for c in cs:
+			var target = mean_now + (fr[c.key].str - mean_str) * 0.55
+			var d = clampf(target - top11(w, c), -8.0, 8.0)
+			if absf(d) < 0.3:
+				continue
+			for pid in c.players:
+				var p = w.players[pid]
+				for k in ATTRS:
+					p.a[k] = clampi99(p.a[k] + d)
+				p.pot = clampi(p.pot + int(d), ovr(p), 97)
+				derive_r(p, r)
+
+
+static func _past_finals(w: Dictionary, lg: Dictionary, short: String, year: int):
+	# the roll of honour before the first season (names.gd PAST_FINALS), with title counts on the clubs
+	var by_key = {}
+	for cid in lg.clubs:
+		by_key[w.clubs[cid].key] = cid
+	var pick = func(keys: String) -> int:
+		for k in keys.split("|"):
+			if by_key.has(k):
+				return by_key[k]
+		return -1
+	lg.champions = []
+	for cid in lg.clubs:
+		w.clubs[cid].erase("titles")
+	for f in NM.PAST_FINALS.get(short, []):
+		var wcid = pick.call(f[1])
+		if f[0] >= year or wcid < 0:
+			continue
+		lg.champions.append([f[0], wcid, pick.call(f[2])])
+		w.clubs[wcid]["titles"] = w.clubs[wcid].get("titles", []) + [f[0]]
+
+
+static func place_stars(w: Dictionary, r: RandomNumberGenerator, year: int):
+	# lookalike stars start at the franchise that mirrors their real side (stars.gd TEAMS): they swap places with a
+	# made-up player of the same role (an overseas one if the star is overseas there), so squad shapes hold
+	var by_name = {}
+	for pid in w.players:
+		var p = w.players[pid]
+		if p.get("star", false):
+			by_name["%s %s" % [p.fn, p.ln]] = pid
+	var by_key = {}
+	for c in w.clubs:
+		if c.get("key", "") != "":
+			by_key[c.key] = c
+	var placed = {}
+	for key in STARS.TEAMS:
+		if not by_key.has(key):
+			continue
+		var c = by_key[key]
+		var lg = w.leagues[c.lg]
+		# the best players first, so a full squad never leaves out a big name
+		var names = STARS.TEAMS[key].filter(func(n): return by_name.has(n))
+		names.sort_custom(func(a, b): return ovr(w.players[by_name[a]]) > ovr(w.players[by_name[b]]))
+		for nm in names:
+			if placed.has(nm):
+				continue
+			var sid = by_name[nm]
+			placed[nm] = true
+			var st = w.players[sid]
+			if st.club == c.id:
+				continue
+			var os = overseas(st, lg)
+			var best = -1
+			var score = -1.0
+			for pid in c.players:
+				var p = w.players[pid]
+				if p.get("star", false):
+					continue
+				var sc = 0.0
+				if p.role == st.role: sc += 4
+				if is_spin(p) == is_spin(st): sc += 1
+				if overseas(p, lg) == os: sc += 3
+				if sc > score:
+					score = sc
+					best = pid
+			if os and _count_os(w, c, lg) >= lg.overseas_squad and (best < 0 or not overseas(w.players[best], lg)):
+				continue
+			var from = st.club
+			if best < 0:
+				if c.players.size() >= 18:
+					continue
+				# room in the squad: the star just joins
+				_detach(w, sid)
+				st.club = c.id
+				c.players.append(sid)
+			else:
+				var other = w.players[best]
+				_detach(w, sid)
+				c.players.erase(best)
+				c.players.append(sid)
+				st.club = c.id
+				other.club = from
+				if from >= 0:
+					w.clubs[from].players.append(best)
+				else:
+					w.pool.append(best)
+			st.years = r.randi_range(1, 3)
+			st["since"] = year - r.randi_range(0, 3)
+			st.price = max(20000, int(value(st, year) * league_factor(lg) * r.randf_range(0.8, 1.1) / 10000.0) * 10000)
+			if from >= 0:
+				var fp = w.players[best] if best >= 0 else null
+				if fp != null:
+					fp.price = max(20000, int(value(fp, year) * league_factor(w.leagues[w.clubs[from].lg]) * r.randf_range(0.7, 1.1) / 10000.0) * 10000)
+	for c in w.clubs:
+		var lg = w.leagues[c.lg]
+		var spent = 0
+		for pid in c.players:
+			spent += w.players[pid].price
+		c.purse = max(lg.purse - spent, int(lg.purse * 0.08))
+
+
+static func _count_os(w: Dictionary, c: Dictionary, lg: Dictionary) -> int:
+	var n = 0
+	for pid in c.players:
+		if overseas(w.players[pid], lg):
+			n += 1
+	return n
+
+
+static func _detach(w: Dictionary, pid: int):
+	var p = w.players[pid]
+	if p.club >= 0:
+		w.clubs[p.club].players.erase(pid)
+	else:
+		w.pool.erase(pid)
 
 
 static func _kind_of(role: String, style: String) -> String:
@@ -386,7 +588,7 @@ static func _short(city: String, nick: String) -> String:
 
 
 static func _fill_squad(w: Dictionary, c: Dictionary, lg: Dictionary, r: RandomNumberGenerator, year: int):
-	var q0 = c.rep
+	var q0 = c.get("str", c.rep)
 	var overseas = 0
 	var want_os = lg.overseas_squad - 1 + r.randi() % 2
 	var home = lg.country

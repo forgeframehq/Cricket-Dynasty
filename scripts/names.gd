@@ -96,3 +96,100 @@ static func pick_nat(r: RandomNumberGenerator, exclude := "") -> String:
 		if x < 0:
 			return k
 	return "England"
+
+
+# The franchises of each league, fixed (Sudhi, 2026-12-18): the real side's place word ("place", else the city) + a strong
+# word close in feel to its real nickname, never the real name. city = home ground's city. str = starting squad strength (0-100), pre = prestige (fans, income, owner hopes, pull on players),
+# founded = first season. Order is the starting power order. Names are a draft until Sudhi approves them.
+const FRANCHISES = {
+	"GTL": [
+		{"key": "BLR", "city": "Bengaluru", "place": "Bengaluru", "nick": "Royals", "c1": "c8102e", "c2": "1a1a1a", "str": 95, "pre": 90, "founded": 2008},
+		{"key": "AHF", "city": "Ahmedabad", "place": "Gujarat", "nick": "Gladiators", "c1": "1b2a4a", "c2": "c9a227", "str": 91, "pre": 80, "founded": 2022},
+		{"key": "HYS", "city": "Hyderabad", "place": "Hyderabad", "nick": "Suns", "c1": "f26522", "c2": "1a1a1a", "str": 88, "pre": 83, "founded": 2008},
+		{"key": "JPM", "city": "Jaipur", "place": "Rajasthan", "nick": "Maharajas", "c1": "e6007e", "c2": "1d3f8f", "str": 86, "pre": 82, "founded": 2008},
+		{"key": "MOW", "city": "Mohali", "place": "Punjab", "nick": "Warriors", "c1": "d71920", "c2": "b0b7bf", "str": 85, "pre": 72, "founded": 2008},
+		{"key": "DLE", "city": "Delhi", "place": "Delhi", "nick": "Emperors", "c1": "17449b", "c2": "d71920", "str": 80, "pre": 74, "founded": 2008},
+		{"key": "KLT", "city": "Kolkata", "place": "Kolkata", "nick": "Crusaders", "c1": "3a225d", "c2": "d4a84b", "str": 78, "pre": 94, "founded": 2008},
+		{"key": "MBT", "city": "Mumbai", "place": "Mumbai", "nick": "Tridents", "c1": "004ba0", "c2": "d1ab3e", "str": 76, "pre": 99, "founded": 2008},
+		{"key": "CSL", "city": "Chennai", "place": "Chennai", "nick": "Super Lions", "c1": "f9cd05", "c2": "1d4ed8", "str": 74, "pre": 99, "founded": 2008},
+		{"key": "LKN", "city": "Lucknow", "place": "Lucknow", "nick": "Super Titans", "c1": "0f8b8d", "c2": "f97316", "str": 70, "pre": 65, "founded": 2022},
+	],
+	"SCS": [
+		{"key": "PRI", "city": "Perth", "nick": "Scorpions", "c1": "f97316", "c2": "1a1a1a", "str": 90, "pre": 92, "founded": 2011},
+		{"key": "HBC", "city": "Hobart", "nick": "Cyclones", "c1": "6d28d9", "c2": "f5f5f5", "str": 88, "pre": 72, "founded": 2011},
+		{"key": "SYD", "city": "Sydney", "nick": "Sailors", "c1": "d6247a", "c2": "ffffff", "str": 85, "pre": 88, "founded": 2011},
+		{"key": "MCO", "city": "Melbourne", "nick": "Stellars", "c1": "15803d", "c2": "1a1a1a", "str": 80, "pre": 80, "founded": 2011},
+		{"key": "BRB", "city": "Brisbane", "nick": "Blaze", "c1": "0ea5e9", "c2": "f59e0b", "str": 79, "pre": 80, "founded": 2011},
+		{"key": "WSS", "city": "Sydney", "nick": "Thunderbolts", "c1": "84cc16", "c2": "1a1a1a", "str": 76, "pre": 75, "founded": 2011},
+		{"key": "ADH", "city": "Adelaide", "nick": "Stingers", "c1": "1d4ed8", "c2": "e6e6e6", "str": 76, "pre": 76, "founded": 2011},
+		{"key": "MOL", "city": "Melbourne", "nick": "Outlaws", "c1": "c8272d", "c2": "1a1a1a", "str": 74, "pre": 72, "founded": 2011},
+	],
+	"NLT": [
+		{"key": "MST", "city": "Manchester", "nick": "Super Titans", "c1": "0f8b8d", "c2": "f97316", "str": 92, "pre": 80, "founded": 2021},
+		{"key": "LTR", "city": "London", "nick": "Tridents", "c1": "004ba0", "c2": "d1ab3e", "str": 90, "pre": 86, "founded": 2021},
+		{"key": "NTJ", "city": "Nottingham", "place": "Trent", "nick": "Jets", "c1": "f59e0b", "c2": "0f172a", "str": 86, "pre": 76, "founded": 2021},
+		{"key": "STV", "city": "Southampton", "place": "Southern", "nick": "Valiants", "c1": "16a34a", "c2": "0f172a", "str": 84, "pre": 78, "founded": 2021},
+		{"key": "LDS", "city": "Leeds", "nick": "Suns", "c1": "f26522", "c2": "1a1a1a", "str": 84, "pre": 74, "founded": 2021},
+		{"key": "BHF", "city": "Birmingham", "nick": "Firebirds", "c1": "ea580c", "c2": "7f1d1d", "str": 80, "pre": 72, "founded": 2021},
+		{"key": "CDF", "city": "Cardiff", "place": "Welsh", "nick": "Flames", "c1": "b91c1c", "c2": "15803d", "str": 80, "pre": 66, "founded": 2021},
+		{"key": "LSP", "city": "London", "nick": "Spectres", "c1": "1e3a8a", "c2": "c9a227", "str": 78, "pre": 80, "founded": 2021},
+	],
+	"ICT": [
+		{"key": "POS", "city": "Port of Spain", "place": "Trinbago", "nick": "Crusaders", "c1": "3a225d", "c2": "c8272d", "str": 90, "pre": 96, "founded": 2013},
+		{"key": "SJF", "city": "St John's", "place": "Antigua & Barbuda", "nick": "Hawks", "c1": "7c3aed", "c2": "f59e0b", "str": 88, "pre": 70, "founded": 2024},
+		{"key": "GTA", "city": "Georgetown", "place": "Guyana", "nick": "Amazon Raiders", "c1": "15803d", "c2": "f59e0b", "str": 88, "pre": 86, "founded": 2013},
+		{"key": "KGL", "city": "Kingston", "place": "Jamaica", "nick": "Crownsmen", "c1": "111827", "c2": "facc15", "str": 82, "pre": 80, "founded": 2013},
+		{"key": "CTP", "city": "Gros Islet", "place": "Saint Lucia", "nick": "Monarchs", "c1": "0ea5e9", "c2": "f5d000", "str": 82, "pre": 72, "founded": 2013},
+		{"key": "BGP", "city": "Bridgetown", "place": "Barbados", "nick": "Tritons", "c1": "db2777", "c2": "1e3a8a", "str": 80, "pre": 82, "founded": 2013},
+		{"key": "BSS", "city": "Basseterre", "place": "St Kitts & Nevis", "nick": "Defenders", "c1": "b91c1c", "c2": "0f172a", "str": 74, "pre": 70, "founded": 2015},
+		{"key": "RSR", "city": "Roseau", "place": "Dominica", "nick": "Rangers", "c1": "0d9488", "c2": "fbbf24", "str": 64, "pre": 55, "founded": 2027},
+	],
+}
+
+# Past finals before the game starts, as [year, winner key, runner-up key]. "A|B": the first of these in the league
+# (a revived classic side takes its own past back from the side that replaced it).
+# GTL follows the real league's roll of honour (Sudhi, 2026-12-18: Mumbai and Chennai five titles each, Bengaluru
+# champions in 2025 and 2026, Ahmedabad and Lucknow joined in 2022). Other leagues: recent seasons only.
+const PAST_FINALS = {
+	"GTL": [[2008, "JPM", "CSL"], [2009, "DCH|HYS", "BLR"], [2010, "CSL", "MBT"], [2011, "CSL", "BLR"], [2012, "KLT", "CSL"],
+		[2013, "MBT", "CSL"], [2014, "KLT", "MOW"], [2015, "MBT", "CSL"], [2016, "HYS", "BLR"], [2017, "MBT", "RPS"],
+		[2018, "CSL", "HYS"], [2019, "MBT", "CSL"], [2020, "MBT", "DLE"], [2021, "CSL", "KLT"], [2022, "AHF", "JPM"],
+		[2023, "CSL", "AHF"], [2024, "KLT", "HYS"], [2025, "BLR", "MOW"], [2026, "BLR", "AHF"]],
+	# Big Bash: year = the season's final (Jan); Hundred and CPL: the summer of that year
+	"SCS": [[2012, "SYD", "PRI"], [2013, "BRB", "PRI"], [2014, "PRI", "HBC"], [2015, "PRI", "SYD"], [2016, "WSS", "MCO"],
+		[2017, "PRI", "SYD"], [2018, "ADH", "HBC"], [2019, "MOL", "MCO"], [2020, "SYD", "MCO"], [2021, "SYD", "PRI"],
+		[2022, "PRI", "SYD"], [2023, "PRI", "BRB"], [2024, "BRB", "SYD"], [2025, "HBC", "WSS"], [2026, "PRI", "SYD"]],
+	"NLT": [[2021, "STV", "BHF"], [2022, "NTJ", "MOR|MST"], [2023, "OVI|LTR", "MOR|MST"], [2024, "OVI|LTR", "STV"], [2025, "OVI|LTR", "NTJ"], [2026, "MST", "NTJ"]],
+	"ICT": [[2013, "JTW|KGL", "GTA"], [2014, "BGP", "GTA"], [2015, "RST|POS", "BGP"], [2016, "JTW|KGL", "GTA"], [2017, "POS", "BSS"],
+		[2018, "POS", "GTA"], [2019, "BGP", "GTA"], [2020, "POS", "SLZ|CTP"], [2021, "BSS", "CTP"], [2022, "JTW|KGL", "BGP"],
+		[2023, "GTA", "POS"], [2024, "CTP", "GTA"], [2025, "POS", "GTA"], [2026, "SJF", "KGL"]],
+}
+
+# Classic franchises (Sudhi, 2026-12-18): sides that no longer play, in the same naming style. At the start of a
+# career any franchise can be swapped for one of these: the new side keeps its real past, starts weak with a full
+# purse, and the swapped-out side's stars go back to the auction pool. "was" is the real side it mirrors.
+const CLASSICS = {
+	"GTL": [
+		{"key": "DCH", "city": "Hyderabad", "place": "Deccan", "nick": "Stallions", "c1": "0b2d5c", "c2": "c0c7d0", "str": 66, "pre": 70, "founded": 2008, "was": "Deccan Chargers, 2008-12, champions 2009"},
+		{"key": "KTK", "city": "Kochi", "place": "Kerala", "nick": "Tuskmen", "c1": "f97316", "c2": "6d28d9", "str": 62, "pre": 58, "founded": 2011, "was": "Kochi Tuskers Kerala, 2011"},
+		{"key": "PWI", "city": "Pune", "place": "Pune", "nick": "Warlords", "c1": "0ea5e9", "c2": "111827", "str": 63, "pre": 60, "founded": 2011, "was": "Pune Warriors India, 2011-13"},
+		{"key": "RPS", "city": "Pune", "place": "Rising Pune", "nick": "Super Titans", "c1": "7c3aed", "c2": "e11d48", "str": 66, "pre": 64, "founded": 2016, "was": "Rising Pune Supergiant, 2016-17, finalists 2017"},
+		{"key": "GLI", "city": "Rajkot", "place": "Gujarat", "nick": "Prides", "c1": "f59e0b", "c2": "dc2626", "str": 64, "pre": 60, "founded": 2016, "was": "Gujarat Lions, 2016-17"},
+	],
+	"SCS": [
+		{"key": "VBR", "city": "Melbourne", "place": "Victoria", "nick": "Outriders", "c1": "1e3a8a", "c2": "f5f5f5", "str": 66, "pre": 66, "founded": 2005, "was": "Victorian Bushrangers, state T20 side before the Big Bash League"},
+		{"key": "QBU", "city": "Brisbane", "place": "Queensland", "nick": "Buffaloes", "c1": "7f1d1d", "c2": "facc15", "str": 64, "pre": 62, "founded": 2005, "was": "Queensland Bulls, state T20 side before the Big Bash League"},
+		{"key": "WWA", "city": "Perth", "place": "Western", "nick": "Raiders", "c1": "f59e0b", "c2": "0f172a", "str": 64, "pre": 62, "founded": 2005, "was": "Western Warriors, state T20 side before the Big Bash League"},
+	],
+	"NLT": [
+		{"key": "OVI", "city": "London", "place": "Oval", "nick": "Immortals", "c1": "0f172a", "c2": "e11d48", "str": 68, "pre": 76, "founded": 2021, "was": "Oval Invincibles, 2021-25 (now MI London), champions 2023-25"},
+		{"key": "NSC", "city": "Leeds", "place": "Northern", "nick": "Thunderbolts", "c1": "eab308", "c2": "1e3a8a", "str": 64, "pre": 62, "founded": 2021, "was": "Northern Superchargers, 2021-25 (now Sunrisers Leeds)"},
+		{"key": "MOR", "city": "Manchester", "place": "Manchester", "nick": "Pioneers", "c1": "7c2d12", "c2": "fbbf24", "str": 64, "pre": 64, "founded": 2021, "was": "Manchester Originals, 2021-25 (now Super Giants)"},
+	],
+	"ICT": [
+		{"key": "JTW", "city": "Kingston", "place": "Jamaica", "nick": "Lionhearts", "c1": "15803d", "c2": "facc15", "str": 64, "pre": 76, "founded": 2013, "was": "Jamaica Tallawahs, 2013-25, champions 2013, 2016, 2022"},
+		{"key": "RST", "city": "Port of Spain", "place": "Trinidad & Tobago", "nick": "Red Iron", "c1": "b91c1c", "c2": "111827", "str": 62, "pre": 66, "founded": 2013, "was": "Trinidad & Tobago Red Steel, 2013-15, champions 2015"},
+		{"key": "AHB", "city": "St John's", "place": "Antigua", "nick": "Leatherbacks", "c1": "0d9488", "c2": "f5f5f5", "str": 58, "pre": 50, "founded": 2013, "was": "Antigua Hawksbills, 2013-14"},
+		{"key": "SLZ", "city": "Gros Islet", "place": "St Lucia", "nick": "Zingers", "c1": "f97316", "c2": "0ea5e9", "str": 60, "pre": 56, "founded": 2013, "was": "St Lucia Zouks, 2013-16 and 2019-20, finalists 2020"},
+	],
+}

@@ -8,6 +8,8 @@ const AU = preload("res://scripts/auction.gd")
 const SN = preload("res://scripts/season.gd")
 
 
+const SNX = preload("res://scripts/season.gd")
+
 func run(main):
 	var years = 2
 	var club = 0
@@ -19,15 +21,19 @@ func run(main):
 	var w = W.new_world(r, 2027)
 	G.new_game({"name": "Test"}, w, club, 2027)
 	var s = G.s
+	for lg in s.leagues:
+		var ids = lg.clubs.duplicate()
+		ids.sort_custom(func(a, b): return SNX.squad_strength(a) > SNX.squad_strength(b))
+		print("  start %s: %s" % [lg.short, ", ".join(ids.map(func(c): return "%s %.1f (%d, %d stars)" % [s.clubs[c].short, SNX.squad_strength(c), s.clubs[c].players.size(), s.clubs[c].players.filter(func(p): return s.players[p].get("star", false)).size()]))])
 	var t0 = Time.get_ticks_msec()
-	var end_day = G.ymd(2027 + years, 1, 6)
+	var end_day = G.ymd(2026 + years, 11, 10)
 	var last_year = s.year
 	while s.day < end_day:
 		if s.auction != null:
 			AU.sim_rest(true)
 			AU.finish()
 			_report_auction()
-		if "sack" in OS.get_cmdline_user_args() and s.day == G.ymd(s.year, 3, 25):
+		if "sack" in OS.get_cmdline_user_args() and s.day == SNX.cal_day(G.ul(), "start") + 5:
 			s.user.conf = 1.0
 		if s.user.sacked and not s.user.jobs.is_empty() and s.review == null:
 			print("  SACKED on ", G.fmt_date(s.day, true), " jobs ", s.user.jobs)
@@ -43,7 +49,7 @@ func run(main):
 		var f = G.user_fixture_today()
 		if f != null:
 			G.play_fixture(f)
-		if s.review != null and s.day > G.ymd(s.year, 6, 3):
+		if s.review != null:
 			_report_season()
 			s.review = null
 			if s.user.sacked and not s.user.jobs.is_empty():

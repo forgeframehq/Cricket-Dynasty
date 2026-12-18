@@ -1,6 +1,6 @@
 extends Control
-# Application shell (landscape), "Match Night" look: a score-bug strip along the top, a dock of slanted tabs
-# along the bottom with the gold NEXT button, menus rising from the dock, the screen stack, sheets and toasts.
+# Application shell (landscape), "Scorebook" layout: a ruled header (title, date, purse, inbox, NEXT), coloured
+# index tabs down the right edge whose menus open beside them, the screen stack, sheets and toasts.
 
 const SN = preload("res://scripts/season.gd")
 const ST = preload("res://scripts/staff.gd")
@@ -34,8 +34,8 @@ const SCREENS = {
 var hole := Vector2(-1, -1)   # top and bottom of the camera cut-out on the left edge (-1 = none known)
 var hole_x := Vector2(-1, -1) # left and right of that cut-out, in viewport units
 var notch_l := 0            # width of the camera cut-out strip on the left, in viewport units
-const TOP_H = 58
-const DOCK_H = 64
+const TOP_H = 70
+const DOCK_W = 62
 # the dock: tab key, label. Home opens straight away; the others open a menu above the dock.
 const DOCK = [["home", "HOME"], ["squad", "SQUAD"], ["auction", "AUCTION"], ["season", "SEASON"], ["club", "CLUB"], ["you", "YOU"]]
 const DOCK_ROWS = {
@@ -164,8 +164,11 @@ func _build():
 	safe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(safe)
+	var outer = UI.hb(0)
+	safe.add_child(outer)
 	var frame = UI.vb(0)
-	safe.add_child(frame)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(frame)
 	topbar = Control.new()
 	topbar.custom_minimum_size = Vector2(0, TOP_H)
 	topbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,9 +179,9 @@ func _build():
 	holder.clip_contents = true
 	frame.add_child(holder)
 	dock = Control.new()
-	dock.custom_minimum_size = Vector2(0, DOCK_H)
+	dock.custom_minimum_size = Vector2(DOCK_W, 0)
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(dock)
+	outer.add_child(dock)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -491,142 +494,93 @@ func _fit(text: String, size: int, font: String, maxw: float) -> Label:
 
 
 func _build_top():
-	# the score bug: back, franchise block with the screen title, a dark block with the season, then inbox, purse, date
+	# the ledger header: back, badge, the screen title with the season beside it, then date and purse, the inbox
+	# and the NEXT button, over a ruled line
 	_clear(topbar)
 	var c = G.uc()
-	var tcol = UI.team_col(c)
-	var h = UI.hb(8)
-	var m = UI.margin(h, left_inset() + 10, 8, 14, 6)
+	var rule = ColorRect.new()
+	rule.color = UI.TEXT
+	rule.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	rule.offset_top = -2
+	rule.offset_left = left_inset() + 18
+	rule.offset_right = -10
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topbar.add_child(rule)
+	var h = UI.hb(14)
+	var m = UI.margin(h, left_inset() + 18, 6, 10, 8)
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	topbar.add_child(m)
 	var can_back = stack.size() > 1 or (stack.size() == 1 and stack[0].sname != "home")
 	if can_back:
-		var bk = _seg_panel(Color(0, 0, 0, 0.55), 44)
-		bk.get_theme_stylebox("panel").content_margin_left = 12
-		bk.get_theme_stylebox("panel").content_margin_right = 12
-		bk.add_child(UI.icon("chevron-left", 28, UI.TEXT))
+		var bk = UI.panel(Color(1, 1, 1, 0.06), 10, 8, 6)
+		bk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bk.add_child(UI.icon("chevron-left", 30, UI.TEXT))
 		UI.tap(bk, back, true)
 		h.add_child(bk)
-	var fb = _seg_panel(tcol, 44)
-	fb.get_theme_stylebox("panel").content_margin_left = 8
-	var fh = UI.hb(10)
-	var bdg = UI.badge(c, 40)
+	var bdg = UI.badge(c, 46)
 	bdg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fh.add_child(bdg)
+	UI.tap(bdg, func(): root("home"), true)
+	h.add_child(bdg)
 	var title = t_title.to_upper() if t_title != "" else c.name.to_upper()
-	var tl = _fit(title, 26, "xbold", 420)
-	tl.add_theme_color_override("font_color", UI.on_color(tcol))
+	var busy_top = t_right != null and is_instance_valid(t_right)
+	var tl = _fit(title, 32 if busy_top else 36, "xbold", 300 if busy_top else 460)
 	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fh.add_child(tl)
-	fb.add_child(fh)
-	h.add_child(fb)
+	h.add_child(tl)
 	var sub = t_sub if t_sub != "" else "Season %d  ·  %s" % [G.s.year, phase_chip()]
-	var sb = _seg_panel(Color(0, 0, 0, 0.5), 44)
-	var sl = _fit(sub.to_upper(), 18, "xbold", 360 if t_right == null else 220)
-	sl.add_theme_color_override("font_color", UI.MUTED)
-	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sb.add_child(sl)
-	h.add_child(sb)
-	var spacer = UI.sp()
-	h.add_child(spacer)
+	if not busy_top:
+		var sl = _fit(sub.to_upper(), 19, "cond", 340)
+		sl.add_theme_color_override("font_color", UI.MUTED)
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(sl)
+	h.add_child(UI.sp())
 	if t_right != null and is_instance_valid(t_right):
 		if t_right.get_parent() != null:
 			t_right.get_parent().remove_child(t_right)
 		t_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(t_right)
+	# date and purse
+	var d = G.date(G.s.day)
+	var dv = UI.vb(-6)
+	dv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var dl = UI.lbl(("%s %d %s" if busy_top else "%s %d %s %d") % ([["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.weekday], d.day, G.MONTHS[d.month - 1].substr(0, 3)] + ([] if busy_top else [d.year])), 19, UI.TEXT, "semi")
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dv.add_child(dl)
+	var pl = UI.lbl("Purse  %s" % G.money(c.purse), 20, UI.GREEN, "bold")
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dv.add_child(pl)
+	UI.tap(dv, func(): root("fixtures"), true)
+	if not busy_top:
+		h.add_child(dv)
 	# inbox
 	var n = G.unread()
-	var ib = _seg_panel(Color(0, 0, 0, 0.55), 44)
-	var ih = UI.hb(6)
-	ih.add_child(UI.icon("mail", 22, UI.TEXT))
+	var ib = Control.new()
+	ib.custom_minimum_size = Vector2(44, 44)
+	ib.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ic = UI.icon("mail", 30, UI.TEXT)
+	ic.position = Vector2(7, 7)
+	ib.add_child(ic)
 	if n > 0:
-		ih.add_child(UI.lbl(str(n), 22, UI.TEXT, "xbold"))
-		var dt = UI.upright(UI.panel(UI.BALL, 5, 0, 0))
-		dt.custom_minimum_size = Vector2(10, 10)
-		dt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ih.add_child(dt)
-	ib.add_child(ih)
+		var bd = UI.chip(str(n), UI.BALL, Color.WHITE, 14)
+		bd.position = Vector2(24, -4)
+		ib.add_child(bd)
 	UI.tap(ib, func(): root("inbox"), true)
 	h.add_child(ib)
-	if t_right == null:
-		var pb = _seg_panel(Color(0, 0, 0, 0.55), 44)
-		pb.add_child(UI.lbl("PURSE  %s" % G.money(c.purse), 20, UI.GOLD, "xbold"))
-		UI.tap(pb, func(): root("finances"), true)
-		h.add_child(pb)
-	var d = G.date(G.s.day)
-	var db = _seg_panel(Color(0, 0, 0, 0.55), 44)
-	db.add_child(UI.lbl("%s %d %s" % [["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][d.weekday], d.day, G.MONTHS[d.month - 1].substr(0, 3).to_upper()], 20, UI.TEXT, "xbold"))
-	UI.tap(db, func(): root("fixtures"), true)
-	h.add_child(db)
-
-
-const NEXT_WORD = {"Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}
-
-
-func _build_dock():
-	# slanted tabs along the bottom and the big gold NEXT button on the right
-	_clear(dock)
-	dock_tabs = {}
-	var strip = ColorRect.new()
-	strip.color = Color(0, 0, 0, 0.55)
-	strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock.add_child(strip)
-	var line = ColorRect.new()
-	line.color = Color(UI.accent, 0.6)
-	line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	line.offset_bottom = 2
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock.add_child(line)
-	var h = UI.hb(6)
-	var m = UI.margin(h, left_inset() + 12, 6, 12, 6)
-	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dock.add_child(m)
-	var cur = _dock_key()
-	for t in DOCK:
-		var key = t[0]
-		var on = key == cur
-		var p = UI.panel(UI.accent if on else Color(0, 0, 0, 0), 12, 8, 0)
-		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var l = UI.lbl(t[1], 25 if on else 22, UI.on_color(UI.accent) if on else UI.MUTED, "xbold")
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		p.add_child(l)
-		if key == "club" and G.unread() > 0 and not on:
-			var dot = UI.upright(UI.panel(UI.BALL, 5, 0, 0))
-			dot.custom_minimum_size = Vector2(10, 10)
-			dot.size_flags_horizontal = Control.SIZE_SHRINK_END
-			dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			p.add_child(dot)
-		UI.tap(p, func(): _dock_tap(key), true)
-		h.add_child(p)
-		dock_tabs[key] = p
-	h.add_child(UI.sp(10, 0))
 	# NEXT
 	var st = cont_state()
-	var nw = Control.new()
-	nw.custom_minimum_size = Vector2(290, 0)
-	nw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(nw)
-	var cb = UI.panel(UI.GOLD, 12, 22, 0)
-	cb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cb.offset_top = -16
-	cb.offset_right = -52 if st.label == "Continue" else 0
-	UI.lean(cb, 22)
-	cb.resized.connect(func(): UI.lean(cb, 22))
-	var dark = Color("1a1003")
+	var next_col = UI.BALL if UI.light else UI.GOLD
+	var nfg = UI.on_color(next_col)
+	var cb = UI.panel(next_col, 10, 18, 2)
+	cb.custom_minimum_size = Vector2(170 if busy_top else 230, 54)
+	cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var ch = UI.hb(10)
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
-	var big = UI.lbl(NEXT_WORD.get(st.label, st.label.to_upper()), 36, dark, "xbold")
-	ch.add_child(big)
-	ch.add_child(UI.icon(st.icon if st.label != "Continue" else "play", 24, dark))
-	if st.sub != "":
-		var sl = UI.lbl(st.sub.to_upper(), 15, Color(dark, 0.75), "xbold")
-		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sl.custom_minimum_size = Vector2(96, 0)
-		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ch.add_child(sl)
+	ch.add_child(UI.lbl(NEXT_WORD.get(st.label, st.label.to_upper()) + "  ▸", 32, nfg, "xbold"))
+	if st.sub != "" and not busy_top:
+		var sb2 = UI.lbl(st.sub.to_upper(), 14, Color(nfg, 0.85), "xbold")
+		sb2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sb2.custom_minimum_size = Vector2(92, 0)
+		sb2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ch.add_child(sb2)
 	cb.add_child(ch)
 	cb.mouse_filter = Control.MOUSE_FILTER_STOP
 	cb.gui_input.connect(func(e):
@@ -645,23 +599,87 @@ func _build_dock():
 		cb.modulate = Color.WHITE)
 	if st.label == "Match day":
 		var pt = cb.create_tween().set_loops()
-		pt.tween_property(cb, "modulate", Color(1.2, 1.2, 1.2), 0.7).set_trans(Tween.TRANS_SINE)
+		pt.tween_property(cb, "modulate", Color(1.15, 1.15, 1.15), 0.7).set_trans(Tween.TRANS_SINE)
 		pt.tween_property(cb, "modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_SINE)
-	nw.add_child(cb)
-	if st.label == "Continue":
-		var ar = UI.panel(Color("3a2a06"), 12, 6, 0, Color(UI.GOLD, 0.7))
-		ar.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-		ar.offset_left = -46
-		ar.offset_top = -16
-		ar.add_child(UI.center(UI.icon("chevrons-right", 24, UI.GOLD)))
-		UI.tap(ar, travel_menu, true)
-		nw.add_child(ar)
 	var todo = SCREENS["home"].todo_count() if st.label == "Continue" else 0
+	var cw = Control.new()
+	cw.custom_minimum_size = cb.custom_minimum_size
+	cw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cw.add_child(cb)
 	if todo > 0:
-		var bd = UI.chip(str(todo), UI.BALL, Color.WHITE, 15)
-		bd.position = Vector2(-10, -26)
-		bd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		nw.add_child(bd)
+		var bd2 = UI.chip(str(todo), UI.AMBER, Color.WHITE, 14)
+		bd2.position = Vector2(cb.custom_minimum_size.x - 16, -8)
+		bd2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cw.add_child(bd2)
+	var hh = UI.hb(4)
+	hh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hh.add_child(cw)
+	if st.label == "Continue":
+		var ar = UI.panel(next_col.darkened(0.25), 10, 6, 2)
+		ar.custom_minimum_size = Vector2(40, 54)
+		ar.add_child(UI.center(UI.icon("chevrons-right", 22, nfg)))
+		UI.tap(ar, travel_menu, true)
+		hh.add_child(ar)
+	h.add_child(hh)
+
+
+const NEXT_WORD = {"Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}
+
+
+class IndexTab extends Control:
+	# one coloured index tab down the right edge, its label written sideways
+	var label := ""
+	var col := Color.WHITE
+	var on := false
+	var dot := false
+
+	func _draw():
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = col if on else col.darkened(0.22)
+		sb.corner_radius_top_right = 14
+		sb.corner_radius_bottom_right = 14
+		sb.corner_detail = 8
+		sb.anti_aliasing = true
+		var r = Rect2(0 if on else 8, 0, size.x - (0 if on else 12), size.y)
+		draw_style_box(sb, r)
+		if on:
+			draw_rect(Rect2(0, 0, 3, size.y), UI.TEXT.darkened(0.1) if UI.light else Color.BLACK)
+		var f = UI.fonts["xbold"]
+		var fs = 21 if on else 18
+		var tw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_set_transform(Vector2(r.position.x + r.size.x / 2 + fs * 0.36, size.y / 2 - tw / 2), PI / 2)
+		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1d2a3a") if on else Color("1d2a3a", 0.62))
+		draw_set_transform(Vector2.ZERO, 0)
+		if dot:
+			draw_circle(Vector2(r.position.x + r.size.x / 2, 14), 6, UI.BALL)
+
+
+func _build_dock():
+	# the index tabs down the right edge
+	_clear(dock)
+	dock_tabs = {}
+	var bgr = ColorRect.new()
+	bgr.color = UI.RAIL
+	bgr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bgr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.add_child(bgr)
+	var v = UI.vb(6)
+	var m = UI.margin(v, 0, 14, 0, 14)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dock.add_child(m)
+	var cur = _dock_key()
+	for t in DOCK:
+		var key = t[0]
+		var tb = IndexTab.new()
+		tb.label = t[1]
+		tb.col = Color(UI.TAB_COLS[key])
+		tb.on = key == cur
+		tb.dot = key == "club" and G.unread() > 0 and not tb.on
+		tb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		UI.tap(tb, func(): _dock_tap(key), true)
+		v.add_child(tb)
+		dock_tabs[key] = tb
 
 
 func _dock_tap(key: String):
@@ -904,11 +922,11 @@ func open_menu(key: String):
 	var root_c = Control.new()
 	root_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dock_top = dock.global_position.y
+	var dock_left = dock.global_position.x
 	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.5)
+	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.offset_bottom = -(size.y - dock_top)
+	dim.offset_right = -(size.x - dock_left)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
@@ -917,16 +935,17 @@ func open_menu(key: String):
 	var rows = menu_items(key)
 	var two = rows.size() > 6
 	var w = 760.0 if two else 400.0
-	var p = UI.panel(Color("08120d"), 14, 6, 10, Color(UI.accent, 0.7))
+	var p = UI.panel(UI.CARD if UI.light else Color("08120d"), 14, 6, 10, Color(UI.TAB_COLS[key]).darkened(0.1) if UI.light else Color(UI.accent, 0.7))
+	p.get_theme_stylebox("panel").set_border_width_all(3)
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	var tab = dock_tabs.get(key, null)
-	var x = 20.0
+	var ty = TOP_H
 	if tab != null:
-		x = clamp(tab.global_position.x, left_inset() + 12.0, size.x - w - 20.0)
+		ty = tab.global_position.y
 	var v = UI.vb(0)
 	var head = UI.hb(10)
 	var lab = {"squad": "Squad", "auction": "Players & auction", "season": "Season", "club": "Franchise", "you": "You"}[key]
-	head.add_child(UI.lbl(lab.to_upper(), 22, UI.accent.lightened(0.25), "xbold"))
+	head.add_child(UI.lbl(lab.to_upper(), 24, UI.TEXT, "xbold"))
 	v.add_child(UI.margin(head, 18, 2, 18, 6))
 	var grid = GridContainer.new()
 	grid.columns = 2 if two else 1
@@ -954,22 +973,23 @@ func open_menu(key: String):
 	v.add_child(sc2)
 	p.add_child(v)
 	p.custom_minimum_size = Vector2(w, 0)
-	p.position = Vector2(x, dock_top)
+	p.position = Vector2(dock_left - w, ty)
 	root_c.add_child(p)
 	overlay.add_child(root_c)
 	menu_node = root_c
-	# rise from the dock: size to the rows, at most up to the score bug
+	# open beside its tab: size to the rows, kept on screen
 	await get_tree().process_frame
 	if not is_instance_valid(p):
 		return
-	var hgt = min(grid.get_combined_minimum_size().y + 60, dock_top - TOP_H - 10)
+	var hgt = min(grid.get_combined_minimum_size().y + 60, size.y - 30)
 	sc2.custom_minimum_size = Vector2(0, hgt - 60)
 	p.size = Vector2(w, hgt)
-	p.position = Vector2(x, dock_top - hgt + 10)
+	var y = clamp(ty - 10, 12.0, size.y - hgt - 12)
+	p.position = Vector2(dock_left - w + 20, y)
 	p.modulate.a = 0.0
 	var tw = create_tween().set_parallel(true)
 	tw.tween_property(p, "modulate:a", 1.0, 0.12)
-	tw.tween_property(p, "position:y", dock_top - hgt - 6, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "position:x", dock_left - w - 4, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_build_dock()
 
 
@@ -1040,8 +1060,8 @@ func close_sheet():
 
 
 func toast(text: String, color := UI.TEXT):
-	var p = UI.panel(Color("0b1712"), 16, 24, 12, Color(UI.accent, 0.6))
-	p.add_child(UI.lbl(text, 22, color, "semi"))
+	var p = UI.panel(Color("1d2a3a") if UI.light else Color("0b1712"), 12, 24, 12, Color(0, 0, 0, 0) if UI.light else Color(UI.accent, 0.6))
+	p.add_child(UI.lbl(text, 22, Color.WHITE if UI.light and color == UI.TEXT else (color.lightened(0.45) if UI.light else color), "semi"))
 	var c = CenterContainer.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)

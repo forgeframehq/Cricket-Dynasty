@@ -22,10 +22,10 @@ func build():
 	for pid in c.players:
 		wages += G.s.players[pid].price
 	var fr = UI.hb(24)
-	fr.add_child(MN.fact("Salaries", G.money(wages), MN.INK, 30))
-	fr.add_child(MN.fact("Purse cap", G.money(lg.purse), MN.INK, 30))
+	fr.add_child(MN.fact("Salaries", G.money(wages), UI.TEXT, 30))
+	fr.add_child(MN.fact("Purse cap", G.money(lg.purse), UI.TEXT, 30))
 	v.add_child(fr)
-	v.add_child(UI.wrap("The purse is what you can spend on players: the league cap minus the salaries you already owe. The bank balance pays for the stadium and facilities.", 15, MN.SOFT))
+	v.add_child(UI.wrap("The purse is what you can spend on players: the league cap minus the salaries you already owe. The bank balance pays for the stadium and facilities.", 15, UI.MUTED))
 	for side in [["income", "Income", UI.GREEN], ["spend", "Spending", UI.RED]]:
 		var pp = UI.panel(MN.PANEL, 18, 26, 16)
 		pp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -43,9 +43,9 @@ func build():
 		r.add_child(MN.big(G.money(tot), 52, side[2]))
 		for k in keys:
 			var row = UI.hb(8)
-			row.add_child(UI.lbl_fill(k, 19, MN.INK, "semi"))
-			row.add_child(UI.lbl(G.money(d[k]), 20, MN.INK, "xbold"))
+			row.add_child(UI.lbl_fill(k, 19, UI.TEXT, "semi"))
+			row.add_child(UI.lbl(G.money(d[k]), 20, UI.TEXT, "xbold"))
 			r.add_child(row)
 			r.add_child(UI.bar(float(d[k]) / max(1, tot), side[2], 8))
 		if keys.is_empty():
-			r.add_child(UI.lbl("Nothing yet", 18, MN.SOFT, "semi"))
+			r.add_child(UI.lbl("Nothing yet", 18, UI.MUTED, "semi"))
