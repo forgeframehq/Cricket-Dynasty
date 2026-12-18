@@ -191,6 +191,8 @@ func know(p: Dictionary) -> float:
 		base = 0.55
 	elif not p.st.is_empty():
 		base = 0.45
+	if p.get("star", false):
+		base = max(base, 0.7)       # a famous name: everyone has seen him play
 	return clampf(maxf(base, float(u.get("know", {}).get(p.id, 0.0))), 0.0, 1.0)
 
 
@@ -1036,7 +1038,7 @@ func _develop(k: float):
 		elif a <= 27:
 			g = (p.pot - o) * (0.05 + tr * 0.01)
 		elif a >= 31:
-			g = -(a - 30) * 0.9
+			g = -min(4.5, (a - 30) * 0.8)     # slower in the late thirties than a straight line
 		# playing time: young players who play grow faster than those who sit on the bench
 		if a <= 27:
 			var mp = p.st.get(s.year, {}).get("m", 0)
@@ -1105,7 +1107,7 @@ func _new_year():
 	var gone = []
 	for p in s.players.values():
 		var a = age(p)
-		if a >= 36 or (a >= 33 and W.ovr(p) < 55 and rng.randf() < 0.5):
+		if a >= 42 or (a >= 36 and (W.ovr(p) < 66 or rng.randf() < 0.25)) or (a >= 33 and W.ovr(p) < 55 and rng.randf() < 0.5):
 			gone.append(p.id)
 		elif p.club == -1 and not p.get("retired", false):
 			p["unsold"] = int(p.get("unsold", 0)) + 1

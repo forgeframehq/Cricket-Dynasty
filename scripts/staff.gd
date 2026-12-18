@@ -8,6 +8,7 @@ extends RefCounted
 
 const NM = preload("res://scripts/names.gd")
 const W = preload("res://scripts/world.gd")
+const STARS = preload("res://scripts/stars.gd")
 
 const ROLES = ["bat", "bowl", "field", "physio", "scout"]
 const ROLE_NAMES = {"bat": "Batting coach", "bowl": "Bowling coach", "field": "Fielding coach", "physio": "Physio", "scout": "Head scout"}
@@ -57,12 +58,25 @@ static func new_pool(r: RandomNumberGenerator) -> Dictionary:
 			out.staff[st.id] = st
 			out.pool.append(st.id)
 			out.next += 1
-	# a couple of legends in each role
-	for role in ROLES:
-		var st = make(r, out.next, role, 5.0)
-		out.staff[st.id] = st
-		out.pool.append(st.id)
-		out.next += 1
+	# legends: the lookalike greats from stars.gd, or one made-up legend in each role
+	if STARS.ENABLED:
+		for line in STARS.LEGENDS:
+			var L = STARS.parse_legend(line)
+			var st = make(r, out.next, L.role, L.stars)
+			st.fn = L.fn
+			st.ln = L.ln
+			st.nat = L.nat
+			st.age = G.s.year - L.born if G.s != null and G.s.has("year") else 2027 - L.born
+			st["legend"] = true
+			out.staff[st.id] = st
+			out.pool.append(st.id)
+			out.next += 1
+	else:
+		for role in ROLES:
+			var st = make(r, out.next, role, 5.0)
+			out.staff[st.id] = st
+			out.pool.append(st.id)
+			out.next += 1
 	return out
 
 

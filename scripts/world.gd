@@ -8,6 +8,7 @@ extends RefCounted
 # plus a batting hand, a bowling style (pace or spin, or none), a role, traits, age, potential, form and confidence.
 
 const NM = preload("res://scripts/names.gd")
+const STARS = preload("res://scripts/stars.gd")
 
 const ATTRS = ["bp", "bs", "pw", "rn", "tm", "bw", "vr", "dt", "fd", "kp"]
 const ATTR_NAMES = {"bp": "vs Pace", "bs": "vs Spin", "pw": "Power", "rn": "Running", "tm": "Temperament", "bw": "Bowling", "vr": "Variations",
@@ -287,7 +288,95 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		w.players[p.id] = p
 		w.next_pid += 1
 		w.pool.append(p.id)
+	if STARS.ENABLED:
+		apply_stars(w, r, year)
 	return w
+
+
+static func _kind_of(role: String, style: String) -> String:
+	if not role in ["AR", "BOWL"]:
+		return ""
+	return "spin" if style in SPIN_STYLES else "pace"
+
+
+static func apply_stars(w: Dictionary, r: RandomNumberGenerator, year: int):
+	# the lookalike players (stars.gd) take the place of made-up players of the same nation, role and kind
+	# of bowling, closest in quality, so squads, overseas counts and the auction pool keep their shape
+	var stars = []
+	for line in STARS.PLAYERS:
+		stars.append(STARS.parse(line))
+	stars.sort_custom(func(a, b): return a.q > b.q)
+	var used = {}
+	var lgs = {}
+	for c in w.clubs:
+		lgs[c.id] = w.leagues[c.lg]
+	for st in stars:
+		var kind = _kind_of(st.role, st.style)
+		var best = -1
+		var gap = 999.0
+		for pid in w.players:
+			if used.has(pid):
+				continue
+			var p = w.players[pid]
+			if p.role != st.role or p.nat != st.nat:
+				continue
+			if kind != "" and (is_spin(p) != (kind == "spin")):
+				continue
+			var d = abs(float(ovr(p)) - st.q)
+			if d < gap:
+				gap = d
+				best = pid
+		if best < 0:
+			# nobody of that nation and role: a new player in the auction pool
+			best = w.next_pid
+			w.next_pid += 1
+			w.players[best] = {"club": -1}
+			w.pool.append(best)
+		used[best] = true
+		var old = w.players[best]
+		# a few tries at the wanted quality, keep the closest
+		var np = null
+		for t in 5:
+			var cand = make_player(r, best, st.role, st.nat, st.q + (st.q - 60.0) * 0.08, year, kind)
+			if np == null or abs(ovr(cand) - st.q) < abs(ovr(np) - st.q):
+				np = cand
+		np.fn = st.fn
+		np.ln = st.ln
+		np.born = st.born
+		np.hand = st.hand
+		if st.style != "" and np.style != st.style:
+			if st.role in ["BAT", "WK"]:
+				np.a.bw = clampi99(np.a.bw + 14)     # a part-timer
+			np.style = st.style
+		elif st.style == "":
+			np.style = ""
+		np.traits = st.traits.duplicate()
+		if "yorker" in np.traits: np.a.dt = clampi99(np.a.dt + 8)
+		if "mystery" in np.traits: np.a.vr = clampi99(np.a.vr + 8)
+		if "gun_fielder" in np.traits: np.a.fd = clampi99(np.a.fd + 10)
+		derive_r(np, r)
+		var o = ovr(np)
+		var age = year - np.born
+		var head = 0.0
+		if age <= 21: head = r.randf_range(8, 20)
+		elif age <= 24: head = r.randf_range(3, 12)
+		elif age <= 27: head = r.randf_range(0, 5)
+		np.pot = clampi(o + int(head), o, 97)
+		np["star"] = true
+		# keep the slot: franchise, contract and price
+		np.club = old.get("club", -1)
+		if np.club >= 0:
+			np.years = old.get("years", 1)
+			np["since"] = old.get("since", year)
+			np.price = max(20000, int(value(np, year) * league_factor(lgs[np.club]) * r.randf_range(0.8, 1.1) / 10000.0) * 10000)
+		w.players[best] = np
+	# purses follow the new salaries
+	for c in w.clubs:
+		var lg = w.leagues[c.lg]
+		var spent = 0
+		for pid in c.players:
+			spent += w.players[pid].price
+		c.purse = max(lg.purse - spent, int(lg.purse * 0.08))
 
 
 static func _short(city: String, nick: String) -> String:
