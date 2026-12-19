@@ -8,13 +8,32 @@ const MN = preload("res://scripts/mn.gd")
 const ROLE_COL = {"BAT": "60a5fa", "WK": "a78bfa", "AR": "34d399", "BOWL": "f87171"}
 
 
+# Current ratings are shown exactly for everyone (Sudhi 2026-12-19: no scouting fog on ratings). What scouting
+# still uncovers is POTENTIAL: a star band that narrows as your scouts watch a player (G.know).
+
 static func known(p: Dictionary) -> bool:
-	return G.know(p) >= 0.999
+	return true
 
 
 static func span(p: Dictionary) -> int:
-	# how wide a range the user sees, in 1-20 attribute points (0 = exact)
-	return int(round((1.0 - G.know(p)) * 8.0))
+	return 0
+
+
+static func pot_stars(p: Dictionary) -> Vector2:
+	# potential in stars (0.5 to 5, half steps): low and high end of what your scouts can tell
+	var tr = clampf(round((float(p.pot) - 45.0) / 10.0 * 2.0) / 2.0, 0.5, 5.0)
+	var w = round((1.0 - G.know(p)) * 2.0 * 2.0) / 2.0
+	if w < 0.5:
+		return Vector2(tr, tr)
+	var h = float(hash(str(p.id) + "pot") % 1000) / 1000.0
+	var lo = clampf(round((tr - w * h) * 2.0) / 2.0, 0.5, 5.0)
+	return Vector2(lo, minf(5.0, lo + w))
+
+
+static func pot_text(p: Dictionary) -> String:
+	var s = pot_stars(p)
+	var f = func(x): return ("%.1f" % x).trim_suffix(".0")
+	return "★" + f.call(s.x) if s.x == s.y else "★%s-%s" % [f.call(s.x), f.call(s.y)]
 
 
 static func r_text(p: Dictionary, key: String) -> String:

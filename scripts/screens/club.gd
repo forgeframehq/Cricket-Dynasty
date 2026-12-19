@@ -5,6 +5,7 @@ const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const GROUND = preload("res://scripts/widgets/ground.gd")
 const SP = preload("res://scripts/sponsors.gd")
+const MN = preload("res://scripts/mn.gd")
 
 var tab := 0
 
@@ -72,6 +73,9 @@ func _facilities():
 	v.add_child(UI.kv("Seats", G._thousands(G.capacity(c)), UI.TEXT, 17))
 	v.add_child(UI.kv("Pitch", W.PITCH_NAMES[c.pitch], UI.TEXT, 17))
 	v.add_child(UI.kv("Bank", G.money(c.balance), UI.GREEN, 17))
+	v.add_child(UI.kv("Gate a home game", "about " + G.money(G.gate_estimate(c, G.capacity(c))), UI.TEXT, 17))
+	var net = G.season_net(c)
+	v.add_child(UI.kv("Profit next season", ("+" if net >= 0 else "−") + G.money(abs(net)), UI.GREEN if net >= 0 else UI.RED, 17))
 	if c.upgrade != null:
 		v.add_child(UI.wrap("Building: %s, done %s" % [G.FAC_NAME[c.upgrade.key], G.fmt_date(c.upgrade.done)], 16, UI.AMBER))
 	var rp = pane(0, 6)
@@ -135,7 +139,8 @@ func _facilities():
 
 
 func _sponsors():
-	# four deals; open slots show three offers each. Money goes to the bank, not the auction purse.
+	# a box for every sponsor slot (Sudhi 2026-12-19): the logo once signed, or the open slot's best offer; tap a
+	# box to choose between its offers. Money goes to the bank, not the auction purse.
 	var c = G.uc()
 	var lg = G.ul()
 	SP.refresh_offers(c, lg)
@@ -144,65 +149,85 @@ func _sponsors():
 	h.add_child(lp[0])
 	var v = lp[1]
 	var g = GridContainer.new()
-	g.columns = 2
+	g.columns = 4 if get_viewport_rect().size.x >= 1250 else 3
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for slot in SP.SLOTS:
-		var p = UI.panel(UI.CARD2, 14, 12, 10, UI.LINE)
+		var signed = c.sponsors.has(slot)
+		var locked = not slot in SP.slots_for(c)
+		var p = UI.panel(UI.CARD2 if signed else Color(1, 1, 1, 0.03), 14, 12, 10, Color(UI.GOLD, 0.7) if signed else UI.LINE)
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var pv = UI.vb(4)
-		pv.add_child(UI.caps(SP.SLOT_NAMES[slot], 15, UI.accent))
-		if c.sponsors.has(slot):
+		p.custom_minimum_size = Vector2(0, 150)
+		var pv = UI.vb(6)
+		pv.add_child(UI.fit(UI.caps(SP.SLOT_NAMES[slot], 15, UI.accent), 0.7))
+		if signed:
 			var d = c.sponsors[slot]
-			var row = UI.hb(12)
-			row.add_child(_logo(d.brand, 110, 60))
-			var dv = UI.vb(0)
-			dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			dv.add_child(UI.lbl_fill(d.brand, 22, UI.TEXT, "semi"))
-			dv.add_child(UI.lbl_fill(SP.sector(d.brand), 14, UI.MUTED))
-			dv.add_child(UI.lbl_fill("%s a year · %d season%s left" % [G.money(d.per_year), d.left, "" if int(d.left) == 1 else "s"], 16, UI.GREEN, "semi"))
-			if int(d.get("title", 0)) > 0:
-				dv.add_child(UI.lbl_fill("Bonus: %s playoffs, %s title" % [G.money(d.playoffs), G.money(d.title)], 14, UI.GOLD))
-			row.add_child(dv)
-			pv.add_child(row)
+			var lgo = _logo(d.brand, 0, 64)
+			lgo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pv.add_child(lgo)
+			pv.add_child(UI.lbl_fill(d.brand, 18, UI.TEXT, "semi"))
+			pv.add_child(UI.lbl_fill("%s a year · %d left" % [G.money(d.per_year), d.left], 15, UI.GREEN, "semi"))
+		elif locked:
+			var gap = Control.new()
+			gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			pv.add_child(gap)
+			pv.add_child(UI.icon("lock", 28, UI.DIM))
+			pv.add_child(UI.wrap("Needs a level %d stadium" % SP.NAMING_LEVEL, 15, UI.DIM))
 		else:
-			for i in c.sp_offers.get(slot, []).size():
-				var o = c.sp_offers[slot][i]
-				var orow = UI.panel(Color(1, 1, 1, 0.04), 8, 8, 4, UI.LINE)
-				var oh = UI.hb(8)
-				oh.add_child(_logo(o.brand, 70, 38))
-				var ov = UI.vb(-3)
-				ov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				ov.add_child(UI.lbl_fill("%s · %s" % [o.brand, o.type], 16, UI.TEXT, "semi"))
-				var bt = "%s a year for %d season%s" % [G.money(o.per_year), o.years, "" if o.years == 1 else "s"]
-				if int(o.title) > 0:
-					bt += " + up to %s" % G.money(int(o.playoffs) + int(o.title))
-				ov.add_child(UI.lbl_fill(bt, 14, UI.MUTED))
-				oh.add_child(ov)
-				var ii = i
-				var ss = slot
-				oh.add_child(UI.btn("Sign", func():
-					SP.sign_deal(c, ss, ii)
-					UI.toast("Signed", UI.GREEN)
-					refresh(), "primary", "", 40))
-				orow.add_child(oh)
-				pv.add_child(orow)
+			var offs = c.sp_offers.get(slot, [])
+			var best = 0
+			for o in offs:
+				best = max(best, int(o.per_year))
+			var gap2 = Control.new()
+			gap2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			pv.add_child(gap2)
+			pv.add_child(UI.lbl("OPEN", 26, UI.AMBER, "xbold"))
+			pv.add_child(UI.lbl_fill("%d offers · up to %s a year" % [offs.size(), G.money(best)], 15, UI.MUTED))
+			pv.add_child(UI.lbl_fill("Tap to choose", 15, UI.accent, "semi"))
+			var ss = slot
+			UI.tap(p, func(): _offer_sheet(ss), true)
 		p.add_child(pv)
 		g.add_child(p)
 	v.add_child(g)
-	var rp = pane(340, 6)
+	var rp = pane(320, 6)
 	h.add_child(rp[0])
 	var r = rp[1]
-	r.add_child(UI.caps("Purse and bank", 15, UI.accent))
-	r.add_child(UI.kv("Bank", G.money(c.balance), UI.GREEN, 17))
-	r.add_child(UI.kv("Purse", G.money(c.purse), UI.TEXT, 17))
-	r.add_child(UI.wrap("The PURSE is the league's spending cap for player salaries at the auction: the same for every franchise. The BANK is the franchise's own money: sponsors, gate receipts, prize money and broadcast share go in; staff wages, upkeep and building work come out. Sponsor money goes to the bank.", 15, UI.MUTED))
 	var tot = 0
 	for k in c.sponsors:
 		tot += int(c.sponsors[k].per_year)
-	r.add_child(UI.kv("Sponsors a year", G.money(tot), UI.GOLD, 17))
-	r.add_child(UI.wrap("Guaranteed deals pay the same whatever happens. Balanced and Win bonus deals pay less up front and more for reaching the playoffs or winning the title. Unsigned slots are filled by the board with the guaranteed offer when the season starts.", 14, UI.DIM))
+	r.add_child(UI.caps("Sponsor income", 15, UI.accent))
+	r.add_child(MN.big(G.money(tot), 40, UI.GOLD))
+	r.add_child(UI.lbl("a season · %d of %d slots signed" % [c.sponsors.size(), SP.slots_for(c).size()], 16, UI.MUTED))
+	r.add_child(UI.sp(0, 6))
+	r.add_child(UI.wrap("Guaranteed deals pay the same whatever happens. Balanced and Win bonus deals pay less up front and more for the playoffs or the title.", 15, UI.MUTED))
+	r.add_child(UI.wrap("Slots you leave open are filled by the board with the guaranteed offer when the season starts. Sponsor money goes to the bank, not the auction purse.", 15, UI.DIM))
+
+
+func _offer_sheet(slot: String):
+	var c = G.uc()
+	UI.sheet(SP.SLOT_NAMES[slot], func(v):
+		for i in c.sp_offers.get(slot, []).size():
+			var o = c.sp_offers[slot][i]
+			var orow = UI.panel(Color(1, 1, 1, 0.04), 10, 10, 8, UI.LINE)
+			var oh = UI.hb(10)
+			oh.add_child(_logo(o.brand, 110, 56))
+			var ov = UI.vb(0)
+			ov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ov.add_child(UI.lbl_fill("%s · %s" % [o.brand, o.type], 20, UI.TEXT, "semi"))
+			ov.add_child(UI.lbl_fill("%s a year for %d season%s" % [G.money(o.per_year), o.years, "" if o.years == 1 else "s"], 17, UI.GREEN))
+			if int(o.title) > 0:
+				ov.add_child(UI.lbl_fill("Bonus: %s for the playoffs, %s for the title" % [G.money(o.playoffs), G.money(o.title)], 15, UI.GOLD))
+			oh.add_child(ov)
+			var ii = i
+			oh.add_child(UI.btn("Sign", func():
+				SP.sign_deal(c, slot, ii)
+				UI.close_sheet()
+				UI.toast("Signed", UI.GREEN)
+				refresh(), "primary", "", 46))
+			orow.add_child(oh)
+			v.add_child(orow))
 
 
 func _logo(nm: String, w: float, hh: float) -> Control:
@@ -264,13 +289,18 @@ func _academy():
 		var p = s.players[pid]
 		var id = pid
 		v.add_child(CW.prow(p, func(): CW.open_player(id), ["pot %d" % p.pot]))
+	var young = c.players.map(func(pid): return s.players[pid]).filter(func(p): return G.age(p) <= 23)
+	young.sort_custom(func(a, b): return a.pot > b.pot)
+	v.add_child(UI.sp(0, 6))
+	v.add_child(UI.caps("Young players in the squad (23 and under)", 15, UI.accent))
+	if young.is_empty():
+		v.add_child(UI.lbl("None yet", 17, UI.DIM))
+	for p in young:
+		var yid = p.id
+		v.add_child(CW.prow(p, func(): CW.open_player(yid), ["age %d" % G.age(p), "pot %d" % p.pot]))
 	var rp = pane(340, 6)
 	h.add_child(rp[0])
 	rp[1].add_child(UI.caps("Academy", 15, UI.accent))
 	rp[1].add_child(UI.kv("Level", str(c.fac.academy), UI.TEXT, 18))
-	rp[1].add_child(UI.wrap("A higher level finds more graduates with more potential. You see their true ratings; other franchises only see a range. Once per auction you can use the academy match card: match the winning bid on one of your own graduates and keep him.", 15, UI.MUTED))
-	var young = c.players.map(func(pid): return s.players[pid]).filter(func(p): return G.age(p) <= 21)
-	if not young.is_empty():
-		rp[1].add_child(UI.caps("Young players in the squad", 14, UI.accent))
-		for p in young:
-			rp[1].add_child(CW.prow(p, func(): CW.open_player(p.id), ["pot %d" % p.pot]))
+	rp[1].add_child(UI.kv("Graduates waiting", str(grads.size()), UI.TEXT, 18))
+	rp[1].add_child(UI.wrap("A higher level finds more graduates with more potential. Only you know how high your graduates can go. Once per auction you can use the academy match card: match the winning bid on one of your own graduates and keep him.", 15, UI.MUTED))

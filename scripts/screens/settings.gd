@@ -225,6 +225,11 @@ func _look(row: Control):
 		_put("skin", "night" if i == 0 else "scorebook")
 		UI.main.reskin(), 20, 7))
 	v.add_child(UI.sp(0, 2))
+	_head(v, "Text size")
+	v.add_child(UI.seg(UI.TEXT_SIZES.map(func(x): return x[0]), int(G.settings.get("text", 0)), func(i):
+		_put("text", i)
+		UI.main.reskin(), 20, 7))
+	v.add_child(UI.sp(0, 2))
 	_head(v, "More looks")
 	for k in UI.SKINS:
 		var on = k.id == cur

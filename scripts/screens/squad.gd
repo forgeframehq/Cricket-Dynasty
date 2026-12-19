@@ -9,6 +9,7 @@ const MN = preload("res://scripts/mn.gd")
 var tab := 1           # internal ids: 0 squad, 1 XI, 2 batting plan, 3 bowling plan, 4 medical
 const TABS = [[1, "Playing XI"], [0, "Squad"], [2, "Batting plan"], [3, "Bowling plan"], [4, "Medical"]]
 var sort_k := 0
+var sort_up := false
 var pick_out := -1      # XI player chosen to be replaced
 
 
@@ -45,6 +46,13 @@ func _squad():
 	top.add_child(UI.seg(["Role", "Overall", "Age", "Salary"], sort_k, func(i):
 		sort_k = i
 		refresh(), 15, 4))
+	var od = UI.panel(Color(1, 1, 1, 0.06), 10, 10, 4)
+	od.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	od.add_child(UI.lbl("▲" if sort_up else "▼", 18, UI.TEXT, "xbold"))
+	UI.tap(od, func():
+		sort_up = not sort_up
+		refresh(), true)
+	top.add_child(od)
 	v.add_child(top)
 	v.add_child(CW.ledger_head([["XI", 40, HORIZONTAL_ALIGNMENT_CENTER], ["Fitness", 64, HORIZONTAL_ALIGNMENT_CENTER], ["Salary", 92], ["Years", 56]]))
 	var ps = c.players.map(func(pid): return s.players[pid])
@@ -56,6 +64,8 @@ func _squad():
 		1: ps.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
 		2: ps.sort_custom(func(a, b): return G.age(a) < G.age(b))
 		3: ps.sort_custom(func(a, b): return a.price > b.price)
+	if sort_up:
+		ps.reverse()
 	for p in ps:
 		var inxi = UI.icon("check", 22, UI.GREEN) if p.id in c.get("xi", []) else Control.new()
 		var extra = [[inxi, 40, HORIZONTAL_ALIGNMENT_CENTER], [FITBAR.new().setup(p, 48), 64, HORIZONTAL_ALIGNMENT_CENTER], [G.money(p.price), 92], [str(p.years), 56]]

@@ -6,7 +6,7 @@ const TIPS = {
 		"Continue (top right) moves the calendar on to the next thing that needs you: the auction, a match day or a message.",
 		"The owner sets goals three weeks before the season starts. Meet them and confidence rises. Miss them and it falls; at zero you are sacked.",
 		"The menus on the left hold your squad, plans, staff, scouting, the ground and the finances.",
-		"Every league, franchise and player in Cricket Dynasty is made up."]],
+		"Every league, franchise and player in Cricket Boss 2027 is made up."]],
 	"auction": ["The auction", [
 		"Players come up one at a time. Bid, pass, or let the AI bid for you until the next lot.",
 		"Watch the purse, the squad limits and the overseas count on the right. You need at least 18 players.",
@@ -27,7 +27,7 @@ const TIPS = {
 		"Ratings run from 1 to 20 in four groups. 15 and above is shown in green.",
 		"For players you don't know well you see a range. Your head scout and watching them play narrow it."]],
 	"staff": ["Staff and scouting", [
-		"Coaches make players improve faster in their area, the physio cuts injuries and the head scout narrows rating ranges.",
+		"Coaches make players improve faster in their area, the physio cuts injuries and the head scout sharpens what you know about young players' potential.",
 		"Staff are paid from a separate budget that the owner sets each season; it grows with your reputation.",
 		"Send your scout to a region on the Scouting tab."]],
 	"owner": ["The owner", [

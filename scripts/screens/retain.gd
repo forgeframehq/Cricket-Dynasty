@@ -7,6 +7,8 @@ extends "res://scripts/screens/screen.gd"
 const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 
+var staged := []     # players marked for release, not yet confirmed
+
 
 func build():
 	var s = G.s
@@ -72,12 +74,15 @@ func build():
 			var id = p.id
 			var extra = [G.money(p.price), "%d more yr%s" % [p.years - cut, "" if p.years - cut == 1 else "s"]]
 			if G.can_release():
-				var rel = UI.chip("RELEASE", Color(1, 1, 1, 0.05), UI.MUTED, 13)
-				UI.tap(rel, func(): UI.confirm("Release %s?" % G.pname(p), "He goes into the auction pool and his %s salary comes off your books." % G.money(p.price), "Release", func():
-					var err = G.release(id)
-					if err != "":
-						UI.toast(err, UI.RED)
-					refresh(), true), true)
+				# IPL style: mark players to release, watch the purse, then confirm them all at once
+				var out = id in staged
+				var rel = UI.chip("RELEASE" if out else "KEEP", Color(UI.RED if out else UI.GREEN, 0.16), UI.RED if out else UI.GREEN, 13, 86)
+				UI.tap(rel, func():
+					if id in staged:
+						staged.erase(id)
+					else:
+						staged.append(id)
+					refresh(), true)
 				extra.append(rel)
 			v.add_child(CW.prow(p, func(): CW.open_player(id), extra))
 	var rp = pane(340, 6)
@@ -85,8 +90,28 @@ func build():
 	var r = rp[1]
 	if not lg.auction_done:
 		r.add_child(UI.caps("This year's auction: %s" % G.short_date(G.SN_auction_day()), 15, UI.GOLD))
-		r.add_child(UI.kv("Purse", G.money(c.purse), UI.GREEN, 18))
-		r.add_child(UI.wrap("Releasing a player now adds his salary back to this purse. Re-signing decisions below apply on 15 November.", 14, UI.DIM))
+		staged = staged.filter(func(pid): return pid in c.players)
+		var back = 0
+		for pid in staged:
+			back += int(s.players[pid].price)
+		r.add_child(UI.kv("Purse now", G.money(c.purse), UI.TEXT, 18))
+		if G.can_release():
+			r.add_child(UI.kv("Back from releases", "+" + G.money(back), UI.GREEN if back > 0 else UI.MUTED, 18))
+			r.add_child(UI.kv("Purse at the auction", G.money(c.purse + back), UI.GREEN, 20))
+			r.add_child(UI.kv("Squad after releases", "%d / %d" % [c.players.size() - staged.size(), G.SQUAD_MAX], UI.TEXT, 16))
+			if not staged.is_empty():
+				r.add_child(UI.btn("Release %d player%s" % [staged.size(), "" if staged.size() == 1 else "s"], func():
+					UI.confirm("Release %d player%s?" % [staged.size(), "" if staged.size() == 1 else "s"], "They go into the auction pool and %s comes back to your purse. You can bid for them again at the auction." % G.money(back), "Release", func():
+						for pid in staged.duplicate():
+							var err = G.release(pid)
+							if err != "":
+								UI.toast(err, UI.RED)
+								break
+						staged.clear()
+						refresh(), true), "danger", "", 54))
+			r.add_child(UI.wrap("Tap KEEP to mark a player for release. His salary comes back to the purse and he goes into the auction pool. No releases once the auction starts or during the season.", 14, UI.DIM))
+		else:
+			r.add_child(UI.wrap("Releases are closed now. The window opens after the season and runs until the auction.", 14, UI.DIM))
 		r.add_child(UI.divider())
 	r.add_child(UI.caps("Mega auction next year" if mega else "Next year", 15, UI.GOLD if mega else UI.accent))
 	r.add_child(UI.kv("League purse", G.money(lg.purse), UI.TEXT, 18))

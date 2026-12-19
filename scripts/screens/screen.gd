@@ -56,8 +56,8 @@ func _inset():
 	if chrome and UI.main.dock != null and UI.main.dock.visible:
 		m = 0          # the tab strip on the left already keeps clear of the camera
 	body.offset_left = m
-	# matching margin on the right (less what the frame already keeps there), so the block sits centred
-	body.offset_right = -max(0, m - UI.main.safe.get_theme_constant("margin_right"))
+	# no matching margin on the right any more: the room is used (Sudhi 2026-12-19, less dead space)
+	body.offset_right = 0
 
 
 func _push_title():
@@ -163,6 +163,8 @@ func pane(w := 0.0, sep := 12) -> Array:
 
 
 func panes(sep := 14, pad := 20) -> HBoxContainer:
+	if not chrome:
+		pad = 6        # setup and menu screens: only the safe margin round the edge, the panels fill the rest
 	var h = UI.hb(sep)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(UI.margin(h, pad, 4, pad, 14))

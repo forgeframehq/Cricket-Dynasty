@@ -10,6 +10,7 @@ const AU = preload("res://scripts/auction.gd")
 const ROLES = ["All", "BAT", "WK", "AR", "PACE", "SPIN"]
 var role := 0
 var sort_k := 0
+var sort_up := false      # ▲ smallest first / ▼ biggest first (age: youngest first on ▼)
 var query := ""
 # the filter drawer (Sudhi 2026-12-19: search by rating and attributes)
 var f_ovr := 0                # rating at least (0 = any)
@@ -84,6 +85,14 @@ func build():
 		sort_k = (sort_k + 1) % names.size()
 		refresh(), true)
 	tabs.add_child(sb)
+	# the order: tap to flip between highest first and lowest first (Sudhi 2026-12-19)
+	var od = UI.panel(Color(1, 1, 1, 0.06), 10, 10, 4)
+	od.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	od.add_child(UI.lbl("▲" if sort_up else "▼", 20, UI.TEXT, "xbold"))
+	UI.tap(od, func():
+		sort_up = not sort_up
+		refresh(), true)
+	tabs.add_child(od)
 	var q = UI.input(query, "Search", func(t):
 		query = t
 		_fill())
@@ -352,7 +361,9 @@ func _fill():
 		0: ps.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
 		1: ps.sort_custom(func(a, b): return G.value(a) > G.value(b))
 		2: ps.sort_custom(func(a, b): return G.age(a) < G.age(b))
-		3: ps.sort_custom(func(a, b): return a.pot > b.pot)
+		3: ps.sort_custom(func(a, b): return CW.pot_stars(a).y > CW.pot_stars(b).y)
+	if sort_up:
+		ps.reverse()
 	var lg = G.ul()
 	for p in ps.slice(0, 80):
 		var id = p.id

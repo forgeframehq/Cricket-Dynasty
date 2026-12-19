@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         shape: [small_16x9, phone_16x9, phone_18x9, phone_19x9, iphone_19x9, phone_20x9, phone_20x9_qhd, phone_21x9,
-                fold_cover_23x9, tablet_16x10, tablet_4x3, fold_open_5x4]
+                fold_cover_23x9, tablet_16x10, tablet_4x3, fold_open_5x4, small_16x9_xl, phone_21x9_xl]
     steps:
       - uses: actions/checkout@v4
 
@@ -122,18 +122,18 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/CricketDynasty.apk
+          godot --headless --path . --export-debug "Android" build/CricketBoss.apk
           ls -la build
-          test -s build/CricketDynasty.apk
+          test -s build/CricketBoss.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CricketDynasty-apk
-          path: build/CricketDynasty.apk
+          name: CricketBoss-apk
+          path: build/CricketBoss.apk
 
       - name: Publish to the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "Test build. Download CricketDynasty.apk and install it on your Android device."
-          gh release upload latest build/CricketDynasty.apk --clobber
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "Test build. Download CricketBoss.apk and install it on your Android device."
+          gh release upload latest build/CricketBoss.apk --clobber

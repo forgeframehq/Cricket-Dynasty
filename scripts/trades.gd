@@ -146,7 +146,7 @@ static func make(other: Dictionary, give: Array, want: Array, cash: int):
 			txt += "; %s the other way" % b
 	else:
 		txt = "%s from %s to %s" % [b, me.name, other.name]
-	G.news("Trade: " + txt)
+	G.paper_trade(me, other, want, give)
 	G.msg("Trade done", txt + ("." if cash == 0 else (". %s %s." % [G.money(absi(cash)), "paid" if cash > 0 else "received"])), "squad", null, false)
 	G.fix_selection(me)
 	G.auto_select(other)

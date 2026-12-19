@@ -1,4 +1,4 @@
-# Cricket Dynasty
+# Cricket Boss 2027
 
 A T20 franchise cricket manager for Android by ForgeFrame, built with Godot 4.7 (GDScript, GL Compatibility, landscape, all UI built in code). Every league, franchise, ground and player is made up: no real teams, leagues or players.
 

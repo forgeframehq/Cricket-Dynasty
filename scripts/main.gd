@@ -4,6 +4,7 @@ extends Control
 
 const SN = preload("res://scripts/season.gd")
 const ST = preload("res://scripts/staff.gd")
+const W = preload("res://scripts/world.gd")
 const TIPS = preload("res://scripts/tips.gd")
 const NIGHTBG = preload("res://scripts/widgets/nightbg.gd")
 
@@ -30,6 +31,7 @@ const SCREENS = {
 	"auction": preload("res://scripts/screens/auction.gd"),
 	"retain": preload("res://scripts/screens/retain.gd"),
 	"review": preload("res://scripts/screens/review.gd"),
+	"awards": preload("res://scripts/screens/awards.gd"),
 	"jobs": preload("res://scripts/screens/jobs.gd"),
 	"search": preload("res://scripts/screens/search.gd"),
 	"clubview": preload("res://scripts/screens/clubview.gd"),
@@ -91,6 +93,9 @@ func _ready():
 		return
 	if "--seasontest" in ua:
 		load("res://dev/seasontest.gd").new().run(self)
+		return
+	if "--backtest" in ua:
+		load("res://dev/backtest.gd").new().run(self)
 		return
 	_build()
 	UI.set_lang(str(G.settings.get("lang", "en")))
@@ -637,15 +642,18 @@ func _build_top():
 		bd2.position = Vector2(cb.custom_minimum_size.x - 16, -2)
 		bd2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cw.add_child(bd2)
-	var hh = UI.hb(4)
+	# NEXT and the » "sim ahead" menu are two separate buttons with a clear gap (Sudhi 2026-12-19): the date,
+	# purse and inbox move left into the header's spare room
+	var hh = UI.hb(18)
 	hh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hh.add_child(cw)
 	if st.label == "Continue":
-		var ar = UI.panel(next_col.darkened(0.25), 10, 6, 2)
-		ar.custom_minimum_size = Vector2(40, 54)
-		ar.add_child(UI.center(UI.icon("chevrons-right", 22, nfg)))
+		var ar = UI.panel(Color(next_col, 0.12), 10, 6, 2, Color(next_col, 0.85))
+		ar.custom_minimum_size = Vector2(58, 54)
+		ar.add_child(UI.center(UI.icon("chevrons-right", 26, next_col)))
 		UI.tap(ar, travel_menu, true)
 		hh.add_child(ar)
+	h.add_child(UI.sp(10))
 	h.add_child(hh)
 	# never wider than the screen: drop the least needed parts until the bar fits (FM Mobile keeps one line too)
 	var steps = [
@@ -821,7 +829,7 @@ func _go(mode: String, target := 0):
 		return
 	var s = G.s
 	if s.review != null:
-		root("review")
+		root("review" if s.review.get("aw_seen", false) else "awards")
 		return
 	if s.user.sacked:
 		root("jobs", {"sacked": true})
@@ -863,7 +871,7 @@ func _go(mode: String, target := 0):
 	G.autosave()
 	busy = false
 	if s.review != null:
-		root("review")
+		root("review" if s.review.get("aw_seen", false) else "awards")
 		return
 	if s.user.sacked:
 		root("jobs", {"sacked": true})
@@ -877,12 +885,67 @@ func _go(mode: String, target := 0):
 	elif stack.size() > 0:
 		stack[-1].refresh()
 	_update_chrome()
+	show_papers()
 	if why != "":
 		UI.sfx("message", -8.0)
 		UI.toast("Stopped: %s" % why, UI.AMBER)
 	elif G.unread() > before and s.inbox.size() > 0 and s.inbox[0].id != first_id:
 		UI.sfx("message", -8.0)
 		UI.toast("New message: %s" % s.inbox[0].title, UI.accent)
+
+
+func show_papers():
+	# the front pages queued by big moves: one at a time, newest story last, "Next story" walks the rest
+	var s = G.s
+	if s == null or not s.has("papers") or s.papers.is_empty() or sheet_node != null:
+		return
+	var n = s.papers.pop_front()
+	var left = s.papers.size()
+	UI.sfx("message", -10.0)
+	open_sheet("Front page", func(v):
+		var paper = UI.panel(Color("f4efe3"), 14, 22, 18)
+		var pv = UI.vb(8)
+		var mast = UI.hb(8)
+		mast.add_child(UI.lbl_fill(str(n.paper).to_upper(), 30, Color("1c1c1c"), "xbold"))
+		mast.add_child(UI.lbl(G.fmt_date(int(n.day), true), 17, Color("555555")))
+		pv.add_child(mast)
+		var rule = ColorRect.new()
+		rule.color = Color("1c1c1c")
+		rule.custom_minimum_size = Vector2(0, 3)
+		pv.add_child(rule)
+		pv.add_child(UI.wrap(str(n.head), 30, Color("111111"), "xbold"))
+		var row = UI.hb(14)
+		var art = UI.wrap(str(n.body), 19, Color("2a2a2a"))
+		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(art)
+		var pid = int(n.get("pid", -1))
+		if pid >= 0 and s.players.has(pid):
+			var p = s.players[pid]
+			var card = UI.panel(Color("e6dfcf"), 10, 12, 10)
+			var cv = UI.vb(4)
+			cv.alignment = BoxContainer.ALIGNMENT_CENTER
+			if int(n.get("club", -1)) >= 0:
+				var bc = CenterContainer.new()
+				bc.add_child(UI.badge(s.clubs[int(n.club)], 54))
+				cv.add_child(bc)
+			for t in [[G.pname(p), 20, "bold"], ["%s · %d" % [W.ROLE_NAMES[p.role], G.age(p)], 16, "body"], ["OVR %d" % W.ovr(p), 26, "xbold"]]:
+				var l = UI.lbl(t[0], t[1], Color("222222"), t[2])
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				cv.add_child(l)
+			card.add_child(cv)
+			card.custom_minimum_size = Vector2(170, 0)
+			row.add_child(card)
+		pv.add_child(row)
+		paper.add_child(pv)
+		v.add_child(paper)
+		if left > 0:
+			v.add_child(UI.btn("Next story (%d more)" % left, func():
+				close_sheet()
+				show_papers(), "primary", "", 60))
+		v.add_child(UI.btn("Close", func():
+			s.papers.clear()
+			close_sheet(), "ghost", "", 56))
+	)
 
 
 func travel_menu():

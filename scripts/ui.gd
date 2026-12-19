@@ -549,11 +549,25 @@ func t(text: String) -> String:
 	return text
 
 
+const TEXT_SIZES = [["Normal", 1.0], ["Large", 1.12], ["Extra large", 1.25]]
+const MIN_FONT = 16     # the smallest text anywhere, before the player's text size: it has to read on a phone at arm's length
+
+
+func ts() -> float:
+	# the player's text size (Settings > Text size)
+	return float(TEXT_SIZES[clampi(int(G.settings.get("text", 0)), 0, TEXT_SIZES.size() - 1)][1])
+
+
+func fs(size) -> int:
+	# a font size for this phone: the floor first, then the player's text size
+	return int(round(max(float(size), MIN_FONT) * ts()))
+
+
 func lbl(text, size := 24, color := TEXT, font := "body") -> Label:
 	var l = Label.new()
 	l.text = t(str(text))
 	l.add_theme_font_override("font", fonts[font])
-	l.add_theme_font_size_override("font_size", max(int(size), 14))   # nothing smaller than 14: it has to read on a phone
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -583,11 +597,11 @@ func fit(l: Label, least := 0.72, short := "") -> Label:
 		var want = b
 		var txt = full
 		if w > l.size.x:
-			want = max(max(12, int(b * least)), int(b * l.size.x / w))
+			want = max(max(14, int(b * least)), int(b * l.size.x / w))
 			if short != "" and fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, want).x > l.size.x:
 				txt = short
 				w = fn.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
-				want = b if w <= l.size.x else max(max(12, int(b * least)), int(b * l.size.x / w))
+				want = b if w <= l.size.x else max(max(14, int(b * least)), int(b * l.size.x / w))
 		if l.text != txt:
 			l.text = txt
 		if l.get_theme_font_size("font_size") != want:
@@ -1018,22 +1032,23 @@ func topbar(title: String, back := true, right: Control = null) -> Control:
 		z.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		z.custom_minimum_size = Vector2(0, 4)
 		return z
+	# a compact header bar (Sudhi 2026-12-19: big title rows made the game look small)
 	var h = hb(12)
-	h.custom_minimum_size = Vector2(0, 76)
+	h.custom_minimum_size = Vector2(0, 56)
 	if back:
-		var b = panel(Color(1, 1, 1, 0.06), 18, 14, 14)
+		var b = panel(Color(1, 1, 1, 0.06), 14, 10, 8)
 		b.add_child(icon("chevron-left", 30, TEXT))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tap(b, func(): main.back(), true)
 		h.add_child(b)
-	var l = lbl_fill(title.to_upper(), 40, TEXT, "xbold")
+	var l = lbl_fill(title.to_upper(), 32, TEXT, "xbold")
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(l)
 	if right != null:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(right)
-	return margin(h, 24, 10, 24, 10)
+	return margin(h, 6, 2, 6, 4)
 
 
 func toast(text: String, color := TEXT):

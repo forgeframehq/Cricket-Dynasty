@@ -339,6 +339,7 @@ static func close_lot():
 		s.pool.erase(pid)
 		a.sold.append([pid, c.id, a.price])
 		a.log.push_front("%s sold to %s for %s" % [G.pname(p), c.short, G.money(a.price)])
+		G.paper_sale(p, c, a.price, a.lg)
 		if c.id == s.user.club:
 			G.msg("Signed at the auction: %s" % G.pfull(p), "%s joins %s for %s a season (%d year%s)." % [G.pfull(p), c.name, G.money(a.price), p.years, "" if p.years == 1 else "s"], "squad", pid)
 	else:

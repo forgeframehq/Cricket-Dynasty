@@ -12,6 +12,7 @@ func run(main):
 		if a.begins_with("seeds="): seeds = int(a.substr(6))
 	var fails = 0
 	var all_prices = {}
+	var prange = {}      # league -> [min purse, max purse, min headroom after filling to 25 (league crores), teams, teams with a star buy]
 	for sd in seeds:
 		var r = RandomNumberGenerator.new()
 		r.seed = 100 + sd * 7
@@ -28,6 +29,15 @@ func run(main):
 				var purse0 = {}
 				for cid in lg.clubs:
 					purse0[cid] = s.clubs[cid].purse
+				var u = lg.purse / 125.0
+				if not prange.has(lg.short):
+					prange[lg.short] = [1e18, 0, 1e9, 0, 0, lg]
+				var pr = prange[lg.short]
+				for cid in lg.clubs:
+					var c0 = s.clubs[cid]
+					pr[0] = min(pr[0], c0.purse)
+					pr[1] = max(pr[1], c0.purse)
+					pr[2] = min(pr[2], (c0.purse - max(0, G.SQUAD_MAX - c0.players.size()) * u) / u)
 				AU.sim_rest(true)
 				AU.finish()
 				var prices = a.sold.map(func(e): return e[2])
@@ -36,6 +46,10 @@ func run(main):
 				if not all_prices.has(lg.short):
 					all_prices[lg.short] = []
 				all_prices[lg.short].append_array(prices)
+				for cid in lg.clubs:
+					pr[3] += 1
+					if a.sold.any(func(e): return e[1] == cid and e[2] >= 8.0 * u):
+						pr[4] += 1
 				for cid in lg.clubs:
 					var c = s.clubs[cid]
 					if c.players.size() < G.SQUAD_MIN or c.purse < 0:
@@ -59,5 +73,8 @@ func run(main):
 		var under = p.filter(func(x): return x <= two_cr).size() if two_cr > 0 else 0
 		print("AUCTION %s: %d sold over %d seeds, top %s, 10th %s, median %s%s" % [k, p.size(), seeds, G.money(p[0]), G.money(p[min(9, p.size() - 1)]), G.money(p[p.size() / 2]),
 			("  under 2 Cr %d%%" % int(100.0 * under / p.size())) if two_cr > 0 else ""])
+	for k in prange:
+		var pr = prange[k]
+		print("PURSES %s: %s to %s before the auction; least left for a star after a full squad %.1f league-Cr; %d of %d teams bought a player at 8+ league-Cr" % [k, G.money(pr[0]), G.money(pr[1]), pr[2], pr[4], pr[3]])
 	print("AUCTION FAILS: %d" % fails)
 	main.get_tree().quit()

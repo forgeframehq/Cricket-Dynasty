@@ -154,7 +154,7 @@ static func season_start(lg: Dictionary):
 		var c = s.clubs[cid]
 		if not c.has("staff"):
 			c["staff"] = {}
-		c["staff_budget"] = budget(c)
+		c["staff_budget"] = budget(c) + int(c.get("staff_extra", 0))
 		if c.id == s.user.club and not s.user.sacked:
 			continue
 		fill(c)

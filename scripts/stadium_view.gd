@@ -1,6 +1,6 @@
 extends Control
-# A franchise's ground, drawn whole (never cropped): a dimmed, zoomed copy fills the box behind it, the picture sits
-# on top at its own shape, with an optional caption. Building work shows the next level faintly through hazard
+# A franchise's ground, covering its box at its own shape (never stretched, no filler strips: Sudhi 2026-12-19),
+# cropped round the ground in the middle, with an optional caption. Building work shows the next level faintly through hazard
 # tape; a finished upgrade can wipe from the old level to the new one.
 
 var tex: Texture2D
@@ -14,12 +14,16 @@ var fill := false              # true: cover the whole box (backgrounds), false:
 var wipe := 1.0                # 0..1 progress of the upgrade wipe
 var building := ""             # text on the hazard tape, empty = no building work
 var follow: Control = null     # as a screen backdrop: shown only while that screen is
+var aspect := 0.0              # > 0: the box keeps this height-to-width shape (so little of the picture is cropped)
 
 
 func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	resized.connect(queue_redraw)
+	resized.connect(func():
+		if aspect > 0 and absf(custom_minimum_size.y - size.x * aspect) > 2:
+			custom_minimum_size.y = size.x * aspect
+		queue_redraw())
 	set_process(follow != null)
 
 
@@ -47,9 +51,7 @@ func _rect_for(t: Texture2D, cover: bool) -> Rect2:
 func _draw():
 	if tex == null or size.x < 4 or size.y < 4:
 		return
-	# backdrop: the same ground, covering the box and dimmed, so the box never shows bare bars
-	draw_texture_rect(tex, _rect_for(tex, true), false, Color(0.38, 0.38, 0.42) if not fill else Color.WHITE)
-	var r = _rect_for(tex, fill)
+	var r = _rect_for(tex, true)
 	if from_tex != null and wipe < 1.0:
 		draw_texture_rect(from_tex, r, false)
 		# the new level sweeps in from the left behind a soft light edge

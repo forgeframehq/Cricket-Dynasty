@@ -546,7 +546,7 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 	var fatigue = 0.0
 	S -= _tired(bat)
 	B -= _tired(bwl)
-	var d = (S - B) / 20.0
+	var d = (S - B) / 24.0      # backtest 2026-12-19: /20 made favourites win too often
 	var x = float(intent) - 2.0
 	var tb = teams[inn.bat]
 	var tgt = str(tb.bat.get("target", "")) if tb.user else ""
@@ -563,7 +563,7 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 	pr[2] *= exp(0.08 * d) * (0.6 + a.rn / 140.0)
 	pr[4] *= exp(0.22 * d + 0.15 * x) * (0.75 + pw * 0.25)
 	pr[5] *= exp(0.27 * d + 0.30 * x) * (0.35 + pw * 0.65)
-	pr[6] *= exp(-0.30 * d + 0.15 * x)
+	pr[6] *= exp(-0.26 * d + 0.15 * x)
 	if intent == 0:
 		pr[6] *= 0.75
 		pr[0] *= 1.25

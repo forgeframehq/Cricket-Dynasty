@@ -70,6 +70,9 @@ static func induct(p: Dictionary):
 		why = "%d runs" % c.r
 	elif c.wk >= HOF_WKTS:
 		why = "%d wickets" % c.wk
+	var mvps = p.get("honours", []).filter(func(x): return "MVP" in str(x) or "Most Valuable" in str(x)).size()
+	if why == "" and mvps >= 2:
+		why = "%d MVP awards" % mvps
 	if why == "":
 		return
 	var hof = s.get("hof", [])

@@ -90,6 +90,9 @@ func _check_label(l: Label, vp: Rect2, hole: Rect2, out: Array):
 	if r.size.x < 2 or r.size.y < 2:
 		return
 	var name = l.text.replace("\n", " ").substr(0, 40)
+	if l.get_theme_font_size("font_size") < 14:
+		out.append("text too small (%d px): \"%s\"" % [l.get_theme_font_size("font_size"), name])
+		return
 	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
 		var fn = l.get_theme_font("font")
 		var fs = l.get_theme_font_size("font_size")
@@ -174,6 +177,10 @@ func run(m):
 			out_dir = a.substr(4)
 		if a.begins_with("stop="):
 			stop_at = a.substr(5)
+		if a.begins_with("text="):
+			# the player's text size (0 normal, 1 large, 2 extra large): the fit check runs the biggest too
+			G.settings["text"] = int(a.substr(5))
+			main.reskin()
 	await snap("menu", 0.6)
 	UI.close_sheet()
 	main.open("howto")
@@ -208,6 +215,10 @@ func run(m):
 		nc._rebuild()
 		nc.refresh()
 	await snap("new_custom")
+	nc.own_edit = true
+	nc.refresh()
+	await snap("new_own")
+	nc.own_edit = false
 	nc.step = 4
 	nc.refresh()
 	nc.club_i = nc.world.leagues[nc.lg_i].clubs[3]
@@ -394,6 +405,19 @@ func run(m):
 	main.add_child(dl)
 	await snap("dls")
 	dl.queue_free()
+	# a front page and the awards night
+	var big = G.uc().players[0]
+	G.paper_sale(G.s.players[big], G.uc(), int(G.ul().purse * 0.14), G.uc().lg)
+	main.show_papers()
+	await snap("paper")
+	UI.close_sheet()
+	var lgu = G.ul()
+	lgu["awards"] = G._awards(lgu)
+	G.s.review = {"year": G.s.year, "finish": 3, "verdict": "", "sacked": false, "awards": [lgu.awards]}
+	main.root("awards")
+	await main.get_tree().create_timer(3.0).timeout
+	await snap("awards")
+	G.s.review = null
 	finish()
 
 

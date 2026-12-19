@@ -211,6 +211,7 @@ func cur_rate() -> float:
 
 
 func money(v) -> String:
+	# the number and its unit never split across two lines (a no-break space)
 	var C = CURRENCIES[cur_code()]
 	var n = float(v) * float(C[1])
 	var sg = ("-" if n < 0 else "") + C[0]
@@ -218,12 +219,12 @@ func money(v) -> String:
 	if C[3]:
 		# lakh (1,00,000) and crore (1,00,00,000), as on Indian cricket broadcasts: ₹2.4 Cr, ₹75 L
 		if n >= 1e9:
-			return "%s%d Cr" % [sg, int(round(n / 1e7))]
+			return "%s%d\u00a0Cr" % [sg, int(round(n / 1e7))]
 		if n >= 1e7:
 			var cr = n / 1e7
-			return "%s%s Cr" % [sg, ("%.2f" % cr).trim_suffix("0").trim_suffix("0").trim_suffix(".") if cr < 10 else ("%.1f" % cr).trim_suffix("0").trim_suffix(".")]
+			return "%s%s\u00a0Cr" % [sg, ("%.2f" % cr).trim_suffix("0").trim_suffix("0").trim_suffix(".") if cr < 10 else ("%.1f" % cr).trim_suffix("0").trim_suffix(".")]
 		if n >= 1e5:
-			return "%s%d L" % [sg, int(round(n / 1e5))]
+			return "%s%d\u00a0L" % [sg, int(round(n / 1e5))]
 		if n >= 1e3:
 			return "%s%dK" % [sg, int(round(n / 1e3))]
 		return "%s%d" % [sg, int(n)]
@@ -245,7 +246,7 @@ func money_range(lo: int, hi: int) -> String:
 	var sym = CURRENCIES[cur_code()][0]
 	var ua = a.trim_prefix(sym)
 	var ub = b.trim_prefix(sym)
-	for u in [" Cr", " L", "M", "K", "B"]:
+	for u in ["\u00a0Cr", "\u00a0L", "M", "K", "B"]:
 		if ua.ends_with(u) and ub.ends_with(u):
 			return "%s%s-%s" % [sym, ua.trim_suffix(u), ub]
 	return "%s-%s" % [a, ub]
@@ -255,13 +256,14 @@ func scout_value(p: Dictionary, lg = null) -> Vector2i:
 	# what your scouts think he is worth: a range that narrows as you get to know him (scouting, head scout)
 	if lg == null:
 		lg = s.leagues[uc().lg]
+	# one estimate now (Sudhi 2026-12-19); how far off it can be still depends on how well your scouts know him
 	var v = float(AU.worth(p, lg))
-	var u = 0.07 + (1.0 - know(p)) * 0.33
-	var h = float(hash(str(p.id) + "val") % 1000) / 1000.0     # where the truth sits inside the range
-	var lo = v * (1.0 - u * 2.0 * h)
-	var hi = lo + v * u * 2.0
+	var u = 0.05 + (1.0 - know(p)) * 0.2
+	var h = float(hash(str(p.id) + "val") % 1000) / 1000.0
+	var e = v * (1.0 + (h - 0.5) * u)
 	var step = 50000.0 if v >= 1000000 else 10000.0
-	return Vector2i(int(max(step, floor(lo / step) * step)), int(ceil(hi / step) * step))
+	var est = int(max(step, round(e / step) * step))
+	return Vector2i(est, est)
 
 
 func value(p: Dictionary, lg = null) -> int:
@@ -296,6 +298,77 @@ func news(text: String):
 	s.news.push_front({"day": s.day, "text": text})
 	if s.news.size() > 50:
 		s.news.resize(50)
+
+
+# Big moves make the papers. All mastheads are made up: they only hint at a country's press, never a real title.
+const PAPERS = {"India": "The Indian Courier", "Pakistan": "Karachi Evening Express", "Australia": "Sydney Daily Post",
+	"England": "London Evening Herald", "West Indies": "Caribbean Chronicle", "South Africa": "Cape Sports Courier",
+	"Bangladesh": "Dhaka Daily Ledger", "USA": "New York Sports Ledger", "Sri Lanka": "Colombo Sports Herald",
+	"New Zealand": "Auckland Sunday Gazette", "UAE": "Desert Evening Herald"}
+
+
+func paper(lgi: int, head: String, body: String, pid := -1, club := -1):
+	# a front page: always in the news feed; it pops up only for the user's own league
+	news(head)
+	var lg = s.leagues[lgi]
+	if lgi != uc().lg:
+		return
+	if not s.has("papers"):
+		s["papers"] = []
+	s.papers.append({"day": s.day, "lg": lgi, "paper": PAPERS.get(str(lg.get("country", "")), "The Sports Courier"),
+		"head": head, "body": body, "pid": pid, "club": club})
+	if s.papers.size() > 8:
+		s.papers.pop_front()
+
+
+func paper_sale(p: Dictionary, c: Dictionary, price: int, lgi: int):
+	# an auction buy that makes the front page: a league record, a marquee price, or the user's own big buy
+	var lg = s.leagues[lgi]
+	var cr = float(lg.purse) / 125.0
+	var rec = int(lg.get("rec_buy", 0))
+	var record = price > rec and price >= cr * 8.0
+	if price > rec:
+		lg["rec_buy"] = price
+		lg["rec_who"] = pfull(p)
+	var mine = c.id == s.user.club and price >= cr * 6.0
+	if not (record or price >= cr * 11.0 or mine):
+		return
+	var what = W.ROLE_NAMES[p.role].to_lower()
+	var head = ""
+	if record:
+		head = "RECORD! %s pay %s for %s" % [c.name, money(price), pfull(p)]
+	elif mine:
+		head = "%s land %s in %s splash" % [c.name, pfull(p), money(price)]
+	else:
+		head = "%s win the race for %s at %s" % [c.name, pfull(p), money(price)]
+	var body = "%s, the %d-year-old %s from %s, sparked a bidding war at the %s auction before %s won him for %s." % [pfull(p), age(p), what, p.nat, lg.short, c.name, money(price)]
+	if record:
+		body += " No one has ever cost more in the league's history."
+		if rec > 0:
+			body += " The old mark was %s." % money(rec)
+	body += " " + ["Fans in %s are already queuing for tickets." % c.get("city", c.name), "Rivals say the price is madness; %s say it wins titles." % c.short, "He will be expected to deliver from the first ball."][rng.randi() % 3]
+	paper(lgi, head, body, p.id, c.id)
+
+
+func paper_trade(a: Dictionary, b: Dictionary, want: Array, give: Array):
+	# a trade makes the papers when a star moves or the user's franchise is in it
+	var best = null
+	for pid in want + give:
+		var p = s.players[pid]
+		if best == null or W.ovr(p) > W.ovr(best):
+			best = p
+	if best == null:
+		return
+	if W.ovr(best) < 74 and a.id != s.user.club and b.id != s.user.club:
+		return
+	var to = a if want.has(best.id) else b
+	var from = b if to == a else a
+	var head = "TRADE: %s moves to %s" % [pfull(best), to.name]
+	var body = "%s have pulled off a mid-season trade, bringing in %s (%s, overall %d) from %s." % [to.name, pfull(best), W.ROLE_NAMES[best.role].to_lower(), W.ovr(best), from.name]
+	if want.size() + give.size() > 1:
+		body += " %d players changed hands in all." % (want.size() + give.size())
+	body += " The move shakes up the race for the playoffs."
+	paper(a.lg, head, body, best.id, to.id)
 
 
 func scrap(title: String, text: String):
@@ -406,6 +479,9 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 		advance_day()
 	s.erase("catchup")
 	_real_retentions(year)
+	for c2 in s.clubs:
+		if not s.leagues[c2.lg].get("auction_done", false):
+			fair_purse(c2, s.leagues[c2.lg])
 	s.inbox = []
 	s.news = []
 	auto_select(c)
@@ -443,9 +519,23 @@ func _real_retentions(year: int):
 				if not pid in s.pool:
 					s.pool.append(pid)
 		c.purse = int(lg.purse * ST.PURSE_LEFT_2027[key] / 125.0 / 10000.0) * 10000
+		fair_purse(c, lg)
 		c.xi = []
 		c.subs = []
 		auto_select(c)
+
+
+const PURSE_MARQUEE = 12.0    # league "crores" (a 125th of the league cap) every franchise keeps for a star
+
+
+func fair_purse(c: Dictionary, lg: Dictionary):
+	# every franchise, top or bottom, must be able to fill its squad AND land a star: at least about a crore for
+	# every open place up to a full 25, plus a marquee sum. The owner tops up whatever the cap leaves short.
+	var unit = lg.purse / 125.0
+	var open = max(0, SQUAD_MAX - c.players.size())
+	var least = int((open + PURSE_MARQUEE) * unit / 10000.0) * 10000
+	if c.purse < least:
+		c.purse = least
 
 
 func conf_log(why: String):
@@ -521,7 +611,7 @@ func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 				more.append(st + [f])
 		sets.append_array(more)
 	var best = null
-	var best_score = -1.0
+	var best_score = -INF
 	for st in sets:
 		var pool = locals + st
 		pool.sort_custom(func(a, b): return _sel_score(a) > _sel_score(b))
@@ -927,6 +1017,87 @@ func _gate(f: Dictionary):
 	f["crowd"] = int(cap * fill)
 
 
+func fin_forecast(c: Dictionary, full := false) -> Dictionary:
+	# the season's expected money, line by line, for the Finances screen before (and while) it comes in;
+	# full: a whole season from scratch (next season's forecast), with mid-table prize money
+	var lg = s.leagues[c.lg]
+	var inc = {}
+	var out = {}
+	var started = (c.fin.income.has("Sponsors") or c.fin.spend.has("Player salaries")) and not full
+	var homes = 0
+	var any = false
+	for f in s.fixtures:
+		if f.lg == lg.id and f.stage == "":
+			any = true
+			if f.h == c.id and not f.played:
+				homes += 1
+	if not any or full:
+		homes = lg.clubs.size() - 1
+	if homes > 0:
+		inc["Gate receipts"] = (0 if full else c.fin.income.get("Gate receipts", 0)) + homes * gate_estimate(c, capacity(c))
+	if full:
+		inc["Prize money (mid-table)"] = int([0, 1, 1.6, 3.2][lg.tier] * 600000)
+	if not started:
+		inc["Broadcast share"] = [0, 2000000, 4500000, 10000000][lg.tier]
+		var sp = 0
+		for slot in c.get("sponsors", {}):
+			sp += int(c.sponsors[slot].per_year)
+		inc["Sponsors"] = sp if sp > 0 else int(SP.season_value(c, lg))
+		var wages = 0
+		for pid in c.players:
+			wages += s.players[pid].price
+		out["Player salaries"] = wages
+		var upkeep = 0
+		for k in c.fac:
+			upkeep += c.fac[k] * c.fac[k] * 40000
+		out["Facilities upkeep"] = upkeep
+		if c.has("staff"):
+			out["Staff wages"] = ST.spend(c)
+	return {"income": inc, "spend": out}
+
+
+func season_net(c: Dictionary) -> int:
+	var fc = fin_forecast(c, true)
+	var n = 0
+	for k in fc.income: n += int(fc.income[k])
+	for k in fc.spend: n -= int(fc.spend[k])
+	return n
+
+
+# ---- the budget (Sudhi 2026-12-19, like FIFA's wage/transfer split): move bank money into the auction purse (or
+# back), and raise the staff budget. The owner decides how far: a money-minded owner allows the least.
+const OWNER_PURSE_ROOM = {"money": 0.05, "youth": 0.10, "win": 0.15}
+
+
+func purse_room(c: Dictionary) -> int:
+	# how much more of the bank may go into the purse this season, on top of what has moved already
+	var lg = s.leagues[c.lg]
+	return int(lg.purse * OWNER_PURSE_ROOM.get(str(c.get("owner", "win")), 0.1))
+
+
+func move_purse(c: Dictionary, amt: int):
+	# amt > 0: bank -> purse; amt < 0: purse -> bank
+	amt = clampi(amt, -c.purse, c.balance)
+	if amt == 0:
+		return
+	c.purse += amt
+	c.balance -= amt
+	c["purse_moved"] = int(c.get("purse_moved", 0)) + amt
+	if amt > 0:
+		_fin(c, "spend", "Into the auction purse", amt)
+	else:
+		_fin(c, "income", "Back from the auction purse", -amt)
+
+
+func staff_room(c: Dictionary) -> int:
+	return int(ST.budget(c) * (0.25 if str(c.get("owner", "win")) == "money" else 0.5))
+
+
+func set_staff_extra(c: Dictionary, extra: int):
+	c["staff_extra"] = clampi(extra, 0, staff_room(c))
+	c["staff_budget"] = ST.budget(c) + int(c.staff_extra)
+
+
 func _fin(c: Dictionary, side: String, k: String, v: int):
 	var d = c.fin[side]
 	d[k] = d.get(k, 0) + v
@@ -1275,6 +1446,15 @@ func _season_start(league: Dictionary):
 		c.balance -= upkeep
 		_fin(c, "spend", "Facilities upkeep", upkeep)
 	ST.season_start(league)
+	# the pre-season pecking order, for Coach of the Year at the awards night
+	var ids = league.clubs.duplicate()
+	var stv = {}
+	for cid in ids:
+		stv[cid] = SN.squad_strength(cid)
+	ids.sort_custom(func(a, b): return stv[a] > stv[b])
+	league["pre_rank"] = {}
+	for i in ids.size():
+		league.pre_rank[ids[i]] = i + 1
 	if not s.user.sacked and league.id == uc().lg:
 		SN.set_goal()
 
@@ -1328,6 +1508,11 @@ func _season_end(league: Dictionary):
 
 
 func _awards(lg: Dictionary) -> Dictionary:
+	var vals = {}
+	var emg = -1
+	var emg_v = -1.0
+	var catcher = -1
+	var best_c = -1
 	var best_bat = -1
 	var best_r = -1
 	var best_bowl = -1
@@ -1349,7 +1534,47 @@ func _awards(lg: Dictionary) -> Dictionary:
 			if v > mvp_v:
 				mvp_v = v
 				mvp = pid
-	return {"lg": lg.id, "bat": best_bat, "runs": best_r, "bowl": best_bowl, "wkts": best_w, "mvp": mvp}
+			vals[pid] = v
+			if age(s.players[pid]) <= 23 and v > emg_v:
+				emg_v = v
+				emg = pid
+			if st.ct > best_c:
+				best_c = st.ct
+				catcher = pid
+	# Coach of the Year: the side that beat its pre-season ranking by the most (the user can win it)
+	var coy = -1
+	var coy_v = -99
+	for cid in lg.clubs:
+		var gain = int(lg.get("pre_rank", {}).get(cid, lg.clubs.size())) - SN.finish(cid)
+		if gain > coy_v or (gain == coy_v and SN.finish(cid) < SN.finish(coy)):
+			coy_v = gain
+			coy = cid
+	# Team of the Season: four batters, a keeper, two all-rounders and four bowlers, by season value
+	var ranked = vals.keys()
+	ranked.sort_custom(func(a, b): return vals[a] > vals[b])
+	var need = {"BAT": 4, "WK": 1, "AR": 2, "BOWL": 4}
+	var tos = []
+	for pid in ranked:
+		var rl = s.players[pid].role
+		if need.get(rl, 0) > 0:
+			need[rl] -= 1
+			tos.append(pid)
+	for pid in ranked:
+		if tos.size() >= 11:
+			break
+		if not pid in tos:
+			tos.append(pid)
+	var out = {"lg": lg.id, "year": s.year, "bat": best_bat, "runs": best_r, "bowl": best_bowl, "wkts": best_w, "mvp": mvp,
+		"emerging": emg, "catches": best_c, "catcher": catcher, "coach": coy, "coach_gain": coy_v, "team": tos}
+	# honours stay with the players (player screen, hall of fame)
+	for it in [["bat", "Golden Bat"], ["bowl", "Golden Ball"], ["mvp", "Most Valuable Player"], ["emerging", "Emerging Player"], ["catcher", "Safest Hands"]]:
+		var pid2 = int(out[it[0]])
+		if pid2 >= 0:
+			var p = s.players[pid2]
+			if not p.has("honours"):
+				p["honours"] = []
+			p.honours.append("%d %s (%s)" % [s.year, it[1], lg.short])
+	return out
 
 
 func _develop(k: float):
@@ -1431,6 +1656,7 @@ func _new_year():
 	for c in s.clubs:
 		c["bal_jan"] = c.balance
 		c.fin = {"income": {}, "spend": {}}
+		c["purse_moved"] = 0
 	for lg in s.leagues:
 		lg.auction_done = false
 	var u = s.user
@@ -1511,6 +1737,7 @@ func _new_year():
 		for pid in c.players:
 			spent += s.players[pid].price
 		c.purse = max(lg.purse - spent, int(lg.purse * 0.1))
+		fair_purse(c, lg)
 		if c.id == u.club and owned("wheeler"):
 			c.purse += int(lg.purse * WHEELER / 10000.0) * 10000     # the Wheeler Dealer extra
 	if mega:
@@ -1622,9 +1849,11 @@ func capacity(c: Dictionary) -> int:
 
 
 func upgrade_cost(c: Dictionary, key: String) -> int:
+	# priced to the league's money (Sudhi 2026-12-19: the top stadium level should be in reach after 2-4 good
+	# seasons, in every league)
 	var l = c.fac[key]
-	var base = 6000000 if key == "stadium" else 1500000
-	return int(base * l * (0.6 + l * 0.4))
+	var base = (1000000 if key == "stadium" else 450000) * W.league_factor(s.leagues[c.lg])
+	return int(base * l * (0.6 + l * 0.4) / 10000.0) * 10000
 
 
 func upgrade_days(c: Dictionary, key: String) -> int:

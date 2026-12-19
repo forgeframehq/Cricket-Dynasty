@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fit check: the screenshot walk at the common phone and tablet shapes, every screen audited. A shape fails on any
-# text cut off or shortened with "…", any box pushed past the screen or its panel, anything in the 3% band along the
+# text cut off or smaller than 14 px or shortened with "…", any box pushed past the screen or its panel, anything in the 3% band along the
 # edges (rounded corners, curved glass) or under the camera, or any script error. Exit code 1 if anything fails.
 #   dev/layout_check.sh [shape names...]     (no names: all shapes, 3 at a time)
 # Env: GODOT (binary), JOBS (parallel walks), OUT (results folder)
@@ -21,12 +21,14 @@ fold_cover_23x9 2316 904 notch=70
 tablet_16x10    1920 1200
 tablet_4x3      2048 1536
 fold_open_5x4   2208 1768
+small_16x9_xl   1280 720 text=2
+phone_21x9_xl   2520 1080 notch=100 text=2
 "
 want="$*"
 mkdir -p $OUT
 run_one() {
   local name=$1 w=$2 h=$3 extra=$4
-  [ "$extra" = "-" ] && extra=""
+  extra="${extra#-}"
   rm -rf $OUT/$name; mkdir -p $OUT/$name
   timeout 2400 xvfb-run -a -s "-screen 0 ${w}x${h}x24" $GODOT --path . --audio-driver Dummy --rendering-driver opengl3 \
     --resolution ${w}x${h} -- --shots out=$OUT/$name $extra > $OUT/$name.log 2>&1
@@ -40,7 +42,7 @@ echo "$SHAPES" | while read name w h extra; do
   [ -z "$name" ] && continue
   if [ -n "$want" ] && ! [[ " $want " == *" $name "* ]]; then continue; fi
   echo "$name $w $h ${extra:--}"
-done | xargs -P $JOBS -L 1 bash -c 'run_one "$0" "$1" "$2" "$3"'
+done | xargs -P $JOBS -L 1 bash -c 'run_one "$0" "$1" "$2" "$3 $4"'
 fail=0
 for f in $OUT/*.summary; do
   grep -q ": 0 layout problems, 0 script errors" $f || fail=1

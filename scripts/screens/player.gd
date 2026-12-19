@@ -69,8 +69,8 @@ func _card(h: HBoxContainer, p: Dictionary):
 	nb.add_child(nh)
 	v.add_child(nb)
 	var info = "%s  ·  Age %d" % [p.nat, G.age(p)]
-	if CW.known(p) and G.age(p) <= 27:
-		info += "  ·  Potential %d" % p.pot
+	if G.age(p) <= 27:
+		info += "  ·  Potential %s" % CW.pot_text(p)
 	if p.club < 0:
 		info += "  ·  " + ("Retired" if p.get("retired", false) else "Unsigned")
 	v.add_child(UI.lbl(info.to_upper(), 17, UI.MUTED, "xbold"))
@@ -126,8 +126,8 @@ func _card(h: HBoxContainer, p: Dictionary):
 		cv.add_child(UI.bar(it[1] / 100.0, UI.cond_color(it[1]), 10))
 		cr.add_child(cv)
 	v.add_child(cr)
-	if not CW.known(p):
-		v.add_child(UI.wrap("Ratings are a scout's estimate. Send your head scout to %s to learn more." % ST.region_of(p.nat), 14, UI.MUTED))
+	if G.age(p) <= 27 and G.know(p) < 0.999:
+		v.add_child(UI.wrap("Potential is your scouts' estimate. Send your head scout to %s to sharpen it." % ST.region_of(p.nat), 14, UI.MUTED))
 	# actions
 	var c2 = G.uc()
 	if p.club == c2.id and G.can_release():
@@ -280,6 +280,11 @@ func _stats(h: HBoxContainer, p: Dictionary):
 		r2.add_child(UI.trow([str(y), str(st.m), str(st.r), str(st.hs), avg, sr, str(st["50"] + st["100"])], bw))
 	if years.is_empty():
 		r2.add_child(UI.lbl("No matches yet", 18, UI.MUTED, "semi"))
+	if not p.get("honours", []).is_empty():
+		r2.add_child(UI.sp(0, 8))
+		r2.add_child(MN.tag("Honours", UI.GOLD, 18))
+		for hn in p.honours.slice(-8):
+			r2.add_child(UI.wrap("★ " + str(hn), 17, UI.TEXT))
 	if p.style != "":
 		var bp = [null, r2]       # batting and bowling one above the other: side by side they ran past the edge
 		r2.add_child(UI.sp(0, 10))

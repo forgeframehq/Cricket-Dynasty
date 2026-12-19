@@ -13,9 +13,16 @@ const BRANDS = [["Novajet", "Airline"], ["Veltra", "Sportswear"], ["Aurum Bank",
 	["Atlas Freight", "Logistics"], ["Emberly", "Tea"], ["Northgate", "Investments"], ["Vanta", "Sportswear"],
 	["Kairos", "Watches"], ["Crestline", "Insurance"]]
 const KIT_BRANDS = ["Veltra", "Fusionx", "Vanta", "Kairos"]
-const SLOTS = ["shirt", "back", "naming", "kit"]
-const SLOT_NAMES = {"shirt": "Shirt front", "back": "Shirt back", "naming": "Stadium naming rights", "kit": "Kit partner"}
-const SLOT_SHARE = {"shirt": 0.42, "back": 0.14, "naming": 0.26, "kit": 0.18}
+# seven boxes like a real T20 franchise (Sudhi 2026-12-19); naming rights only once the stadium is level 4 or more
+const SLOTS = ["shirt", "back", "sleeve", "helmet", "boards", "naming", "kit"]
+const SLOT_NAMES = {"shirt": "Shirt front", "back": "Shirt back", "sleeve": "Sleeve", "helmet": "Helmet and cap",
+	"boards": "Stadium boards", "naming": "Stadium naming rights", "kit": "Kit partner"}
+const SLOT_SHARE = {"shirt": 0.30, "back": 0.10, "sleeve": 0.07, "helmet": 0.09, "boards": 0.10, "naming": 0.20, "kit": 0.14}
+const NAMING_LEVEL = 4
+
+
+static func slots_for(c: Dictionary) -> Array:
+	return SLOTS.filter(func(sl): return sl != "naming" or int(c.get("fac", {}).get("stadium", 1)) >= NAMING_LEVEL)
 const TYPES = [["Guaranteed", 1.0, 0.0, 3], ["Balanced", 0.75, 0.6, 2], ["Win bonus", 0.45, 1.6, 1]]
 
 
@@ -64,7 +71,7 @@ static func refresh_offers(c: Dictionary, lg: Dictionary):
 		c["sponsors"] = {}
 	if not c.has("sp_offers"):
 		c["sp_offers"] = {}
-	for slot in SLOTS:
+	for slot in slots_for(c):
 		if not c.sponsors.has(slot) and not c.sp_offers.has(slot):
 			c.sp_offers[slot] = offers(c, lg, slot, int(G.s.year) * 131 + c.id * 17 + slot.hash())
 
@@ -77,14 +84,14 @@ static func sign_deal(c: Dictionary, slot: String, i: int):
 
 
 static func open_slots(c: Dictionary) -> Array:
-	return SLOTS.filter(func(sl): return not c.get("sponsors", {}).has(sl))
+	return slots_for(c).filter(func(sl): return not c.get("sponsors", {}).has(sl))
 
 
 static func season_pay(c: Dictionary, lg: Dictionary) -> int:
 	# the start of the season: unsigned slots get the safest offer (the board signs it), then every deal pays its year
 	refresh_offers(c, lg)
 	var signed = []
-	for slot in SLOTS:
+	for slot in slots_for(c):
 		if not c.sponsors.has(slot) and c.sp_offers.has(slot) and not c.sp_offers[slot].is_empty():
 			sign_deal(c, slot, 0)
 			signed.append("%s (%s)" % [c.sponsors[slot].brand, SLOT_NAMES[slot].to_lower()])

@@ -397,6 +397,7 @@ func _sell():
 	calls = 0
 	AU.next_lot()
 	refresh()
+	UI.main.show_papers()
 
 
 func _start_ticks():

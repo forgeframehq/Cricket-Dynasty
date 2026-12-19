@@ -55,13 +55,16 @@ func build():
 	holder.add_child(v)
 	var t = UI.vb(-30)
 	# the logo sits on the night painting in every skin: light letters with a soft shadow
-	for w in [["CRICKET", Color("f4f1ea")], ["DYNASTY", UI.GOLD]]:
+	# CRICKET over BOSS 2027 (the game's name from 2026-12-19)
+	var row2 = UI.hb(22)
+	for w in [["CRICKET", Color("f4f1ea"), t], ["BOSS", UI.GOLD, row2], ["2027", Color("f4f1ea"), row2]]:
 		var ll = UI.lbl(w[0], 84, w[1], "xbold")
 		ll.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 		ll.add_theme_constant_override("shadow_offset_x", 0)
 		ll.add_theme_constant_override("shadow_offset_y", 4)
 		ll.add_theme_constant_override("shadow_outline_size", 10)
-		t.add_child(ll)
+		w[2].add_child(ll)
+	t.add_child(row2)
 	v.add_child(t)
 	var tg = UI.caps("T20 franchise manager", 22, Color(0.85, 0.87, 0.92))
 	v.add_child(tg)

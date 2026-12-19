@@ -26,6 +26,10 @@ var lg_i := 0
 var club_i := -1
 var year := 2027
 var swaps := {}   # classic franchise key -> id of the club it replaces (the "Customise league" step)
+# your own franchise (Sudhi 2026-12-19): replaces one team, starts weak like a classic side
+var own := {"place": "", "nick": "", "code": "", "c1": "1d4ed8", "c2": "f59e0b", "shape": 0, "emb": 3, "ground": "", "cid": -1}
+var own_edit := false
+const OWN_COLS = ["1d4ed8", "0ea5e9", "14b8a6", "16a34a", "84cc16", "eab308", "f59e0b", "ea580c", "dc2626", "be185d", "9333ea", "4c1d95", "0f172a", "64748b", "f8fafc", "7c2d12"]
 # the head coach (Sudhi, 2026-12-19: an FM-style profile, so you can create a coach you like)
 var fn := ""
 var ln := ""
@@ -83,6 +87,20 @@ func _rebuild():
 		var r2 = RandomNumberGenerator.new()
 		r2.seed = seed_v + k.hash()
 		W.revive(world, swaps[k], F, r2, year)
+	if int(own.cid) >= 0 and own.place.strip_edges() != "" and own.nick.strip_edges() != "":
+		var r3 = RandomNumberGenerator.new()
+		r3.seed = seed_v + 77
+		var code = own.code.strip_edges().to_upper()
+		if code.length() < 2:
+			code = (own.place.strip_edges().left(2) + own.nick.strip_edges().left(1)).to_upper()
+		var F2 = {"key": code, "place": own.place.strip_edges(), "nick": own.nick.strip_edges(), "city": own.place.strip_edges(),
+			"c1": "#" + own.c1, "c2": "#" + own.c2, "founded": year, "was": "your own franchise", "pre": 62, "str": 74}
+		W.revive(world, int(own.cid), F2, r3, year)
+		var c = world.clubs[int(own.cid)]
+		c["crest"] = [int(own.shape), int(own.emb), 0]
+		c["own"] = true
+		if own.ground.strip_edges() != "":
+			c.ground = own.ground.strip_edges()
 
 
 func _classic(k: String) -> Dictionary:
@@ -167,16 +185,8 @@ func _you(h: HBoxContainer):
 	var lv = _box(0, 8)
 	h.add_child(lv[0])
 	var v = lv[1]
+	# names only: the face picker is gone (Sudhi 2026-12-19)
 	var top = UI.hb(14)
-	var fw = FACE.new()
-	fw.custom_minimum_size = Vector2(118, 118)
-	fw.setup(face)
-	var fb = UI.vb(4)
-	fb.add_child(fw)
-	var look = UI.chip("CHANGE LOOK", Color(1, 1, 1, 0.06), UI.TEXT, 14)
-	UI.tap(look, _look_sheet, true)
-	fb.add_child(look)
-	top.add_child(fb)
 	var nv = UI.vb(6)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nv.add_child(UI.caps("Head coach", 16, UI.accent))
@@ -596,22 +606,36 @@ func _leagues(h: HBoxContainer):
 	v.add_child(UI.kv("Overseas", "%d in the XI, %d in the squad" % [L.overseas_xi, L.overseas_squad], UI.TEXT, 17))
 	if not L.champions.is_empty():
 		var ch = L.champions[-1]
+		# the champions by name: nobody knows the crests yet (Sudhi 2026-12-19)
 		var cr = UI.hb(8)
-		cr.add_child(UI.lbl("Champions %d" % ch[0], 16, UI.MUTED))
-		cr.add_child(UI.sp())
+		cr.add_child(UI.lbl("Champions %d" % ch[0], 17, UI.MUTED))
 		cr.add_child(UI.badge(world.clubs[ch[1]], 28))
-		cr.add_child(UI.fit(UI.lbl(world.clubs[ch[1]].name, 17, UI.GOLD, "semi"), 0.6))
+		var cn = UI.lbl(world.clubs[ch[1]].name, 18, UI.GOLD, "semi")
+		cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cr.add_child(UI.fit(cn, 0.7))
 		v.add_child(cr)
+	# the franchises, each crest with its name
 	var cg = GridContainer.new()
-	cg.columns = 5
-	cg.add_theme_constant_override("h_separation", 6)
-	cg.add_theme_constant_override("v_separation", 6)
+	cg.columns = 2
+	cg.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cg.add_theme_constant_override("h_separation", 14)
+	cg.add_theme_constant_override("v_separation", 2)
 	for cid in L.clubs:
-		cg.add_child(UI.badge(world.clubs[cid], 38))
-	var gc = CenterContainer.new()
-	gc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gc.add_child(cg)
-	v.add_child(gc)
+		var cc = world.clubs[cid]
+		var rr = UI.hb(6)
+		rr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rr.add_child(UI.badge(cc, 26))
+		var nl = UI.lbl(cc.name, 16, UI.TEXT)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rr.add_child(UI.fit(nl, 0.7, cc.nick))
+		cg.add_child(rr)
+	v.add_child(cg)
+	var cus = UI.btn("Customise league teams", func():
+		_pick_league()
+		step = S_CUS
+		refresh(), "secondary", "settings", 46)
+	v.add_child(cus)
 	v.add_child(UI.btn("Choose this league", func():
 		var other = false
 		for k in swaps:
@@ -621,8 +645,23 @@ func _leagues(h: HBoxContainer):
 			swaps = {}
 			_rebuild()
 		club_i = -1
-		step = S_CUS
+		step = S_CLUB
 		refresh(), "primary", "chevron-right", 52))
+
+
+func _pick_league():
+	# moving to another league drops the customising done for the last one
+	var other = false
+	for k in swaps:
+		if int(world.clubs[swaps[k]].lg) != lg_i:
+			other = true
+	if int(own.cid) >= 0 and int(world.clubs[int(own.cid)].lg) != lg_i:
+		own.cid = -1
+		other = true
+	if other:
+		swaps = {}
+		_rebuild()
+	club_i = -1
 
 
 func _clubs(h: HBoxContainer):
@@ -707,6 +746,8 @@ func _clubs(h: HBoxContainer):
 	var purse_left = max(L.purse - spent, int(L.purse * 0.1))
 	if not ret.is_empty():
 		purse_left = int(L.purse * W.STARS.PURSE_LEFT_2027[c.key] / 125.0)
+	# the owner's top-up: every side can fill its squad and still buy a star (G.fair_purse)
+	purse_left = max(purse_left, int((max(0, G.SQUAD_MAX - core.size()) + G.PURSE_MARQUEE) * L.purse / 125.0))
 	# facts in one row of tiles
 	var facts = UI.hb(8)
 	for f in [["Retained" if not ret.is_empty() else "Players", "%d" % core.size(), UI.TEXT], ["Auction purse", G_money(purse_left), UI.GREEN],
@@ -739,6 +780,7 @@ func _clubs(h: HBoxContainer):
 	var sp = Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(sp)
+	d.add_child(UI.caps("Team nickname (tap to change)", 14, UI.MUTED))
 	var row2 = UI.hb(10)
 	var nm2 = UI.input(c.nick, "Nickname", func(t):
 		var tt = t.strip_edges()
@@ -753,11 +795,15 @@ func _clubs(h: HBoxContainer):
 	if _locked(ids, club_i):
 		d.add_child(UI.wrap("The owner wants a stronger coaching record for this job: %s. Raise your badge or playing past, or start somewhere smaller and earn the call." % ["Level 3 with a domestic playing career, or better", "Level 2 with a domestic playing career, or better", "Level 1 with a domestic playing career, or better"][ids.find(club_i)], 15, UI.AMBER))
 		return
-	d.add_child(UI.btn("Take the job", _start, "gold", "check"))
+	d.add_child(UI.btn("Continue", _start, "gold", "chevron-right"))
 
 
 func _custom(h: HBoxContainer):
-	# optional: bring back classic franchises of this league, each one taking the place of a current team
+	# optional: bring back classic franchises of this league, each one taking the place of a current team, or make
+	# your own franchise
+	if own_edit:
+		_own_editor(h)
+		return
 	var L = world.leagues[lg_i]
 	var cl = NM.CLASSICS.get(L.short, [])
 	var taken = {}
@@ -839,6 +885,27 @@ func _custom(h: HBoxContainer):
 		row.add_child(ob)
 		v.add_child(row)
 		grid.add_child(p)
+	# your own franchise: a card like the classics
+	var ob2 = _box(0, 6)
+	if int(own.cid) >= 0:
+		ob2[0].get_theme_stylebox("panel").border_color = Color(UI.GOLD, 0.9)
+		ob2[0].get_theme_stylebox("panel").set_border_width_all(2)
+	var ot = UI.hb(12)
+	ot.add_child(UI.badge(_own_preview(), 56))
+	var otv = UI.vb(-2)
+	otv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	otv.add_child(UI.fit(UI.lbl("%s %s" % [own.place, own.nick] if own.place != "" else "Create your own franchise", 22, UI.TEXT, "xbold"), 0.6))
+	otv.add_child(UI.lbl_fill(("Replaces %s" % world.clubs[int(own.cid)].get("was_name", world.clubs[int(own.cid)].name)) if int(own.cid) >= 0 else "Name, colours, crest and home ground", 15, UI.MUTED))
+	ot.add_child(otv)
+	ob2[1].add_child(ot)
+	ob2[1].add_child(UI.wrap("Starts weak like a classic side: a squad from the released pool and a full purse.", 15, UI.DIM))
+	var g3 = Control.new()
+	g3.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ob2[1].add_child(g3)
+	ob2[1].add_child(UI.btn("Edit" if int(own.cid) >= 0 else "Create", func():
+		own_edit = true
+		refresh(), "secondary", "", 46))
+	grid.add_child(ob2[0])
 	if cl.is_empty():
 		outer.add_child(UI.wrap("This league has no classic franchises.", 18, UI.MUTED))
 	var foot = UI.hb(10)
@@ -848,17 +915,146 @@ func _custom(h: HBoxContainer):
 	var gap2 = Control.new()
 	gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap2)
-	if not swaps.is_empty():
+	if not swaps.is_empty() or int(own.cid) >= 0:
 		foot.add_child(UI.btn("Standard league", func():
 			swaps = {}
+			own.cid = -1
 			club_i = -1
 			_rebuild()
 			refresh(), "secondary", "", 52))
-	foot.add_child(UI.btn("Next: pick your franchise" if not swaps.is_empty() else "Skip", func():
+	foot.add_child(UI.btn("Next: pick your franchise", func():
 		step = S_CLUB
 		refresh(), "primary", "chevron-right", 52))
 	outer.add_child(foot)
 	h.add_child(outer)
+
+
+func _own_preview() -> Dictionary:
+	return {"name": "%s %s" % [own.place, own.nick], "short": "OWN", "c1": "#" + own.c1, "c2": "#" + own.c2,
+		"crest": [int(own.shape), int(own.emb), 0]}
+
+
+func _own_editor(h: HBoxContainer):
+	# make your own franchise: name, code, colours, crest, home ground, and the team it replaces
+	var L = world.leagues[lg_i]
+	var lb = _box(0, 8)
+	h.add_child(lb[0])
+	var v = lb[1]
+	v.add_child(UI.caps("Your franchise", 16, UI.accent))
+	v.add_child(UI.caps("City or region", 14, UI.MUTED))
+	v.add_child(_small_input(own.place, "e.g. Kochi", func(t): own.place = t))
+	v.add_child(UI.caps("Nickname", 14, UI.MUTED))
+	v.add_child(_small_input(own.nick, "e.g. Tuskers", func(t): own.nick = t))
+	var r2 = UI.hb(10)
+	var cv = UI.vb(4)
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cv.add_child(UI.caps("Short code (3 letters)", 14, UI.MUTED))
+	var ci = _small_input(own.code, "e.g. KTK", func(t): own.code = t.to_upper())
+	ci.max_length = 3
+	cv.add_child(ci)
+	r2.add_child(cv)
+	var gv = UI.vb(4)
+	gv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gv.size_flags_stretch_ratio = 2.0
+	gv.add_child(UI.caps("Home ground", 14, UI.MUTED))
+	gv.add_child(_small_input(own.ground, "e.g. Backwaters Oval", func(t): own.ground = t))
+	r2.add_child(gv)
+	v.add_child(r2)
+	v.add_child(UI.caps("Replaces", 14, UI.MUTED))
+	var ob = OptionButton.new()
+	ob.custom_minimum_size = Vector2(0, 46)
+	ob.fit_to_longest_item = false
+	ob.clip_text = true
+	ob.add_theme_font_override("font", UI.fonts["semi"])
+	ob.add_theme_font_size_override("font_size", UI.fs(18))
+	ob.get_popup().add_theme_font_size_override("font_size", UI.fs(22))
+	var taken = {}
+	for k in swaps:
+		taken[swaps[k]] = true
+	var ids = []
+	for cid in L.clubs:
+		if taken.has(cid):
+			continue
+		ob.add_item(world.clubs[cid].name if cid != int(own.cid) else "(the team it replaced)")
+		ids.append(cid)
+		if cid == int(own.cid):
+			ob.select(ids.size() - 1)
+	if int(own.cid) < 0 and not ids.is_empty():
+		ob.select(ids.size() - 1)
+	v.add_child(ob)
+	# right: colours and crest with a live preview
+	var rb = _box(0, 8)
+	h.add_child(rb[0])
+	var w = rb[1]
+	var pv = UI.hb(14)
+	var bd = UI.badge(_own_preview(), 96)
+	pv.add_child(bd)
+	var pn = UI.lbl("%s %s" % [own.place, own.nick] if own.place != "" else "Your franchise", 24, UI.TEXT, "xbold")
+	pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pv.add_child(UI.fit(pn, 0.6))
+	w.add_child(pv)
+	for side in [["Main colour", "c1"], ["Second colour", "c2"]]:
+		w.add_child(UI.caps(side[0], 14, UI.MUTED))
+		var cg = GridContainer.new()
+		cg.columns = 8
+		cg.add_theme_constant_override("h_separation", 6)
+		cg.add_theme_constant_override("v_separation", 6)
+		for col in OWN_COLS:
+			var on = own[side[1]] == col
+			var sw = UI.panel(Color("#" + col), 8, 0, 0, Color(UI.GOLD) if on else Color(1, 1, 1, 0.2))
+			if on:
+				sw.get_theme_stylebox("panel").set_border_width_all(3)
+			sw.custom_minimum_size = Vector2(38, 34)
+			var kk = side[1]
+			var cc = col
+			UI.tap(sw, func():
+				own[kk] = cc
+				refresh(), true)
+			cg.add_child(sw)
+		w.add_child(cg)
+	w.add_child(UI.caps("Crest", 14, UI.MUTED))
+	for row in [["Shape", "shape", 8], ["Emblem", "emb", 80]]:
+		var rr = UI.hb(8)
+		rr.add_child(UI.lbl_fill(row[0], 18, UI.TEXT, "semi"))
+		var k2 = row[1]
+		var n2 = row[2]
+		for d in [-1, 1]:
+			var dd = d
+			var b = UI.btn("◀" if d < 0 else "▶", func():
+				own[k2] = posmod(int(own[k2]) + dd, n2)
+				if k2 == "emb" and int(own[k2]) == 37:
+					own[k2] = posmod(int(own[k2]) + dd, n2)
+				refresh(), "secondary", "", 42)
+			b.custom_minimum_size.x = 64
+			rr.add_child(b)
+		w.add_child(rr)
+	var g = Control.new()
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	w.add_child(g)
+	var foot = UI.hb(10)
+	foot.add_child(UI.btn("Cancel", func():
+		own_edit = false
+		refresh(), "secondary", "", 50))
+	if int(own.cid) >= 0:
+		foot.add_child(UI.btn("Remove", func():
+			own.cid = -1
+			own_edit = false
+			club_i = -1
+			_rebuild()
+			refresh(), "secondary", "", 50))
+	var g2 = Control.new()
+	g2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(g2)
+	foot.add_child(UI.btn("Save franchise", func():
+		if own.place.strip_edges() == "" or own.nick.strip_edges() == "":
+			UI.toast("Give it a city and a nickname", UI.AMBER)
+			return
+		own.cid = ids[ob.selected] if ob.selected >= 0 and ob.selected < ids.size() else -1
+		own_edit = false
+		club_i = -1
+		_rebuild()
+		refresh(), "primary", "check", 50))
+	w.add_child(foot)
 
 
 func _strength(c: Dictionary) -> float:
@@ -892,8 +1088,12 @@ func _start():
 
 func can_leave() -> bool:
 	# back goes one step at a time: franchise -> customise -> league -> you
+	if own_edit:
+		own_edit = false
+		refresh()
+		return false
 	if step > 0:
-		step = S_SKILL if step == S_JOBS else step - 1
+		step = S_SKILL if step == S_JOBS else (S_LG if step == S_CLUB else step - 1)
 		refresh()
 		return false
 	return true
