@@ -502,7 +502,7 @@ func set_lang(code: String):
 	for k in d:
 		if k.begins_with("_") or str(d[k]) == "":
 			continue
-		var kl = k.to_lower()
+		var kl = k.to_lower().replace("%%", "%")   # "%d%% faster" shows as "20% faster"
 		if fmt.search(kl) == null:
 			tr_exact[kl] = d[k]
 			continue
@@ -566,21 +566,30 @@ func lbl_fill(text, size := 24, color := TEXT, font := "body") -> Label:
 	return fit(l)
 
 
-func fit(l: Label, least := 0.72) -> Label:
-	# shrink the font so the whole text fits the label's width; an ellipsis only as a last resort
+func fit(l: Label, least := 0.72, short := "") -> Label:
+	# shrink the font so the whole text fits the label's width; then the short form (e.g. "T. Marumani") if one is
+	# given; an ellipsis only as a last resort
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var base = l.get_theme_font_size("font_size")
 	l.set_meta("fit_base", base)
+	var full = l.text
 	var f = func():
 		if not is_instance_valid(l) or l.size.x < 4:
 			return
 		var b = int(l.get_meta("fit_base", base))
 		var fn = l.get_theme_font("font")
-		var w = fn.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
+		var w = fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
 		var want = b
+		var txt = full
 		if w > l.size.x:
-			want = max(max(14, int(b * least)), int(b * l.size.x / w))
+			want = max(max(12, int(b * least)), int(b * l.size.x / w))
+			if short != "" and fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, want).x > l.size.x:
+				txt = short
+				w = fn.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
+				want = b if w <= l.size.x else max(max(12, int(b * least)), int(b * l.size.x / w))
+		if l.text != txt:
+			l.text = txt
 		if l.get_theme_font_size("font_size") != want:
 			l.add_theme_font_size_override("font_size", want)
 	l.resized.connect(f)
@@ -756,13 +765,17 @@ func gicon(nm: String, size := 28, color := TEXT) -> TextureRect:
 	return t
 
 
-func icon(nm: String, size := 28, color := TEXT) -> TextureRect:
-	var t = TextureRect.new()
+func icon_tex(nm: String) -> Texture2D:
 	if not icon_cache.has(nm) and icon_src.has(nm):
 		var img = Image.new()
 		if img.load_svg_from_string(icon_src[nm], 3.0) == OK:
 			icon_cache[nm] = ImageTexture.create_from_image(img)
-	t.texture = icon_cache.get(nm, null)
+	return icon_cache.get(nm, null)
+
+
+func icon(nm: String, size := 28, color := TEXT) -> TextureRect:
+	var t = TextureRect.new()
+	t.texture = icon_tex(nm)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(size, size)

@@ -12,7 +12,58 @@ env:
   GODOT_BASE: https://github.com/godotengine/godot/releases/download/4.7.2-stable
 
 jobs:
+  # Fit test: the full screenshot walk at every common phone, foldable and tablet shape. Any text cut off, box pushed
+  # past the screen, item in the 3% edge band or under the camera, or script error fails it, and then no APK is made.
+  fit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shape: [small_16x9, phone_16x9, phone_18x9, phone_19x9, iphone_19x9, phone_20x9, phone_20x9_qhd, phone_21x9,
+                fold_cover_23x9, tablet_16x10, tablet_4x3, fold_open_5x4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-v1
+
+      - name: Download Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin && cd ~/godot-bin
+          curl -fsSL -o godot.zip "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+
+      - name: Install xvfb and Mesa
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 >/dev/null
+          chmod +x ~/godot-bin/godot
+
+      - name: Import project
+        run: timeout 600 ~/godot-bin/godot --headless --path . --import || true
+
+      - name: Screenshot walk and layout audit
+        env:
+          GODOT: /home/runner/godot-bin/godot
+          OUT: /tmp/layout
+          JOBS: 1
+        run: bash dev/layout_check.sh ${{ matrix.shape }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fit-${{ matrix.shape }}
+          path: /tmp/layout
+          retention-days: 7
+
   apk:
+    needs: fit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

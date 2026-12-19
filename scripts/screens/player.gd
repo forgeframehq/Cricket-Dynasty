@@ -74,6 +74,15 @@ func _card(h: HBoxContainer, p: Dictionary):
 	if p.club < 0:
 		info += "  ·  " + ("Retired" if p.get("retired", false) else "Unsigned")
 	v.add_child(UI.lbl(info.to_upper(), 17, UI.MUTED, "xbold"))
+	if p.club != s.user.club and not p.get("retired", false):
+		# the scouts' value and the shortlist (Sudhi: add him to the auction list from here)
+		var sv = G.scout_value(p)
+		v.add_child(UI.kv("Scouts' value", G.money_range(sv.x, sv.y), UI.GOLD, 19))
+		var on = G.is_short(p.id)
+		var sb = UI.btn("On your shortlist" if on else "Add to shortlist", func():
+			G.toggle_short(p.id)
+			refresh(), "secondary" if on else "gold", "star-f" if on else "star", 50)
+		v.add_child(sb)
 	if not p.traits.is_empty():
 		var tr = UI.hb(6)
 		for t in p.traits:
@@ -272,8 +281,8 @@ func _stats(h: HBoxContainer, p: Dictionary):
 	if years.is_empty():
 		r2.add_child(UI.lbl("No matches yet", 18, UI.MUTED, "semi"))
 	if p.style != "":
-		var bp = pane(0, 3)
-		h.add_child(bp[0])
+		var bp = [null, r2]       # batting and bowling one above the other: side by side they ran past the edge
+		r2.add_child(UI.sp(0, 10))
 		bp[1].add_child(MN.tag("Bowling", UI.GOLD, 18))
 		var ww = [-50, -40, -48, -60, -50, -60]
 		bp[1].add_child(UI.trow(["Year", "Ov", "Wkts", "Best", "Avg", "Econ"], ww, {"head": true}))

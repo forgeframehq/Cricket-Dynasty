@@ -331,7 +331,9 @@ func _fill_page():
 		return
 	var v = UI.vb(8)
 	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page_box.add_child(v)
+	var sc2 = UI.scroll(v)        # a page never pushes the buttons below it off the screen
+	sc2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_box.add_child(sc2)
 	match page:
 		1: _scorecard_page(v)
 		2: _stats_page(v)
@@ -555,8 +557,9 @@ func _stats_page(v: VBoxContainer):
 	for x in parts.slice(max(0, parts.size() - 5)):
 		var row = UI.hb(8)
 		var nl = UI.lbl(x[0], 15, UI.TEXT if x[0].begins_with("Now") else UI.MUTED, "semi")
-		nl.custom_minimum_size = Vector2(150, 0)
-		UI.fit(nl, 0.7)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.size_flags_stretch_ratio = 1.6
+		UI.fit(nl, 0.6)
 		row.add_child(nl)
 		var bar = UI.bar(float(x[1]) / top, UI.GOLD if x[0].begins_with("Now") else UI.accent, 10)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1178,7 +1181,7 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		cv.add_child(MN.big("%d-%d-%d-%d" % [b.balls / 6, b.maid, b.r, b.w] if b.balls > 0 else "0-0-0-0", 28, fg))
 		var foot = UI.hb(4)
 		var left = m.max_ov - m.bowled_overs(inn, pid)
-		foot.add_child(UI.lbl_fill(("LEFT: %d" % left) if ok else ("BOWLED LAST" if pid == inn.last_bowler else "OVERS DONE"), 14, Color(fg, 0.8), "xbold"))
+		foot.add_child(UI.wrap(("LEFT: %d" % left) if ok else ("BOWLED LAST" if pid == inn.last_bowler else "OVERS DONE"), 14, Color(fg, 0.8), "xbold"))
 		var note = ""
 		var good = true
 		if cond.dew and m.cur == 1 and W.is_spin(p):
@@ -1527,7 +1530,19 @@ func _result_view():
 	if res.pom >= 0:
 		var pp = s.players[res.pom]
 		v.add_child(MN.tag("Player of the match", UI.GOLD, 16))
-		v.add_child(CW.prow(pp, func(): CW.open_player(pp.id)))
+		# a compact line: the full ledger row is too wide for this card
+		var pr = UI.panel(Color(0, 0, 0, 0.3), 12, 14, 6)
+		var ph = UI.hb(10)
+		ph.add_child(UI.flag(pp.nat, 30))
+		var pv = UI.vb(-4)
+		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pv.add_child(UI.wrap("%s %s" % [pp.fn, pp.ln], 20, UI.TEXT, "semi"))
+		pv.add_child(UI.wrap(W.role_long(pp), 14, UI.MUTED))
+		ph.add_child(pv)
+		ph.add_child(CW.ovr_chip(pp, 18))
+		pr.add_child(ph)
+		UI.tap(pr, func(): CW.open_player(pp.id))
+		v.add_child(pr)
 	if f.has("crowd"):
 		v.add_child(UI.lbl("Crowd %s at %s" % [G._thousands(f.crowd), home.ground], 15, UI.DIM))
 	var wheel = GROUND.new()

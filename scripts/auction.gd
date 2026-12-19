@@ -36,12 +36,31 @@ static func lakh(l: float) -> int:
 	return int(round(l * 100000.0 / INR / 100.0)) * 100
 
 
+static func worth(p: Dictionary, lg: Dictionary) -> int:
+	# what a player fetches at a T20 auction: only the very best go for big money; most go near their base price
+	# (real IPL: a handful at 10-25 Cr, most under 2 Cr). Steeper than W.value, which pays salaries.
+	var o = float(W.ovr(p))
+	var age = G.s.year - p.born
+	var v = pow(max(0.0, o - 52.0) / 38.0, 4.2) * 2600000.0 + 20000.0
+	if age <= 23:
+		v *= 1.0 + max(0, p.pot - o) * 0.03
+	if age >= 32:
+		v *= max(0.35, 1.0 - (age - 31) * 0.12)
+	v *= 0.85 + float(p.form) / 333.0
+	v *= W.league_factor(lg)
+	return int(max(min_base(lg), round(v / 10000.0) * 10000))
+
+
+static func min_base(lg: Dictionary) -> int:
+	return lakh(30) if str(lg.get("country", "")) == "India" else 20000
+
+
 static func base_price(p: Dictionary, lg: Dictionary) -> int:
 	var india = str(lg.get("country", "")) == "India"
 	var low = lakh(30) if india else 20000
 	if int(p.get("academy", -1)) >= 0 and p.st.is_empty():
 		return low            # academy graduates start at the lowest price
-	var v = G.value(p, lg)
+	var v = worth(p, lg)
 	var b = v * 0.35
 	var steps = [20000, 30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 750000, 1000000, 1500000, 2000000]
 	if india:
@@ -70,7 +89,7 @@ static func inc(price: int) -> int:
 
 static func reserve(c: Dictionary) -> int:
 	# money a franchise must keep to reach the minimum squad
-	return 20000 * max(0, G.SQUAD_MIN - c.players.size() - 1)
+	return min_base(G.s.leagues[c.lg]) * max(0, G.SQUAD_MIN - c.players.size() - 1)
 
 
 static func can_buy(c: Dictionary, p: Dictionary) -> String:
@@ -99,7 +118,7 @@ static func limit(c: Dictionary, p: Dictionary, r: RandomNumberGenerator) -> int
 	elif have >= want + 1: need = 0.45
 	var slots_left = G.SQUAD_MAX - c.players.size()
 	if slots_left <= 3: need *= 0.8
-	var v = G.value(p, lg) * need * r.randf_range(0.75, 1.3)
+	var v = worth(p, lg) * need * r.randf_range(0.75, 1.3)
 	var ac = int(p.get("academy", -1))
 	if ac >= 0 and ac != c.id and p.st.is_empty():
 		v *= r.randf_range(0.3, 0.9)      # someone else's graduate: they can only guess how good he is
@@ -182,6 +201,7 @@ static func next_lot() -> bool:
 	a.price = a.base
 	a.leader = -1
 	a.max = {}
+	a["bids"] = []
 	var r = RandomNumberGenerator.new()
 	r.seed = s.seed + p.id * 31 + s.year
 	for cid in lg.clubs:
@@ -211,7 +231,75 @@ static func ai_step(r: RandomNumberGenerator) -> bool:
 	var cid = keen[r.randi() % keen.size()]
 	a.leader = cid
 	a.price = np
+	_log_bid(cid, np)
 	return true
+
+
+static func _log_bid(cid: int, price: int):
+	var a = G.s.auction
+	if not a.has("bids"):
+		a["bids"] = []
+	a.bids.push_front([cid, price])
+	if a.bids.size() > 12:
+		a.bids.resize(12)
+
+
+static func still_in() -> Array:
+	# the franchises whose paddles are still up for this lot (the leader and anyone keen at the next price)
+	var a = G.s.auction
+	var np = next_price()
+	var out = []
+	for cid in a.max:
+		if cid == a.leader or a.max[cid] >= np:
+			out.append(cid)
+	if a.leader >= 0 and not a.leader in out:
+		out.append(a.leader)
+	return out
+
+
+static func next_short() -> int:
+	# the lot number of the next shortlisted player still unsigned, after the current lot; -1 if none
+	var s = G.s
+	var a = s.auction
+	for j in range(a.i + 1, a.lots.size()):
+		var pid = a.lots[j]
+		if G.is_short(pid) and s.players[pid].club == -1:
+			return j
+	return -1
+
+
+static func skip_to_short(ai_bids: bool) -> Array:
+	# fast-forward in the real lot order: every lot before the next shortlisted player is settled at once (your scouts
+	# bid for you on them if ai_bids), then the auction stops on him. Returns what happened: [pid, club or -1, price]
+	var s = G.s
+	var a = s.auction
+	var from = a.sold.size()
+	var before_unsold = a.unsold.duplicate()
+	var seen = []
+	a["auto_user"] = ai_bids
+	if lot_pid() >= 0 and not a.done:
+		seen.append(lot_pid())
+		resolve_quick()
+	while next_lot():
+		var pid = lot_pid()
+		if G.is_short(pid):
+			break
+		seen.append(pid)
+		resolve_quick()
+	a["auto_user"] = false
+	# the stop lot was opened while the scouts held the paddle: take it back
+	if not a.done and a.max.has(G.uc().id):
+		a.max.erase(G.uc().id)
+	var out = []
+	var sold_at = {}
+	for e in a.sold.slice(from):
+		sold_at[e[0]] = e
+	for pid in seen:
+		if sold_at.has(pid):
+			out.append(sold_at[pid])
+		else:
+			out.append([pid, -1, 0])
+	return out
 
 
 static func user_bid() -> String:
@@ -227,6 +315,7 @@ static func user_bid() -> String:
 		return "Not enough in the purse (you must keep %s for the minimum squad)" % G.money(reserve(c))
 	a.leader = c.id
 	a.price = np
+	_log_bid(c.id, np)
 	return ""
 
 

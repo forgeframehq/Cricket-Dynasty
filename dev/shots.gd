@@ -8,6 +8,9 @@ const AU = preload("res://scripts/auction.gd")
 var main
 var n := 0
 var only: Array = []
+var inner := Rect2()
+var stop_at := ""
+var out_dir := "/tmp/shots"   # out=<dir>         # dev: stop=<tag> ends the walk after that shot
 var problems: Array = []
 
 
@@ -18,23 +21,71 @@ var problems: Array = []
 func audit(root: Node) -> Array:
 	var out = []
 	var vp = root.get_viewport().get_visible_rect()
-	var cut = 0.0
-	if root.has_method("left_inset"):
-		cut = float(root.notch_l)
-	_walk(root, vp, cut, out)
+	var hole = Rect2()
+	if "notch_l" in root and root.notch_l > 0:
+		# the camera itself: a long notch covers the whole strip, a punch hole only its own box
+		if root.rail_wide() or root.hole.x < 0:
+			hole = Rect2(0, 0, root.notch_l, vp.size.y)
+		else:
+			hole = Rect2(root.hole_x.x, root.hole.x, root.hole_x.y - root.hole_x.x, root.hole.y - root.hole.x)
+	inner = vp
+	if "pad" in root:
+		# text and buttons keep clear of the curved edges and rounded corners (3% in from every side)
+		inner = vp.grow_individual(-root.pad.x * 0.9, -root.pad.y * 0.9, -root.pad.x * 0.9, -root.pad.y * 0.9)
+	_walk(root, vp, hole, out)
 	return out
 
 
-func _walk(n: Node, vp: Rect2, cut: float, out: Array):
+func _desc(n: Node) -> String:
+	# a name for a box: the first text inside it
+	if n is Label and n.text.strip_edges() != "":
+		return n.text.replace("\n", " ").substr(0, 40)
+	for c in n.get_children():
+		var d = _desc(c)
+		if d != "":
+			return d
+	return ""
+
+
+func _view_box(n: Control, vp: Rect2) -> Array:
+	# the box n has to fit in: the nearest clipping parent or scroll box (if it doesn't scroll sideways), else the glass
+	var p = n.get_parent()
+	while p != null and p is Control:
+		if p is ScrollContainer:
+			if p.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+				return [null, "scroll"]
+			return [p.get_global_rect(), "its scroll box"]
+		if p.clip_contents:
+			return [p.get_global_rect(), "its panel"]
+		p = p.get_parent()
+	return [vp, "the screen"]
+
+
+func _walk(n: Node, vp: Rect2, hole: Rect2, out: Array):
 	if n is CanvasItem and not n.is_visible_in_tree():
 		return
+	if n.is_queued_for_deletion():
+		return
+	if n.has_meta("may_overflow"):
+		return
 	if n is Label and n.text.strip_edges() != "" and n.modulate.a > 0.05:
-		_check_label(n, vp, cut, out)
+		_check_label(n, vp, hole, out)
+	elif n is Control and n.get_parent() is Container and n.size.x > 2 and n.modulate.a > 0.05:
+		# a box laid out by a container that is wider than the room it has: pushed past the edge of the screen or its
+		# panel (what hid the auction pool's side panel on a 20:9 phone)
+		var r = n.get_global_rect()
+		var vb = _view_box(n, vp)
+		if vb[0] != null:
+			var b: Rect2 = vb[0]
+			var scrolled = vb[1] == "its scroll box" and (r.end.y < b.position.y or r.position.y > b.end.y)
+			if not scrolled and (r.position.x < b.position.x - 2 or r.end.x > b.end.x + 2):
+				out.append("box pushed past %s (%d px): \"%s\" (%s, needs %d of %d)" % [vb[1], max(b.position.x - r.position.x, r.end.x - b.end.x), _desc(n), n.get_class(), n.get_combined_minimum_size().x, b.size.x])
+				return
 	for c in n.get_children():
-		_walk(c, vp, cut, out)
+		_walk(c, vp, hole, out)
 
 
-func _check_label(l: Label, vp: Rect2, cut: float, out: Array):
+func _check_label(l: Label, vp: Rect2, hole: Rect2, out: Array):
 	var r = l.get_global_rect()
 	if r.size.x < 2 or r.size.y < 2:
 		return
@@ -60,6 +111,11 @@ func _check_label(l: Label, vp: Rect2, cut: float, out: Array):
 			if r.position.x < pr.position.x - 2 or r.end.x > pr.end.x + 2:
 				out.append("cut by its panel: \"%s\"" % name)
 				return
+			if r.end.y < pr.position.y or r.position.y > pr.end.y:
+				return      # clipped out of view
+			r = r.intersection(pr)
+			if r.size.x < 1 or r.size.y < 1:
+				return
 		if p is ScrollContainer:
 			var pr2 = p.get_global_rect()
 			if r.end.y < pr2.position.y or r.position.y > pr2.end.y:
@@ -67,27 +123,38 @@ func _check_label(l: Label, vp: Rect2, cut: float, out: Array):
 			if (r.position.x < pr2.position.x - 2 or r.end.x > pr2.end.x + 2) and p.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
 				out.append("cut by its scroll box: \"%s\"" % name)
 				return
+			r = r.intersection(pr2)      # only the part inside the scroll box shows
+			if r.size.x < 1 or r.size.y < 1:
+				return
 			break
 		p = p.get_parent()
 	if r.position.x < vp.position.x - 1 or r.end.x > vp.end.x + 1 or r.end.y > vp.end.y + 1 or r.position.y < vp.position.y - 1:
 		out.append("off screen: \"%s\"" % name)
-	elif cut > 0 and r.position.x < cut - 4:
-		out.append("under the camera cut-out: \"%s\"" % name)
+	elif r.position.x < inner.position.x or r.end.x > inner.end.x or r.end.y > inner.end.y or r.position.y < inner.position.y:
+		out.append("too close to the edge of the glass: \"%s\"" % name)
+	elif hole.size.x > 0 and r.grow(-2).intersects(hole):
+		out.append("under the camera: \"%s\"" % name)
 
 
 func snap(tag: String, wait := 0.3):
+	# a live auction rebuilds itself every 0.8 s: hold it still so the shot is not taken halfway through a rebuild
+	if main.stack.size() > 0 and "ticking" in main.stack[-1]:
+		main.stack[-1].ticking = false
 	for i in 4:
 		await main.get_tree().process_frame
 	await main.get_tree().create_timer(wait).timeout
 	var img = main.get_viewport().get_texture().get_image()
-	DirAccess.make_dir_recursive_absolute("/tmp/shots")
-	img.save_png("/tmp/shots/%02d_%s.png" % [n, tag])
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	img.save_png(out_dir + "/%02d_%s.png" % [n, tag])
 	var bad = audit(main)
 	print("shot ", n, " ", tag, "  layout problems: ", bad.size())
 	for b in bad:
 		print("   ! ", b)
 		problems.append("%02d_%s: %s" % [n, tag, b])
 	n += 1
+	if tag == stop_at:
+		finish()
+		await main.get_tree().create_timer(60).timeout
 
 
 func want(k: String) -> bool:
@@ -103,6 +170,10 @@ func run(m):
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = Array(a.substr(5).split(","))
+		if a.begins_with("out="):
+			out_dir = a.substr(4)
+		if a.begins_with("stop="):
+			stop_at = a.substr(5)
 	await snap("menu", 0.6)
 	UI.close_sheet()
 	main.open("howto")
@@ -170,6 +241,25 @@ func run(m):
 	var other = G.s.pool[0]
 	main.root("player", {"pid": other})
 	await snap("player_pool")
+	# shortlist a few from the pool (one of them well down the lot order) so the auction can skip to them
+	var vals = G.s.pool.duplicate()
+	vals.sort_custom(func(x, y): return G.value(G.s.players[x]) > G.value(G.s.players[y]))
+	for k in [3, 40, 90]:
+		if k < vals.size():
+			G.toggle_short(vals[k])
+	main.root("search", {"list": "pool", "grp": "search"})
+	await snap("auction_pool")
+	top().f_attr = [["spd", 14]]
+	top()._filters()
+	await snap("pool_filters")
+	UI.close_sheet()
+	top().f_attr = []
+	top().role = 6
+	top().refresh()
+	await snap("pool_shortlist")
+	top().role = 0
+	main.root("player", {"pid": vals[40]})
+	await snap("player_unsigned")
 	for t in [0, 1, 2]:
 		main.root("staff", {"tab": t})
 		await snap("staff_%d" % t)
@@ -185,8 +275,15 @@ func run(m):
 		var au = top()
 		au._bid()
 		await snap("auction_bid", 0.2)
+		au._start_ticks()
 		await main.get_tree().create_timer(3.5).timeout
 		await snap("auction_later")
+		if AU.next_short() >= 0:
+			au.ticking = false
+			au._skip()
+			await snap("auction_skip", 0.4)
+			UI.close_sheet()
+			await snap("auction_short", 0.4)
 		au.ticking = false
 		AU.sim_rest(true)
 	main.root("auction")
@@ -297,8 +394,13 @@ func run(m):
 	main.add_child(dl)
 	await snap("dls")
 	dl.queue_free()
-	var lf = FileAccess.open("/tmp/shots/layout.txt", FileAccess.WRITE)
+	finish()
+
+
+func finish():
+	var lf = FileAccess.open(out_dir + "/layout.txt", FileAccess.WRITE)
 	lf.store_string("\n".join(problems) + "\n")
+	lf.close()
 	print("LAYOUT PROBLEMS: %d" % problems.size())
 	print("SHOTS DONE")
 	main.get_tree().quit()

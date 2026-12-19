@@ -236,6 +236,34 @@ func money(v) -> String:
 	return "%s%d" % [sg, int(n)]
 
 
+func money_range(lo: int, hi: int) -> String:
+	# "₹6.2-8.1 Cr": the unit once when both ends share it
+	var a = money(lo)
+	var b = money(hi)
+	if a == b:
+		return a
+	var sym = CURRENCIES[cur_code()][0]
+	var ua = a.trim_prefix(sym)
+	var ub = b.trim_prefix(sym)
+	for u in [" Cr", " L", "M", "K", "B"]:
+		if ua.ends_with(u) and ub.ends_with(u):
+			return "%s%s-%s" % [sym, ua.trim_suffix(u), ub]
+	return "%s-%s" % [a, ub]
+
+
+func scout_value(p: Dictionary, lg = null) -> Vector2i:
+	# what your scouts think he is worth: a range that narrows as you get to know him (scouting, head scout)
+	if lg == null:
+		lg = s.leagues[uc().lg]
+	var v = float(AU.worth(p, lg))
+	var u = 0.07 + (1.0 - know(p)) * 0.33
+	var h = float(hash(str(p.id) + "val") % 1000) / 1000.0     # where the truth sits inside the range
+	var lo = v * (1.0 - u * 2.0 * h)
+	var hi = lo + v * u * 2.0
+	var step = 50000.0 if v >= 1000000 else 10000.0
+	return Vector2i(int(max(step, floor(lo / step) * step)), int(ceil(hi / step) * step))
+
+
 func value(p: Dictionary, lg = null) -> int:
 	var v = W.value(p, s.year)
 	if lg != null:
@@ -296,6 +324,27 @@ func know(p: Dictionary) -> float:
 	if p.get("star", false):
 		base = max(base, 0.7)       # a famous name: everyone has seen him play
 	return clampf(maxf(base, float(u.get("know", {}).get(p.id, 0.0))), 0.0, 1.0)
+
+
+# ---- the shortlist (Sudhi 2026-12-19): players starred in the pool, search or player screen; the live auction flags
+# them and can skip straight to the next one
+func shortlist() -> Array:
+	if not s.user.has("shortlist"):
+		s.user["shortlist"] = []
+	return s.user.shortlist
+
+
+func is_short(pid: int) -> bool:
+	return pid in shortlist()
+
+
+func toggle_short(pid: int) -> bool:
+	var sl = shortlist()
+	if pid in sl:
+		sl.erase(pid)
+		return false
+	sl.append(pid)
+	return true
 
 
 func unread() -> int:

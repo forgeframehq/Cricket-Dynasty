@@ -67,7 +67,13 @@ const COL_BAR = 104
 const COL_RATING = 92
 const COL_FIT = 76
 const FITBAR = preload("res://scripts/widgets/fitbar.gd")
-const BARS_FROM = 900          # rows narrower than this leave the three bars out (head and rows alike)
+const BARS_FROM = 900          # (old rule, kept for callers)
+const NAME_MIN = 250           # the name column keeps at least this much; the three bars show only if they leave it
+
+
+static func bars_fit(row_w: float, ex: int) -> bool:
+	# padding 28 + flag 30 + role + rating + gaps, the extras, the name's least width, and the three bars with gaps
+	return row_w >= 28 + 30 + COL_ROLE + COL_RATING + 14 * 4 + ex + NAME_MIN + (COL_BAR * 3 + 14 * 3)
 
 
 static func ledger_head(extra: Array = []) -> Control:
@@ -87,7 +93,7 @@ static func ledger_head(extra: Array = []) -> Control:
 	var ex = 0
 	for e in extra:
 		ex += int(e[1]) + 14
-	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM + maxi(0, ex - 230))
+	r.resized.connect(func(): bars.visible = bars_fit(r.size.x, ex))
 	for e in extra:
 		var hl = _head_lbl(e[0], e[1])
 		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if e.size() < 3 else e[2]
@@ -170,7 +176,7 @@ static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi :=
 	var ex = 0
 	for c in right:
 		ex += (int(c[1]) if c is Array else 100) + 14
-	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM + maxi(0, ex - 230))
+	r.resized.connect(func(): bars.visible = bars_fit(r.size.x, ex))
 	for c in right:
 		if c is Array:
 			h.add_child(cell(c[0], c[1], HORIZONTAL_ALIGNMENT_RIGHT if c.size() < 3 else c[2]))

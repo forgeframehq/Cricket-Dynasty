@@ -1179,25 +1179,25 @@ const C_SIX = ["SIX! Launched over long-on!", "SIX! Into the second tier!", "SIX
 func _ctext(ev: Dictionary, inn: Dictionary) -> String:
 	var b = _nm(ev.bat)
 	var bw = _nm(ev.bwl)
-	var t = "%s to %s, " % [bw, b]
+	var t = "%s → %s: " % [bw, b]   # names only, so it reads in every language
 	if ev.extra == "wd":
-		return t + ("wide." if ev.runs == 1 else "wide, and it runs away for five!")
+		return t + UI.t(("wide." if ev.runs == 1 else "wide, and it runs away for five!"))
 	if ev.extra == "lb":
-		return t + "leg bye%s." % ("" if ev.runs == 1 else "s, %d" % ev.runs)
+		return t + UI.t("leg bye%s." % ("" if ev.runs == 1 else "s, %d" % ev.runs))
 	if ev.wkt != null:
 		var w = ev.wkt
 		var f = _nm(w.fielder) if w.fielder >= 0 else ""
 		match w.how:
-			"caught": return t + "OUT! Caught by %s." % f
-			"caught behind": return t + "OUT! Edged and taken by %s behind the stumps." % f
-			"caught and bowled": return t + "OUT! Caught and bowled!"
-			"bowled": return t + "OUT! Bowled him! The stumps are rattled."
-			"lbw": return t + "OUT! Trapped in front, lbw."
-			"stumped": return t + "OUT! Down the track, missed, stumped by %s." % f
-			"run out": return t + "OUT! Run out! %s hits the stumps, %s has to go." % [f, _nm(w.out)]
-			"hit wicket": return t + "OUT! Hit wicket, he trod on his own stumps."
+			"caught": return t + UI.t("OUT! Caught by %s." % f)
+			"caught behind": return t + UI.t("OUT! Edged and taken by %s behind the stumps." % f)
+			"caught and bowled": return t + UI.t("OUT! Caught and bowled!")
+			"bowled": return t + UI.t("OUT! Bowled him! The stumps are rattled.")
+			"lbw": return t + UI.t("OUT! Trapped in front, lbw.")
+			"stumped": return t + UI.t("OUT! Down the track, missed, stumped by %s." % f)
+			"run out": return t + UI.t("OUT! Run out! %s hits the stumps, %s has to go." % [f, _nm(w.out)])
+			"hit wicket": return t + UI.t("OUT! Hit wicket, he trod on his own stumps.")
 	if ev.has("dropped"):
-		return t + "DROPPED! %s puts it down." % _nm(ev.dropped)
+		return t + UI.t("DROPPED! %s puts it down." % _nm(ev.dropped))
 	var pre = "No ball! " if ev.extra == "nb" else ""
 	var L = C_DOT
 	match ev.bat_runs:
@@ -1206,4 +1206,4 @@ func _ctext(ev: Dictionary, inn: Dictionary) -> String:
 		3: L = ["Three! Hard running in the deep."]
 		4: L = C_FOUR
 		6: L = C_SIX
-	return t + pre + L[r.randi() % L.size()].replace("%B", bw)
+	return t + UI.t(pre) + UI.t(L[r.randi() % L.size()]).replace("%B", bw)

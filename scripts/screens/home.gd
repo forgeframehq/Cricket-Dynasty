@@ -282,7 +282,7 @@ func _tile(label: String, value: String, col: Color, sub: String, cb := Callable
 	var v = UI.vb(-2)
 	v.add_child(UI.lbl(label.to_upper(), 15, UI.MUTED, "xbold"))
 	v.add_child(MN.big(value, 42, col))
-	v.add_child(UI.lbl_fill(sub, 14, UI.MUTED, "semi"))
+	v.add_child(UI.wrap(sub, 14, UI.MUTED))      # two lines rather than cut off
 	p.add_child(v)
 	if cb.is_valid():
 		UI.tap(p, cb)

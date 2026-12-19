@@ -810,6 +810,8 @@ func _custom(h: HBoxContainer):
 		var ob = OptionButton.new()
 		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ob.custom_minimum_size = Vector2(0, 46)
+		ob.fit_to_longest_item = false      # its width follows the card, not the longest club name
+		ob.clip_text = true
 		ob.add_theme_font_override("font", UI.fonts["semi"])
 		ob.add_theme_font_size_override("font_size", 16)
 		ob.get_popup().add_theme_font_size_override("font_size", 22)

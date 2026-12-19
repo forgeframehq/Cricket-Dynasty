@@ -14,6 +14,7 @@ var r := RandomNumberGenerator.new()
 var sold_note := ""
 var tick_id := 0
 var match_offer := false
+var skip_bids := true      # when skipping to a shortlisted player: your scouts bid on the lots in between
 
 
 func build():
@@ -41,7 +42,11 @@ func build():
 	lp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(10)
 	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lp.add_child(UI.scroll(v))
+	var outer = UI.vb(10)
+	var lsc = UI.scroll(v)
+	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(lsc)
+	lp.add_child(outer)
 	h.add_child(lp)
 	var top = UI.hb(18)
 	top.add_child(MN.rating_block(p, 190, 104, 70))
@@ -57,6 +62,8 @@ func build():
 		sub += "  ·  OVERSEAS"
 	tv.add_child(UI.lbl_fill(sub.to_upper(), 17, UI.BLUE if W.overseas(p, lg) else UI.MUTED, "xbold"))
 	var tr = []
+	if G.is_short(pid):
+		tr.append("★ On your shortlist")
 	for t in p.traits:
 		tr.append(W.TRAITS[t][0])
 	if not tr.is_empty():
@@ -89,18 +96,24 @@ func build():
 		v.add_child(UI.lbl(("Last season: %d runs, %d wickets in %d games" % [last.r, last.wk, last.m]).to_upper(), 15, UI.MUTED, "xbold"))
 	# the bidding
 	var bp = UI.panel(Color(0, 0, 0, 0.4), 18, 24, 12, Color(UI.GOLD, 0.5))
-	bp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var bv = UI.vb(8)
 	var row = UI.hb(18)
 	var pv = UI.vb(-10)
 	pv.add_child(UI.lbl("CURRENT BID" if a.leader >= 0 else "BASE PRICE", 15, UI.MUTED, "xbold"))
 	pv.add_child(MN.big(G.money(a.price), 66, UI.GOLD))
 	row.add_child(pv)
+	# the scouts' value beside the bid: bargain, fair or overpaying
+	var sv = G.scout_value(p, lg)
+	var vv = UI.vb(2)
+	vv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vv.add_child(UI.lbl("SCOUTS' VALUE", 15, UI.MUTED, "xbold"))
+	vv.add_child(UI.lbl(G.money_range(sv.x, sv.y), 24, UI.TEXT, "bold"))
+	var verdict = ["BARGAIN", UI.GREEN] if a.price < sv.x else (["FAIR PRICE", UI.AMBER] if a.price <= sv.y else ["OVERPAYING", UI.RED])
+	vv.add_child(UI.chip(verdict[0], Color(verdict[1], 0.18), verdict[1], 14))
+	row.add_child(vv)
 	var call0 = ["", "GOING ONCE…", "GOING TWICE…", "SOLD"][min(calls, 3)]
 	if call0 != "":
-		var cl = MN.big(call0, 34, UI.AMBER if calls < 3 else UI.BALL)
-		cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(cl)
+		pv.add_child(MN.big(call0, 26, UI.AMBER if calls < 3 else UI.BALL))
 	row.add_child(UI.sp())
 	if a.leader >= 0:
 		var lc = s.clubs[a.leader]
@@ -109,7 +122,10 @@ func build():
 		row.add_child(lb)
 		var lv = UI.vb(-6)
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lv.add_child(MN.big(lc.short, 34, UI.accent if lc.id == c.id else UI.TEXT))
+		lv.custom_minimum_size = Vector2(200, 0)
+		var ln = UI.lbl(lc.name.to_upper(), 28, UI.accent if lc.id == c.id else UI.TEXT, "xbold")
+		ln.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lv.add_child(ln)
 		lv.add_child(UI.lbl("YOU LEAD" if lc.id == c.id else "LEADS", 15, UI.GREEN if lc.id == c.id else UI.MUTED, "xbold"))
 		row.add_child(lv)
 	else:
@@ -138,7 +154,7 @@ func build():
 		bv.add_child(mp)
 	if sold_note != "":
 		bv.add_child(UI.lbl(sold_note, 17, UI.GREEN))
-	bv.add_child(UI.sp())
+	bv.add_child(_room(c))
 	var br = UI.hb(10)
 	var why = AU.can_buy(c, p)
 	var np = AU.next_price()
@@ -147,11 +163,11 @@ func build():
 	if match_offer:
 		pass
 	elif a.leader == c.id:
-		var wb = UI.btn("You lead", func(): pass, "secondary", "", 70)
+		var wb = UI.btn("You lead", func(): pass, "secondary", "", 66)
 		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		br.add_child(wb)
 	elif why == "":
-		var bb = UI.btn("Bid %s" % G.money(np), _bid, "gold", "hammer", 76)
+		var bb = UI.btn("Bid %s" % G.money(np), _bid, "gold", "hammer", 66)
 		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		br.add_child(bb)
 	else:
@@ -160,12 +176,12 @@ func build():
 		nb.add_child(UI.wrap(why, 16, UI.MUTED))
 		br.add_child(nb)
 	if a.leader != c.id and not match_offer:
-		var pb = UI.btn("Pass", _pass, "secondary", "", 76)
+		var pb = UI.btn("Pass", _pass, "secondary", "", 66)
 		pb.custom_minimum_size.x = 170
 		br.add_child(pb)
-	bv.add_child(br)
 	bp.add_child(bv)
 	v.add_child(bp)
+	outer.add_child(br)      # BID and PASS stay on screen; the rest scrolls above them
 	# ---- your franchise
 	var rp = pane(360, 6)
 	h.add_child(rp[0])
@@ -182,6 +198,29 @@ func build():
 		var ok = cn[kk] >= AU.TARGET[kk]
 		need.add_child(UI.chip("%s %d/%d" % [kk, cn[kk], AU.TARGET[kk]], Color(UI.GREEN if ok else UI.AMBER, 0.16), UI.GREEN if ok else UI.AMBER, 14))
 	rv.add_child(need)
+	# the shortlist: skip straight to the next starred player (Sudhi: no sitting through 219 lots)
+	rv.add_child(MN.tag("Your shortlist", UI.GOLD, 16))
+	var nxt = AU.next_short()
+	var stars = G.shortlist().filter(func(id): return s.players[id].club == -1 and id in a.lots.slice(a.i + 1))
+	if nxt >= 0:
+		var np2 = s.players[a.lots[nxt]]
+		rv.add_child(UI.btn("Skip to next ★", _skip, "gold", "fast-forward", 56))
+		rv.add_child(UI.wrap("%s comes up at lot %d. On the lots before him:" % [G.pname(np2), nxt + 1], 15, UI.MUTED))
+		rv.add_child(UI.seg(["Scouts bid", "Sit them out"], 0 if skip_bids else 1, func(i):
+			skip_bids = i == 0
+			refresh(), 14, 6))
+	elif G.shortlist().is_empty():
+		rv.add_child(UI.wrap("Star players in the Auction Pool or on their page to shortlist them. Then skip straight to them here.", 15, UI.MUTED))
+	else:
+		rv.add_child(UI.wrap("No shortlisted players left in the lots.", 15, UI.MUTED))
+	for id in stars.slice(0, 4):
+		var q = s.players[id]
+		var qr = UI.hb(6)
+		qr.add_child(UI.lbl("★", 16, UI.GOLD, "xbold"))
+		qr.add_child(UI.flag(q.nat, 20))
+		qr.add_child(UI.fit(UI.lbl_fill("%s %s" % [q.fn[0], q.ln], 17, UI.TEXT, "semi"), 0.75))
+		qr.add_child(UI.lbl("Lot %d" % (a.lots.find(id) + 1), 15, UI.MUTED, "semi"))
+		rv.add_child(qr)
 	rv.add_child(MN.tag("Coming up", UI.MUTED, 16))
 	var shown = 0
 	for j in range(a.i + 1, a.lots.size()):
@@ -193,12 +232,12 @@ func build():
 		shown += 1
 		var qr = UI.hb(6)
 		qr.add_child(UI.flag(q.nat, 20))
-		qr.add_child(UI.lbl_fill("%s %s" % [q.fn[0], q.ln], 18, UI.TEXT, "semi"))
+		qr.add_child(UI.fit(UI.lbl_fill(("★ " if G.is_short(q.id) else "") + "%s %s" % [q.fn[0], q.ln], 18, UI.GOLD if G.is_short(q.id) else UI.TEXT, "semi"), 0.75))
 		qr.add_child(UI.lbl(W.role_label(q), 15, MN.role_col(q), "xbold"))
 		qr.add_child(UI.lbl(str(W.ovr(q)) if CW.known(q) else CW.range_text(W.ovr(q), q), 17, UI.TEXT, "xbold"))
 		rv.add_child(qr)
 	rv.add_child(MN.tag("Sold", UI.MUTED, 16))
-	for t in a.log.slice(0, 6):
+	for t in a.log.slice(0, 3):
 		rv.add_child(UI.lbl_fill(t, 15, UI.MUTED))
 	rv.add_child(UI.sp(0, 4))
 	rv.add_child(UI.btn("Let the AI bid for me", func(): UI.confirm("Hand over the paddle?", "Your scouts bid for the rest of the auction for you, aiming for a balanced squad.", "Hand over", func():
@@ -236,6 +275,88 @@ func _end():
 	UI.sfx("applause", -10.0)
 	UI.main.root("squad", {"tab": 0})
 	UI.toast("Auction over: %d players in the squad" % G.uc().players.size(), UI.GREEN)
+
+
+func _room(c: Dictionary) -> Control:
+	# who is in the room for this lot: each interested franchise (crest, full name, purse and overseas places left, in
+	# or out) beside the last bids
+	var s = G.s
+	var a = s.auction
+	var lg = s.leagues[a.lg]
+	var hb = UI.hb(18)
+	var tv = UI.vb(4)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_stretch_ratio = 1.6
+	tv.add_child(MN.tag("Teams interested", UI.MUTED, 15))
+	var ids = a.max.keys()
+	for b in a.get("bids", []):
+		if not b[0] in ids:
+			ids.append(b[0])
+	if a.leader >= 0 and not a.leader in ids:
+		ids.append(a.leader)
+	var live = AU.still_in()
+	ids.sort_custom(func(x, y): return (1 if x in live else 0) > (1 if y in live else 0))
+	if ids.is_empty():
+		tv.add_child(UI.lbl("Nobody has raised a paddle yet", 16, UI.MUTED))
+	for cid in ids.slice(0, 5):
+		var k = s.clubs[cid]
+		var on = cid in live
+		var row = UI.hb(8)
+		row.add_child(UI.badge(k, 26))
+		row.add_child(UI.fit(UI.lbl_fill(k.name, 17, UI.TEXT if on else UI.DIM, "semi"), 0.75))
+		var cnt = AU.counts(k)
+		var info = UI.lbl("%s  ·  OS %d" % [G.money(k.purse), max(0, lg.overseas_squad - cnt.os)], 15, UI.MUTED if on else UI.DIM)
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(info)
+		var st = UI.chip("IN" if on else "OUT", Color(UI.GREEN if on else UI.DIM, 0.16), UI.GREEN if on else UI.DIM, 12, 44)
+		row.add_child(st)
+		tv.add_child(row)
+	hb.add_child(tv)
+	var bl = UI.vb(4)
+	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bl.add_child(MN.tag("Bids", UI.MUTED, 15))
+	var bids = a.get("bids", [])
+	if bids.is_empty():
+		bl.add_child(UI.lbl("Opens at %s" % G.money(a.base), 16, UI.MUTED))
+	for i in min(5, bids.size()):
+		var b = bids[i]
+		var row2 = UI.hb(6)
+		row2.add_child(UI.lbl_fill(s.clubs[b[0]].short, 17, (UI.accent if b[0] == c.id else UI.TEXT) if i == 0 else UI.MUTED, "xbold"))
+		row2.add_child(UI.lbl(G.money(b[1]), 17, UI.GOLD if i == 0 else UI.MUTED, "semi"))
+		bl.add_child(row2)
+	hb.add_child(bl)
+	return hb
+
+
+func _skip():
+	ticking = false
+	match_offer = false
+	var before = G.uc().players.size()
+	var res = AU.skip_to_short(skip_bids)
+	calls = 0
+	sold_note = ""
+	var s = G.s
+	var mine = res.filter(func(e): return e[1] == G.uc().id)
+	var sold = res.filter(func(e): return e[1] >= 0)
+	UI.sheet("Skipped %d lots" % res.size(), func(v):
+		v.add_child(UI.wrap("%d sold, %d unsold. %s" % [sold.size(), res.size() - sold.size(),
+			("Your scouts bought %d." % mine.size()) if skip_bids else "You sat those out."], 18, UI.MUTED))
+		for e in res.slice(0, 40):
+			var p = s.players[e[0]]
+			var row = UI.hb(10)
+			row.add_child(UI.flag(p.nat, 24))
+			row.add_child(UI.fit(UI.lbl_fill(G.pname(p), 18, UI.TEXT, "semi"), 0.75))
+			if e[1] >= 0:
+				var k = s.clubs[e[1]]
+				row.add_child(UI.badge(k, 24))
+				row.add_child(UI.lbl("%s  %s" % [k.short, G.money(e[2])], 17, UI.accent if k.id == G.uc().id else UI.MUTED, "semi"))
+			else:
+				row.add_child(UI.lbl("Unsold", 17, UI.DIM))
+			v.add_child(row)
+		if res.size() > 40:
+			v.add_child(UI.lbl("…and %d more" % (res.size() - 40), 16, UI.MUTED))
+		v.add_child(UI.btn("Back to the auction", UI.close_sheet, "primary", "", 56)))
+	refresh()
 
 
 func _bid():

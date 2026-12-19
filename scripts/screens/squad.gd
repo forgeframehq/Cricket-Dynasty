@@ -124,13 +124,13 @@ func _xi():
 	var room = 470.0
 	if UI.main != null and UI.main.holder != null and UI.main.holder.size.y > 100:
 		room = UI.main.holder.size.y - 96 - (22 if not warn.is_empty() else 0)
-	var rh = clampf(room / 11.0 - 3, 30, 52)
+	var rh = clampf(room / 11.0 - 3, 30, 40)     # least height; the rows then share whatever room there is
 	for i in c.xi.size():
 		var pid = c.xi[i]
 		var p = s.players[pid]
 		var idx = i
 		var id = pid
-		v.add_child(_line(p, rh, "%d" % (i + 1), pid == c.wk, pid == pick_out, func():
+		var ln = _line(p, rh, "%d" % (i + 1), pid == c.wk, pid == pick_out, func():
 			if pick_out >= 0 and pick_out != id and pick_out in c.xi:
 				var j = c.xi.find(pick_out)
 				c.xi[j] = id
@@ -138,11 +138,15 @@ func _xi():
 				pick_out = -1
 			else:
 				pick_out = -1 if pick_out == id else id
-			refresh()))
-	# bench and reserves
-	var rp = pane(480, 2)
+			refresh())
+		ln.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(ln)
+	# the XI at a glance, then reserves and bench
+	var rp = pane(440, 2)
 	h.add_child(rp[0])
 	var r = rp[1]
+	r.add_child(_balance(c))
+	r.add_child(UI.sp(0, 6))
 	if pick_out >= 0:
 		var po = s.players[pick_out]
 		r.add_child(UI.wrap("%s chosen. Tap another player in the XI to swap batting places, or one below to bring him in." % G.pname(po), 15, UI.accent))
@@ -164,6 +168,33 @@ func _xi():
 	for pid in bench:
 		var id = pid
 		r.add_child(_line(s.players[pid], 44, "", false, false, func(): _bench_tap(id)))
+
+
+func _balance(c: Dictionary) -> Control:
+	# the XI at a glance: batting, bowling and fielding strength, bowling options and overs covered
+	var s = G.s
+	var v = UI.vb(6)
+	v.add_child(UI.caps("XI balance", 15, UI.accent))
+	var xi = c.xi.map(func(pid): return s.players[pid])
+	var bowl = xi.filter(func(p): return p.role == "BOWL" or p.role == "AR")
+	var spin = bowl.filter(func(p): return W.is_spin(p)).size()
+	var avg = func(list: Array, g: int) -> Vector2:
+		var t = Vector2.ZERO
+		for p in list:
+			t += MN.group_avg(p, g)
+		return t / max(1, list.size())
+	var bats = xi.slice(0, 7)
+	var best_bowl = bowl.duplicate()
+	best_bowl.sort_custom(func(a, b): return MN.group_avg(a, 1).x > MN.group_avg(b, 1).x)
+	for row in [["Batting (top 7)", avg.call(bats, 0)], ["Bowling (best 5)", avg.call(best_bowl.slice(0, 5), 1)], ["Fielding", avg.call(xi, 2)]]:
+		var hh = UI.hb(10)
+		hh.add_child(UI.lbl_fill(row[0], 17, UI.MUTED, "semi"))
+		hh.add_child(MN.gbar(row[1], 120))
+		v.add_child(hh)
+	var overs = mini(20, bowl.size() * 4)
+	v.add_child(UI.kv("Bowling options", "%d  (%d pace, %d spin)" % [bowl.size(), bowl.size() - spin, spin], UI.TEXT, 17))
+	v.add_child(UI.kv("Overs covered", "%d of 20" % overs, UI.GREEN if overs >= 20 else UI.RED, 17))
+	return v
 
 
 func _box(w := 0.0) -> Array:
@@ -195,7 +226,7 @@ func _line(p: Dictionary, rh: float, num: String, keeper: bool, on: bool, cb: Ca
 	var nm = UI.lbl("%s %s" % [p.fn, p.ln], 19 if rh >= 36 else 17, UI.TEXT, "semi")
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.size_flags_stretch_ratio = 1.4
-	UI.fit(nm, 0.75)
+	UI.fit(nm, 0.6, ("%s. %s" % [p.fn.left(1), p.ln]) if p.fn != "" else "")
 	h.add_child(nm)
 	# the bench (no number) is narrow: name in full and age; the XI also gets the role written out
 	var sub = W.role_long(p) if p.inj <= 0 else "Injured, %d days" % p.inj

@@ -40,10 +40,10 @@ const SCREENS = {
 var hole := Vector2(-1, -1)   # top and bottom of the camera cut-out on the left edge (-1 = none known)
 var hole_x := Vector2(-1, -1) # left and right of that cut-out, in viewport units
 var notch_l := 0            # width of the camera cut-out strip on the left, in viewport units
-const TOP_H = 70
-const DOCK_W = 62
+const TOP_H = 64
+const DOCK_W = 50        # slim icon rail (Sudhi 2026-12-19: the wide sideways tabs took too much screen)
 # the dock: tab key, label. Home opens straight away; the others open a menu above the dock.
-const DOCK = [["home", "HOME"], ["squad", "SQUAD"], ["auction", "AUCTION"], ["season", "SEASON"], ["club", "CLUB"], ["you", "YOU"]]
+const DOCK = [["home", "HOME", "house"], ["squad", "SQUAD", "users"], ["auction", "AUCTION", "hand-coins"], ["season", "SEASON", "calendar"], ["club", "CLUB", "building"], ["you", "YOU", "user"]]
 const DOCK_ROWS = {
 	"squad": ["Squad", "Playing XI", "Batting plan", "Bowling plan", "Medical", "Contracts"],
 	"auction": ["Auction", "Auction Pool", "Player Search", "Scouting"],
@@ -71,6 +71,7 @@ var dev = null
 var t_title := ""
 var t_sub := ""
 var t_right: Control = null
+var pad := Vector2(40, 18)      # the clear band kept inside every edge (3% of the screen each way)
 var busy := false
 var press_t := 0.0
 var pressing := false
@@ -84,6 +85,9 @@ func _ready():
 		root("menu")
 		dev = load("res://dev/mock3.gd" if "--mock3" in ua else ("res://dev/mock2.gd" if "--mock2" in ua else "res://dev/mock.gd")).new()
 		dev.run(self)
+		return
+	if "--auctiontest" in ua:
+		load("res://dev/auctiontest.gd").new().run(self)
 		return
 	if "--seasontest" in ua:
 		load("res://dev/seasontest.gd").new().run(self)
@@ -242,9 +246,13 @@ func _safe_area():
 	# with the rail showing, its background runs under the camera cut-out and only the icons stay clear of it
 	notch_l = int(l)
 	_apply_left()
-	safe.add_theme_constant_override("margin_right", int(r))
-	safe.add_theme_constant_override("margin_top", int(t))
-	safe.add_theme_constant_override("margin_bottom", int(b))
+	# rounded corners and curved glass hide more than Android's safe area admits (Sudhi's screenshots showed the whole
+	# screen, his eyes saw less): buttons and text keep about 3% clear of every edge, backgrounds still run edge to edge
+	var vs = get_viewport().get_visible_rect().size
+	pad = Vector2(roundf(vs.x * 0.03), roundf(vs.y * 0.025))
+	safe.add_theme_constant_override("margin_right", int(max(r, pad.x)))
+	safe.add_theme_constant_override("margin_top", int(max(t, pad.y)))
+	safe.add_theme_constant_override("margin_bottom", int(max(b, pad.y)))
 
 
 func rail_wide() -> bool:
@@ -260,7 +268,8 @@ func left_inset() -> int:
 	# FM Mobile style: the content block is centred with the same margin both sides, wide enough to clear the camera
 	var edge = notch_l if rail_wide() else (int(hole_x.y) if hole_x.y > 0 else 0)
 	# two thirds of the strip: the camera itself is narrower than the strip Android reports, and panels pad their text
-	return int(edge * 0.45) if edge > 0 else 0
+	# text sits about 16 px inside its panel: the panel edge may run under the camera strip, the text clears the hole
+	return max(edge - 14 if edge > 0 else 0, int(pad.x))
 
 
 func _dev_hole():
@@ -521,7 +530,7 @@ func _build_top():
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	topbar.add_child(rule)
 	var h = UI.hb(14)
-	var m = UI.margin(h, 18, 6, 10, 8)
+	var m = UI.margin(h, 18, 2, 4, 6)
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	topbar.add_child(m)
 	var can_back = stack.size() > 1 or (stack.size() == 1 and stack[0].sname != "home")
@@ -540,9 +549,10 @@ func _build_top():
 	var tl = _fit(title, 32 if busy_top else 36, "xbold", 300 if busy_top else 460)
 	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(tl)
+	var sl: Label = null
 	var sub = t_sub if t_sub != "" else "Season %d  ·  %s" % [G.s.year, phase_chip()]
 	if not busy_top:
-		var sl = _fit(sub.to_upper(), 19, "cond", 340)
+		sl = _fit(sub.to_upper(), 19, "cond", 340)
 		sl.add_theme_color_override("font_color", UI.MUTED)
 		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(sl)
@@ -584,13 +594,14 @@ func _build_top():
 	var next_col = UI.BALL if UI.light else UI.GOLD
 	var nfg = UI.on_color(next_col)
 	var cb = UI.panel(next_col, 10, 18, 2)
-	cb.custom_minimum_size = Vector2(170 if busy_top else 230, 54)
+	cb.custom_minimum_size = Vector2(160 if busy_top else 210, 54)
 	cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var ch = UI.hb(10)
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
 	ch.add_child(UI.lbl(NEXT_WORD.get(st.label, st.label.to_upper()) + "  ▸", 32, nfg, "xbold"))
+	var sb2: Label = null
 	if st.sub != "" and not busy_top:
-		var sb2 = UI.lbl(st.sub.to_upper(), 14, Color(nfg, 0.85), "xbold")
+		sb2 = UI.lbl(st.sub.to_upper(), 14, Color(nfg, 0.85), "xbold")
 		sb2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sb2.custom_minimum_size = Vector2(92, 0)
 		sb2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -623,7 +634,7 @@ func _build_top():
 	cw.add_child(cb)
 	if todo > 0:
 		var bd2 = UI.chip(str(todo), UI.AMBER, Color.WHITE, 14)
-		bd2.position = Vector2(cb.custom_minimum_size.x - 16, -8)
+		bd2.position = Vector2(cb.custom_minimum_size.x - 16, -2)
 		bd2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cw.add_child(bd2)
 	var hh = UI.hb(4)
@@ -636,14 +647,39 @@ func _build_top():
 		UI.tap(ar, travel_menu, true)
 		hh.add_child(ar)
 	h.add_child(hh)
+	# never wider than the screen: drop the least needed parts until the bar fits (FM Mobile keeps one line too)
+	var steps = [
+		func(): if sl != null: sl.visible = false,
+		func(): dv.visible = false,
+		func():
+			if sb2 != null:
+				sb2.visible = false
+			cb.custom_minimum_size.x = 160
+			cw.custom_minimum_size.x = 160,
+		func(): if busy_top: tl.visible = false,
+		func(): bdg.visible = false,
+		func(): tl.visible = false,
+	]
+	_squeeze_top.call_deferred(h, m, steps)
+
+
+func _squeeze_top(h: Control, m: MarginContainer, steps: Array):
+	if not is_instance_valid(h):
+		return
+	var avail = topbar.size.x - m.get_theme_constant("margin_left") - m.get_theme_constant("margin_right")
+	for st in steps:
+		if h.get_combined_minimum_size().x <= avail:
+			return
+		st.call()
 
 
 const NEXT_WORD = {"Sim to season start": "SIM", "Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}
 
 
 class IndexTab extends Control:
-	# one coloured index tab down the left edge, its label written sideways (read bottom to top)
+	# one slot of the slim icon rail down the left edge: an icon with a small label under it (FM Mobile style)
 	var label := ""
+	var icon := ""
 	var col := Color.WHITE
 	var on := false
 	var dot := false
@@ -651,43 +687,52 @@ class IndexTab extends Control:
 	var inset := 0          # room left of the tab for a camera cut-out
 
 	func _draw():
-		var sb = StyleBoxFlat.new()
-		# calm tabs: card colours, the open one lifted and marked with the accent
-		sb.bg_color = UI.CARD if on else UI.CARD2
-		sb.corner_radius_top_left = 14
-		sb.corner_radius_bottom_left = 14
-		sb.corner_detail = 8
-		sb.anti_aliasing = true
-		# the tab runs off the left edge of the glass (behind any camera cut-out): no dead band; the label sits in
-		# the part past the cut-out
-		var r = Rect2(-20.0 + (0.0 if on else 10.0), 0, size.x + 20.0 - (0.0 if on else 10.0), size.y)
-		draw_style_box(sb, r)
+		var vis_l = float(inset)
+		var cx = (vis_l + size.x) / 2
 		if on:
-			draw_rect(Rect2(size.x - 4, 0, 4, size.y), UI.accent)
+			var sb = StyleBoxFlat.new()
+			sb.bg_color = UI.CARD
+			sb.corner_radius_top_right = 10
+			sb.corner_radius_bottom_right = 10
+			sb.corner_detail = 6
+			sb.anti_aliasing = true
+			draw_style_box(sb, Rect2(-20.0, 2, size.x + 20.0, size.y - 4))
+			draw_rect(Rect2(size.x - 3, 2, 3, size.y - 4), UI.accent)
+		var fg = UI.TEXT if on else UI.MUTED
+		var isz = 26.0
 		var f = UI.fonts["xbold"]
-		var fs = 21 if on else 18
+		var fs = 11
+		var lh = 13.0
+		var top = (size.y - isz - 3 - lh) / 2
+		var tex = UI.icon_tex(icon)
+		if tex != null:
+			draw_texture_rect(tex, Rect2(cx - isz / 2, top, isz, isz), false, fg)
 		var tw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var vis_l = max(float(inset), r.position.x)
-		draw_set_transform(Vector2((vis_l + size.x) / 2 + fs * 0.36, size.y / 2 + tw / 2), -PI / 2)
-		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.TEXT if on else UI.MUTED)
-		draw_set_transform(Vector2.ZERO, 0)
+		var room = size.x - vis_l - 4
+		if tw > room:
+			fs = int(fs * room / tw)
+			tw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2(cx - tw / 2, top + isz + 3 + lh - 2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
 		if count > 0:
-			var cx = (vis_l + size.x) / 2
-			draw_circle(Vector2(cx, 18), 12, UI.BALL)
+			var bx = cx + isz / 2 - 2
+			draw_circle(Vector2(bx, top + 3), 9, UI.BALL)
 			var t = str(min(count, 9))
-			var tw2 = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			draw_string(f, Vector2(cx - tw2 / 2, 24), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+			var tw2 = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_string(f, Vector2(bx - tw2 / 2, top + 8), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 
 func _build_dock():
 	# the index tabs down the right edge
 	_clear(dock)
 	dock_tabs = {}
-	var cut = int(notch_l * 0.6)        # Sudhi: a little text under the camera is fine, a dead band is not
+	# Sudhi: a little under the camera is fine, a dead band is not; a few px off a curved edge even with no camera
+	var cut = max(int(notch_l * 0.4), 8)
 	dock.custom_minimum_size = Vector2(DOCK_W + cut, 0)
 	var bgr = ColorRect.new()
 	bgr.color = UI.BG if UI.light else UI.RAIL
 	bgr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bgr.offset_top = -pad.y - 2       # the rail's colour runs to the top and bottom of the glass
+	bgr.offset_bottom = pad.y + 2
 	bgr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_child(bgr)
 	var v = UI.vb(6)
@@ -699,6 +744,7 @@ func _build_dock():
 		var key = t[0]
 		var tb = IndexTab.new()
 		tb.label = t[1]
+		tb.icon = t[2]
 		tb.col = Color(UI.TAB_COLS[key])
 		tb.on = key == cur
 		tb.inset = cut
@@ -1080,6 +1126,48 @@ func open_sheet(title: String, build: Callable):
 	sheet_node = root_c
 	build.call(v)
 	_layout_sheet(s, v)
+
+
+func open_drawer(title: String, build: Callable):
+	# a panel that slides in from the right edge (filters): full height, the page stays visible beside it
+	close_sheet()
+	var root_c = Control.new()
+	root_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dim = ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			close_sheet())
+	root_c.add_child(dim)
+	var w = min(470.0, size.x * 0.42)
+	var bgp = ColorRect.new()          # the drawer's colour runs to the edges of the glass
+	bgp.color = UI.BG2
+	bgp.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	bgp.offset_left = -w - pad.x
+	bgp.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_c.add_child(bgp)
+	var outer = UI.vb(12)
+	var head = UI.hb(8)
+	head.add_child(UI.lbl_fill(title.to_upper(), 28, UI.TEXT, "xbold"))
+	var x = UI.panel(Color(1, 1, 1, 0.07), 14, 9, 9)
+	x.add_child(UI.icon("x", 24, UI.MUTED))
+	UI.tap(x, close_sheet, true)
+	head.add_child(x)
+	outer.add_child(head)
+	var v = UI.vb(10)
+	var sc = UI.scroll(v)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(sc)
+	var m = UI.margin(outer, 22, int(pad.y) + 6, int(pad.x), int(pad.y) + 6)
+	m.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	m.offset_left = -w - pad.x
+	root_c.add_child(m)
+	overlay.add_child(root_c)
+	sheet_node = root_c
+	build.call(v)
 
 
 func _layout_sheet(s: ScrollContainer, v: Control):

@@ -50,13 +50,13 @@ func build():
 	v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	v.offset_left = 56
 	v.offset_right = 56 + 520
-	v.offset_top = 20
-	v.offset_bottom = -16
+	v.offset_top = 8
+	v.offset_bottom = 0
 	holder.add_child(v)
 	var t = UI.vb(-30)
 	# the logo sits on the night painting in every skin: light letters with a soft shadow
 	for w in [["CRICKET", Color("f4f1ea")], ["DYNASTY", UI.GOLD]]:
-		var ll = UI.lbl(w[0], 92, w[1], "xbold")
+		var ll = UI.lbl(w[0], 84, w[1], "xbold")
 		ll.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 		ll.add_theme_constant_override("shadow_offset_x", 0)
 		ll.add_theme_constant_override("shadow_offset_y", 4)
@@ -96,7 +96,7 @@ func build():
 		v.add_child(_item("Load Career", "save", "Three save slots", _load))
 	v.add_child(UI.sp(0, 10))
 	v.add_child(_item("Settings", "settings", "Sound, colours, skins", func(): UI.main.open("settings")))
-	v.add_child(UI.sp(0, 16))
+	v.add_child(UI.sp(0, 6))
 	v.add_child(UI.lbl("v%s · test build" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
 	_soundtrack(holder)
 	_side(holder)
