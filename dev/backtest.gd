@@ -19,6 +19,7 @@ var user_path := []     # per seed: [[year, strength, rank of n, finish]]
 var spread := {}        # year index -> [sum of (best - worst) strength, n]
 var money := {}         # year index -> [sum of richest/poorest bank ratio, n]
 var leaders := []       # [year, league, top bat runs, top bowl wkts]
+var banks := {}         # year -> [[poorest, richest] Indian bank at season start]
 var purses := {}        # league -> [min purse, max purse, least headroom for a star in league-Cr]
 var seed0 := 0
 
@@ -76,7 +77,9 @@ func _career(sd: int, years: int):
 			for k in G.FAC:
 				if c.fac[k] < 5 and (best == "" or G.upgrade_cost(c, k) < G.upgrade_cost(c, best)):
 					best = k
-			if best != "" and c.balance > G.upgrade_cost(c, best) * 1.3:
+			if s.day % 30 == 0 and not G.board(c).asked:
+				G.ask_board(c)          # a human asks the owner for more once a season
+			if best != "" and c.balance + int(G.board(c).invest_left) - G.upgrade_cost(c, best) > G.reserve(c) * 0.4:
 				G.start_upgrade(best)
 		for lg in s.leagues:
 			if s.day == SN.auction_day(lg) and not lg.get("auction_done", false):
@@ -108,6 +111,8 @@ func _career(sd: int, years: int):
 					if not money.has(yi): money[yi] = [0.0, 0]
 					money[yi][0] += rich / max(1.0, poor)
 					money[yi][1] += 1
+					if not banks.has(yi): banks[yi] = []
+					banks[yi].append([poor, rich])
 		var f = G.user_fixture_today()
 		if f != null:
 			G.play_fixture(f)
@@ -185,6 +190,15 @@ func _report(years: int, seeds: int):
 	for y in money.keys():
 		if y % 4 == 0: ml.append("y%d x%.1f" % [y + 1, money[y][0] / money[y][1]])
 	print("India richest/poorest bank: ", ", ".join(ml))
+	var yk2 = banks.keys()
+	yk2.sort()
+	for y in yk2:
+		var lo = 0.0
+		var hi = 0.0
+		for e in banks[y]:
+			lo += e[0]
+			hi += e[1]
+		print("  India banks at season start y%d: poorest %s, richest %s" % [y + 1, G.money(int(lo / banks[y].size())), G.money(int(hi / banks[y].size()))])
 	for i in user_path.size():
 		print("career %d (weakest Indian side):" % i)
 		for p in user_path[i]:

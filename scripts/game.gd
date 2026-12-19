@@ -1069,10 +1069,114 @@ func season_net(c: Dictionary) -> int:
 const OWNER_PURSE_ROOM = {"money": 0.05, "youth": 0.10, "win": 0.15}
 
 
-func purse_room(c: Dictionary) -> int:
-	# how much more of the bank may go into the purse this season, on top of what has moved already
+# ---- money the IPL / FM way (Sudhi 2026-12-19): the franchise keeps an operating reserve (two seasons of running
+# costs); each pre-season everything above it goes to the owners as their profit, so the bank never compounds into
+# thousands of crores. The owners set the season's budgets (purse top-up, staff, building work) from last season's
+# profit, the results and their personality, and they put their own money into building projects: an ambitious owner
+# funds a lot, a money-minded one little. The auction purse stays capped by the league. Once a season the coach
+# may ask for more.
+const OWNER_STAFF_ROOM = {"money": 0.25, "youth": 0.5, "win": 0.5}
+const OWNER_REINVEST = {"money": 0.35, "youth": 0.5, "win": 0.6}      # share of last season's profit put back into your budgets
+const OWNER_INVEST = {"money": 0.04, "youth": 0.10, "win": 0.10}        # building money they put in, x league purse
+const RESERVE_SEASONS = 2.0
+
+
+func running_costs(c: Dictionary) -> int:
+	# a season of salaries, staff and upkeep
+	var fc = fin_forecast(c, true)
+	var n = 0
+	for k in fc.spend:
+		n += int(fc.spend[k])
+	return n
+
+
+func reserve(c: Dictionary) -> int:
+	var b = c.get("board", {})
+	if b.has("reserve"):
+		return int(b.reserve)
+	return int(running_costs(c) * RESERVE_SEASONS)
+
+
+func board(c: Dictionary) -> Dictionary:
+	# this season's budget; worked out once a year (lazily for the first season of a career)
+	var b = c.get("board", {})
+	if b.is_empty() or int(b.get("year", 0)) != s.year:
+		b = _set_board(c, 0)
+	return b
+
+
+func _set_board(c: Dictionary, payout: int) -> Dictionary:
 	var lg = s.leagues[c.lg]
-	return int(lg.purse * OWNER_PURSE_ROOM.get(str(c.get("owner", "win")), 0.1))
+	var ow = str(c.get("owner", "win"))
+	var last = int(c.balance) - int(c.get("bal_jan", c.balance)) + payout      # last season's profit
+	var re = int(max(0, last) * OWNER_REINVEST.get(ow, 0.5))
+	var mood = 1.0
+	if last > 0:
+		mood += clampf(float(last) / lg.purse, 0.0, 0.4)
+	elif last < 0:
+		mood -= clampf(float(-last) / lg.purse, 0.0, 0.3)
+	if c.id == s.user.club:
+		mood *= 0.75 + clampf(float(s.user.conf) / 100.0, 0.0, 1.0) * 0.5     # trusted coaches get more
+	# more revenue = bigger budgets: a quarter of the reinvested profit can go into the auction purse on top of the
+	# owner's usual allowance
+	var b = {"year": s.year, "mood": snappedf(mood, 0.01), "asked": false, "payout": payout, "last": last, "reinvest": re,
+		"reserve": int(running_costs(c) * RESERVE_SEASONS),
+		"purse": int(min(lg.purse * OWNER_PURSE_ROOM.get(ow, 0.1) * mood + re * 0.25, max(0, c.balance))),
+		"staff": snappedf(OWNER_STAFF_ROOM.get(ow, 0.5) * mood, 0.01),
+		"invest": int(lg.purse * OWNER_INVEST.get(ow, 0.08) * mood / 10000) * 10000}
+	b["invest_left"] = b.invest
+	c["board"] = b
+	return b
+
+
+func _board_text(c: Dictionary, b: Dictionary) -> String:
+	var t = ""
+	if int(b.last) > 0:
+		t += "Last season's profit: %s. %s is reinvested in your budgets; %s went to the owners. The club keeps a reserve of %s (two seasons of running costs).\n\n" % [money(int(b.last)), money(int(b.reinvest)), money(int(b.payout)), money(int(b.reserve))]
+	else:
+		t += "No profit last season, so nothing extra to reinvest. The club keeps its reserve of %s.\n\n" % money(int(b.reserve))
+	t += "This season's budget:\n• Auction purse top-up from the bank: up to %s\n• Staff budget: up to +%d%%\n• Owners' money for building work: %s\n\nYou can ask for more once a season on the Finances page." % [money(int(b.purse)), int(float(b.staff) * 100), money(int(b.invest))]
+	return t
+
+
+func owner_payout(c: Dictionary) -> int:
+	# pre-season: part of last season's profit is reinvested in the coach's budgets (stays in the bank); the owners
+	# take everything above the reserve plus that reinvested share, so the bank can't pile up year after year
+	var last = int(c.balance) - int(c.get("bal_jan", c.balance))
+	var re = int(max(0, last) * OWNER_REINVEST.get(str(c.get("owner", "win")), 0.5))
+	var over = int(c.balance) - int(running_costs(c) * RESERVE_SEASONS) - re
+	if over <= 0:
+		return 0
+	var d = int(over / 10000) * 10000
+	c.balance -= d
+	_fin(c, "spend", "Profit to the owners", d)
+	return d
+
+
+func ask_board(c: Dictionary) -> Dictionary:
+	# the coach asks for more, once a season: the owner's mood and his confidence in you decide
+	var b = board(c)
+	if b.asked:
+		return {"ok": false, "text": "You have already asked this season."}
+	b.asked = true
+	var ow = str(c.get("owner", "win"))
+	var chance = 0.2 + clampf(float(s.user.conf) / 100.0, 0.0, 1.0) * 0.5 + (0.15 if int(b.last) > 0 else -0.1) - (0.15 if ow == "money" else 0.0)
+	if rng.randf() < chance:
+		var lg = s.leagues[c.lg]
+		b.purse = int(min(b.purse * 1.5 + lg.purse * 0.02, max(0, c.balance)))
+		b.staff = snappedf(b.staff + 0.15, 0.01)
+		var more = int(lg.purse * 0.05 / 10000) * 10000
+		b.invest += more
+		b.invest_left += more
+		return {"ok": true, "text": "The owner agrees: purse top-up up to %s, staff budget up to +%d%%, and %s more of his own money for building work." % [money(b.purse), int(b.staff * 100), money(more)]}
+	s.user.conf = clampf(s.user.conf - 3.0, 0, 100)
+	conf_log("Asked for more money")
+	return {"ok": false, "text": "The owner says no: \"Show me results first.\" His confidence in you drops a little."}
+
+
+func purse_room(c: Dictionary) -> int:
+	# how much of the bank may go into the purse this season (the owner's budget)
+	return int(board(c).purse)
 
 
 func move_purse(c: Dictionary, amt: int):
@@ -1090,7 +1194,7 @@ func move_purse(c: Dictionary, amt: int):
 
 
 func staff_room(c: Dictionary) -> int:
-	return int(ST.budget(c) * (0.25 if str(c.get("owner", "win")) == "money" else 0.5))
+	return int(ST.budget(c) * float(board(c).staff))
 
 
 func set_staff_extra(c: Dictionary, extra: int):
@@ -1654,6 +1758,12 @@ func _new_year():
 	s.year += 1
 	s.review = null
 	for c in s.clubs:
+		# the owners take last season's surplus above the operating reserve, then set this season's budget
+		var pay = owner_payout(c)
+		c["paid_out"] = int(c.get("paid_out", 0)) + pay
+		var bd = _set_board(c, pay)
+		if c.id == s.user.club:
+			msg("The owner's budget for %d" % s.year, _board_text(c, bd), "owner", null, false)
 		c["bal_jan"] = c.balance
 		c.fin = {"income": {}, "spend": {}}
 		c["purse_moved"] = 0
@@ -1867,8 +1977,15 @@ func start_upgrade(key: String) -> String:
 	if c.fac[key] >= 5:
 		return "Already at the top level"
 	var cost = upgrade_cost(c, key)
-	if c.balance < cost:
-		return "Not enough money: it costs %s" % money(cost)
+	# the owners put in their building money first; the club's bank pays the rest
+	var bd = board(c)
+	var inv = mini(cost, int(bd.invest_left))
+	if c.balance + inv < cost:
+		return "Not enough money: it costs %s (the owners put in %s, the bank has %s)" % [money(cost), money(inv), money(c.balance)]
+	if inv > 0:
+		bd.invest_left = int(bd.invest_left) - inv
+		c.balance += inv
+		_fin(c, "income", "Owners' investment", inv)
 	c.balance -= cost
 	_fin(c, "spend", "Building work", cost)
 	c.upgrade = {"key": key, "done": s.day + upgrade_days(c, key)}

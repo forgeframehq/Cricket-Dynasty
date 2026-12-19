@@ -747,7 +747,7 @@ func _deliver(inn: Dictionary) -> Dictionary:
 		# run out attempts on aggressive running
 		var running = int(teams[inn.bat].bat.get("running", 0)) if teams[inn.bat].user else (1 if inn.target != null and rrr() > 10 else 0)
 		if o in [1, 2] and r.randf() < (0.006 if running == 0 else 0.016) * (1.4 - bat.a.rn / 100.0):
-			var out_pid = bat_id if r.randf() < 0.5 else inn.non
+			var out_pid = bat_id if r.randf() < 0.5 or inn.non < 0 or not inn.card.has(inn.non) else inn.non
 			var f = _fielder(inn, false)
 			var how3 = {"how": "run out", "fielder": f, "out": out_pid}
 			runs = o - 1 if o > 1 else 0

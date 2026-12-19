@@ -10,7 +10,7 @@ func build():
 	body.add_child(UI.clubbar())
 	var h = panes(16, 22)
 	var lp = UI.panel(MN.PANEL, 18, 26, 16)
-	lp.custom_minimum_size = Vector2(360, 0)
+	lp.custom_minimum_size = Vector2(360 if UI.ts() < 1.2 else 320, 0)
 	lp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(12)
 	lp.add_child(UI.scroll(v))
@@ -91,7 +91,21 @@ func _budget(v: VBoxContainer, c: Dictionary, lg: Dictionary):
 	# the budget split (Sudhi 2026-12-19, like FIFA's wage and transfer budgets): slide money between the bank and
 	# the auction purse, and raise the staff budget; the owner sets how far each can go
 	v.add_child(UI.sp(0, 6))
-	v.add_child(MN.tag("Budget", UI.GOLD, 18))
+	v.add_child(MN.tag("The owner's budget", UI.GOLD, 18))
+	var bd = G.board(c)
+	if int(bd.get("last", 0)) > 0:
+		v.add_child(UI.wrap("Last season's profit %s: %s reinvested in your budgets, %s to the owners." % [G.money(int(bd.last)), G.money(int(bd.get("reinvest", 0))), G.money(int(bd.payout))], 16, UI.GOLD, "semi"))
+	v.add_child(UI.kv("Club reserve", G.money(int(bd.reserve)), UI.TEXT, 16))
+	v.add_child(UI.kv("Owners' building money", G.money(int(bd.invest_left)), UI.GREEN, 16))
+	v.add_child(UI.wrap("Like a real franchise: each pre-season part of the profit goes back into your budgets (more for an ambitious owner) and the owners take the rest above the club's reserve. They also put their own money into building work. More revenue means bigger budgets.", 14, UI.DIM))
+	if not bd.asked:
+		v.add_child(UI.btn("Ask the owner for more", func():
+			var r = G.ask_board(c)
+			UI.toast(r.text, UI.GREEN if r.ok else UI.AMBER)
+			G.msg("Budget request: " + ("yes" if r.ok else "no"), r.text, "owner", null, false)
+			refresh(), "secondary", "hand-coins", 48))
+	else:
+		v.add_child(UI.lbl("You have asked this season", 15, UI.DIM))
 	if G.s.auction != null:
 		v.add_child(UI.wrap("The auction is on: the budget is locked until it ends.", 15, UI.AMBER))
 		return
@@ -174,12 +188,16 @@ func _forecast(v: VBoxContainer, c: Dictionary, lg: Dictionary):
 	if key != "":
 		var cost = G.upgrade_cost(c, key)
 		var line = ""
-		if c.balance >= cost:
-			line = "you can afford it now"
-		elif net <= 0:
+		var bd = G.board(c)
+		var have = int(c.balance) + int(bd.invest_left)
+		# a season adds the owners' building money plus what profit the club keeps
+		var rate = int(bd.invest) + max(0, net) * G.OWNER_REINVEST.get(str(c.get("owner", "win")), 0.5) if c.balance >= G.reserve(c) else int(bd.invest) + max(0, net)
+		if have >= cost:
+			line = "you can afford it now (bank plus the owners' money)"
+		elif rate <= 0:
 			line = "not at this rate"
 		else:
-			var yrs = ceili(float(cost - c.balance) / net)
+			var yrs = ceili(float(cost - have) / rate)
 			line = "about %d season%s at this rate" % [yrs, "" if yrs == 1 else "s"]
 		v.add_child(UI.kv("Saving for", "%s level %d · %s" % [G.FAC_NAME[key], c.fac[key] + 1, G.money(cost)], UI.TEXT, 16))
 		v.add_child(UI.lbl_fill(line, 15, UI.GOLD, "semi"))
