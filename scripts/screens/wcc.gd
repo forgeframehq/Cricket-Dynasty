@@ -14,7 +14,7 @@ func build():
 		_before(h)
 	else:
 		_groups(h, w)
-	var rp = pane(360, 6)
+	var rp = pane(360 if get_viewport_rect().size.x >= 1250 else 250, 6)
 	h.add_child(rp[0])
 	var r = rp[1]
 	if w != null:

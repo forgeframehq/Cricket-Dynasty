@@ -46,7 +46,7 @@ func _squad():
 		sort_k = i
 		refresh(), 15, 4))
 	v.add_child(top)
-	v.add_child(CW.ledger_head([["", 74, HORIZONTAL_ALIGNMENT_CENTER], ["Fitness", 76, HORIZONTAL_ALIGNMENT_CENTER], ["Salary", 100], ["Contract", 84]]))
+	v.add_child(CW.ledger_head([["XI", 40, HORIZONTAL_ALIGNMENT_CENTER], ["Fitness", 64, HORIZONTAL_ALIGNMENT_CENTER], ["Salary", 92], ["Years", 56]]))
 	var ps = c.players.map(func(pid): return s.players[pid])
 	match sort_k:
 		0: ps.sort_custom(func(a, b):
@@ -57,12 +57,12 @@ func _squad():
 		2: ps.sort_custom(func(a, b): return G.age(a) < G.age(b))
 		3: ps.sort_custom(func(a, b): return a.price > b.price)
 	for p in ps:
-		var inxi = UI.chip("In XI", Color(UI.GREEN, 0.16), UI.GREEN, 13) if p.id in c.get("xi", []) else Control.new()
-		var extra = [[inxi, 74, HORIZONTAL_ALIGNMENT_CENTER], [FITBAR.new().setup(p, 60), 76, HORIZONTAL_ALIGNMENT_CENTER], [G.money(p.price), 100], ["%d yr%s" % [p.years, "" if p.years == 1 else "s"], 84]]
+		var inxi = UI.icon("check", 22, UI.GREEN) if p.id in c.get("xi", []) else Control.new()
+		var extra = [[inxi, 40, HORIZONTAL_ALIGNMENT_CENTER], [FITBAR.new().setup(p, 48), 64, HORIZONTAL_ALIGNMENT_CENTER], [G.money(p.price), 92], [str(p.years), 56]]
 		var id = p.id
 		v.add_child(CW.prow(p, func(): CW.open_player(id), extra))
 	# limits and balance of the squad
-	var rp = pane(300, 6)
+	var rp = pane(280, 6)
 	h.add_child(rp[0])
 	var r = rp[1]
 	r.add_child(UI.caps("Squad rules", 15, UI.accent))

@@ -84,7 +84,10 @@ static func ledger_head(extra: Array = []) -> Control:
 		bars.add_child(_head_lbl(g, COL_BAR))
 	bars.visible = false
 	h.add_child(bars)
-	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM)
+	var ex = 0
+	for e in extra:
+		ex += int(e[1]) + 14
+	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM + maxi(0, ex - 230))
 	for e in extra:
 		var hl = _head_lbl(e[0], e[1])
 		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if e.size() < 3 else e[2]
@@ -164,7 +167,10 @@ static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi :=
 		bars.add_child(cell(MN.gbar(MN.group_avg(p, g), 64), COL_BAR, HORIZONTAL_ALIGNMENT_LEFT))
 	bars.visible = false
 	h.add_child(bars)
-	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM)
+	var ex = 0
+	for c in right:
+		ex += (int(c[1]) if c is Array else 100) + 14
+	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM + maxi(0, ex - 230))
 	for c in right:
 		if c is Array:
 			h.add_child(cell(c[0], c[1], HORIZONTAL_ALIGNMENT_RIGHT if c.size() < 3 else c[2]))

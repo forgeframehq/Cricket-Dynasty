@@ -132,8 +132,10 @@ static func stats4(p: Dictionary) -> Array:
 
 
 static func sub_line(p: Dictionary) -> String:
-	var st = W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))
-	return "%d  ·  %s  ·  %s" % [G.age(p), W.role_long(p), st]
+	# the role chip already says BOWL / AR: bowlers show their bowling, batters their place and hand (TV style)
+	if p.role in ["BOWL", "AR"]:
+		return "%d  ·  %s" % [G.age(p), W.STYLE_NAMES.get(p.style, "Does not bowl")]
+	return "%d  ·  %s  ·  %s" % [G.age(p), W.role_long(p), "LHB" if p.hand == "L" else "RHB"]
 
 
 static func segbar(p: Dictionary, key: String, w := 96.0, h := 14.0, n := 10) -> Control:

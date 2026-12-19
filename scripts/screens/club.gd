@@ -14,7 +14,7 @@ func build():
 	var right = UI.seg(["Facilities", "Academy", "Sponsors", "Tickets"], tab, func(i):
 		args["tab"] = i
 		refresh(), 17, 7)
-	right.custom_minimum_size = Vector2(560, 0)
+	right.custom_minimum_size = Vector2(560 if UI.main == null or UI.main.get_viewport_rect().size.x >= 1250 else 400, 0)
 	body.add_child(UI.clubbar(right))
 	match tab:
 		1: _academy()
@@ -40,7 +40,8 @@ func _art(tex: Texture2D, h: float) -> TextureRect:
 func _facilities():
 	var c = G.uc()
 	var h = panes()
-	var lp = pane(400, 6)
+	var wide = get_viewport_rect().size.x >= 1250
+	var lp = pane(400 if wide else 300, 6)
 	h.add_child(lp[0])
 	var v = lp[1]
 	var art = G.stadium_art(c)
@@ -65,7 +66,7 @@ func _facilities():
 	var rp = pane(0, 6)
 	h.add_child(rp[0])
 	var g = GridContainer.new()
-	g.columns = 2
+	g.columns = 2 if wide else 1
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for key in G.FAC:
