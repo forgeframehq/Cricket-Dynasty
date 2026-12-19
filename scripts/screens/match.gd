@@ -353,7 +353,9 @@ func _fill_page():
 		page_box.add_child(sc)
 		match st:
 			"running": _feed_panel(r)
-			"review": _review_panel(r)
+			"review":
+				# the answer buttons stay pinned under the scroll so they are never off the bottom
+				page_box.add_child(_review_panel(r))
 			"break": _break_panel(r)
 			_: _controls(r)
 		return
@@ -1387,7 +1389,7 @@ func _break_panel(r: VBoxContainer):
 		refresh(), "primary", "play", 54))
 
 
-func _review_panel(r: VBoxContainer):
+func _review_panel(r: VBoxContainer) -> Control:
 	var pd = m.pending
 	var ev = pd.ev
 	var ap = ev.appeal
@@ -1412,7 +1414,7 @@ func _review_panel(r: VBoxContainer):
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(y)
 	row.add_child(n)
-	r.add_child(row)
+	return row
 
 
 func _show_drs(ev: Dictionary):
