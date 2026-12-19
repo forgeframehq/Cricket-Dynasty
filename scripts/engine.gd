@@ -311,6 +311,8 @@ func auto_intent(inn: Dictionary, pid: int) -> int:
 	elif role == "Finisher" and ph != "pp": i += 1
 	if role == "Anchor" and ph == "mid": i -= 0
 	if role == "Tail": i = 3 if ph == "death" else 2
+	if int(teams[inn.bat].get("style", -1)) == 0 and tac.get("bat", {}).get(ph, -1) == -1 and role != "Tail":
+		i += 1    # an aggressive-batting coach
 	# the game plan's situation rules
 	var rules = tac.get("bat", {}) if not tac.is_empty() else {}
 	if rules.get("rebuild", false) and inn.wkts >= 3 and ov < 6:
@@ -475,6 +477,13 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 	if playoff and "big_match" in bat.traits: S += 3
 	var B = bowl_skill(bwl, ph)
 	if bwl.style == "": B = bwl.a.bw * 0.6
+	# the coaches' edges (tactics, difficulty), motivation in the last five overs, and the coach's style
+	var tbat = teams[inn.bat]
+	var tbwl = teams[inn.bowl]
+	S += float(tbat.get("edge", 0.0)) + (float(tbat.get("clutch", 0.0)) if ov >= 15 else 0.0)
+	B += float(tbwl.get("edge", 0.0)) + (float(tbwl.get("clutch", 0.0)) if ov >= 15 else 0.0)
+	if (int(tbwl.get("style", -1)) == 1 and spin) or (int(tbwl.get("style", -1)) == 2 and not spin and bwl.style != ""):
+		B += 1.0
 	var fatigue = 0.0
 	var d = (S - B) / 20.0
 	var x = float(intent) - 2.0

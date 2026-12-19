@@ -104,29 +104,53 @@ func run(m):
 		if a.begins_with("only="):
 			only = Array(a.substr(5).split(","))
 	await snap("menu", 0.6)
+	UI.close_sheet()
+	main.open("howto")
+	await snap("howto")
+	main.back()
+	main.open("extras")
+	await snap("extras")
+	main.back()
 	# new career, step by step
 	main.open("new_career", {"slot": 2})
 	var nc = top()
 	await snap("new_you")
-	nc.mname = "Sudhi Test"
+	nc.fn = "Sudhi"
+	nc.ln = "Test"
 	nc.step = 1
+	nc.refresh()
+	await snap("new_skills")
+	nc.unemployed = true
+	nc.offers = nc._make_offers()
+	nc.step = 5
+	nc.refresh()
+	await snap("new_jobs")
+	nc.unemployed = false
+	nc.step = 2
 	nc.refresh()
 	await snap("new_league")
 	nc.lg_i = 2 if "eng" in only else 0
-	nc.step = 2
+	nc.step = 3
 	nc.refresh()
 	if nc.lg_i == 0:
 		nc.swaps = {"DCH": nc.world.leagues[0].clubs[9]}
 		nc._rebuild()
 		nc.refresh()
 	await snap("new_custom")
-	nc.step = 3
+	nc.step = 4
 	nc.refresh()
 	nc.club_i = nc.world.leagues[nc.lg_i].clubs[3]
 	nc.refresh()
 	await snap("new_club")
 	nc._start()
 	await snap("home_jan")
+	main.open("editor", {})
+	var ed = top()
+	ed.tab = 1
+	ed.pid = G.uc().players[0]
+	ed.refresh()
+	await snap("editor")
+	main.back()
 	for sc in ["squad", "player", "table", "fixtures", "club", "owner", "finances", "retain", "search", "inbox", "history"]:
 		if not want(sc) and not want("all"):
 			continue

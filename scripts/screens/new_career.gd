@@ -6,28 +6,60 @@ const W = preload("res://scripts/world.gd")
 const NM = preload("res://scripts/names.gd")
 const MN = preload("res://scripts/mn.gd")
 
+const FACE = preload("res://scripts/widgets/face.gd")
+
+# the steps of a new career
+const S_YOU = 0
+const S_SKILL = 1
+const S_LG = 2
+const S_CUS = 3
+const S_CLUB = 4
+const S_JOBS = 5
+const TITLES = ["Head coach", "Coaching skills", "Pick a league", "Customise league", "Pick your franchise", "Job offers"]
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
 var step := 0
 var world = null
 var seed_v := 0
-var mname := ""
-var mnat := "India"
 var lg_i := 0
 var club_i := -1
 var year := 2027
 var swaps := {}   # classic franchise key -> id of the club it replaces (the "Customise league" step)
+# the head coach (Sudhi, 2026-12-19: an FM-style profile, so you can create a coach you like)
+var fn := ""
+var ln := ""
+var mnat := "India"
+var dob := [1984, 6, 15]
+var face := {}
+var badge := 3      # G.BADGES
+var past := 2       # G.PASTS
+var style := 0      # G.STYLES
+var skills := {}    # G.COACH_SKILLS key -> 1..10
+var diff := 1       # G.DIFFS
+var unemployed := false
+var offers := []
 
 
 func build():
 	chrome = false
 	if world == null:
 		_roll()
-	body.add_child(UI.topbar(["New career", "Pick a league", "Customise league", "Pick your franchise"][step]))
+	if face.is_empty():
+		face = FACE.default_face()
+	if skills.is_empty():
+		for k in G.COACH_SKILLS:
+			skills[k] = 5
+		_fit_points()
+	body.add_child(UI.topbar("New career" if step == S_YOU else TITLES[step]))
 	var h = panes()
 	match step:
-		0: _you(h)
-		1: _leagues(h)
-		2: _custom(h)
-		3: _clubs(h)
+		S_YOU: _you(h)
+		S_SKILL: _skills(h)
+		S_LG: _leagues(h)
+		S_CUS: _custom(h)
+		S_CLUB: _clubs(h)
+		S_JOBS: _jobs(h)
 
 
 func _roll():
@@ -61,25 +93,137 @@ func _classic(k: String) -> Dictionary:
 	return {}
 
 
+# ---------------------------------------------------------------- the head coach
+
+func _profile() -> Dictionary:
+	return {"name": ("%s %s" % [fn.strip_edges(), ln.strip_edges()]).strip_edges(), "fn": fn.strip_edges(), "ln": ln.strip_edges(),
+		"nat": mnat, "dob": dob.duplicate(), "face": face.duplicate(), "badge": badge, "past": past, "style": style,
+		"skills": skills.duplicate(), "diff": diff}
+
+
+func _cred() -> int:
+	# coaching record: the badge plus the playing past, 0..7. The biggest franchises want a strong one.
+	return badge + past
+
+
+func _rep() -> float:
+	# starting reputation before the league is known (the league adds its own part)
+	return 40.0 + G.BADGE_REP[badge] + G.PAST_REP[past]
+
+
+func _points() -> int:
+	# skill points to spread: more with a higher badge and a bigger playing past
+	return G.COACH_SKILLS.size() * 5 + [-3, 0, 2, 4, 7][badge] + [0, 1, 2, 3][past]
+
+
+func _used() -> int:
+	var t = 0
+	for k in skills:
+		t += int(skills[k])
+	return t
+
+
+func _fit_points():
+	# keep the spread inside the points the badge and past give (take from the biggest skill first)
+	while _used() > _points():
+		var best = ""
+		for k in skills:
+			if best == "" or skills[k] > skills[best]:
+				best = k
+		if skills[best] <= 1:
+			break
+		skills[best] -= 1
+
+
+func _small_input(text: String, ph: String, cb: Callable) -> LineEdit:
+	var le = UI.input(text, ph, cb)
+	le.custom_minimum_size = Vector2(0, 54)
+	le.add_theme_font_size_override("font_size", 22)
+	le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return le
+
+
+func _age() -> int:
+	var a = year - 1 - int(dob[0])
+	return a
+
+
+func _option(items: Array, sel: int, cb: Callable, minw := 0) -> OptionButton:
+	var ob = OptionButton.new()
+	for it in items:
+		ob.add_item(str(it))
+	ob.select(clampi(sel, 0, items.size() - 1))
+	ob.custom_minimum_size = Vector2(minw, 48)
+	ob.add_theme_font_override("font", UI.fonts["semi"])
+	ob.add_theme_font_size_override("font_size", 19)
+	ob.get_popup().add_theme_font_size_override("font_size", 22)
+	ob.item_selected.connect(cb)
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return ob
+
+
 func _you(h: HBoxContainer):
-	var pv = pane(520)
-	h.add_child(pv[0])
-	var v = pv[1]
-	v.add_child(UI.caps("Head coach", 18, UI.accent))
-	v.add_child(UI.input(mname, "Your name", func(t): mname = t))
-	v.add_child(UI.sp(0, 6))
-	v.add_child(UI.caps("Your nation", 18, UI.accent))
+	# left: who you are; right: your record and how you like to play
+	var lv = _box(0, 8)
+	h.add_child(lv[0])
+	var v = lv[1]
+	var top = UI.hb(14)
+	var fw = FACE.new()
+	fw.custom_minimum_size = Vector2(118, 118)
+	fw.setup(face)
+	var fb = UI.vb(4)
+	fb.add_child(fw)
+	var look = UI.chip("CHANGE LOOK", Color(1, 1, 1, 0.06), UI.TEXT, 14)
+	UI.tap(look, _look_sheet, true)
+	fb.add_child(look)
+	top.add_child(fb)
+	var nv = UI.vb(6)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nv.add_child(UI.caps("Head coach", 16, UI.accent))
+	nv.add_child(_small_input(fn, "First name", func(t): fn = t))
+	nv.add_child(_small_input(ln, "Surname", func(t): ln = t))
+	top.add_child(nv)
+	v.add_child(top)
+	v.add_child(UI.caps("Date of birth", 15, UI.MUTED))
+	var dr = UI.hb(8)
+	var days = []
+	for i in 31:
+		days.append(str(i + 1))
+	var years = []
+	for y in range(year - 75, year - 23):
+		years.append(str(y))
+	dr.add_child(_option(days, int(dob[2]) - 1, func(i): dob[2] = i + 1))
+	dr.add_child(_option(MONTHS, int(dob[1]) - 1, func(i): dob[1] = i + 1))
+	dr.add_child(_option(years, int(dob[0]) - (year - 75), func(i):
+		dob[0] = year - 75 + i
+		refresh()))
+	var al = UI.lbl("Age %d" % _age(), 18, UI.TEXT, "semi")
+	dr.add_child(al)
+	v.add_child(dr)
+	v.add_child(UI.caps("Nationality", 15, UI.MUTED))
+	var nr = UI.panel(Color(1, 1, 1, 0.05), 10, 12, 8, UI.LINE)
+	var nh = UI.hb(10)
+	nh.add_child(UI.flag(mnat, 32))
+	nh.add_child(UI.lbl_fill(mnat, 20, UI.TEXT, "semi"))
+	nh.add_child(UI.lbl("ANY NATION  ▾", 14, UI.accent, "xbold"))
+	nr.add_child(nh)
+	UI.tap(nr, _nation_sheet, true)
+	v.add_child(nr)
+	# quick picks: the cricket nations
 	var g = GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
+	g.columns = 4
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 5)
+	g.add_theme_constant_override("v_separation", 5)
 	for n in NM.NATS.keys():
 		var on = n == mnat
-		var b = UI.panel(Color(UI.accent, 0.22) if on else Color(1, 1, 1, 0.04), 10, 10, 6, Color(UI.accent, 0.7) if on else UI.LINE)
+		var b = UI.panel(Color(UI.accent, 0.22) if on else Color(1, 1, 1, 0.04), 8, 8, 3, Color(UI.accent, 0.7) if on else UI.LINE)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var bh = UI.hb(8)
-		bh.add_child(UI.flag(n, 26))
-		bh.add_child(UI.lbl_fill(n, 17, UI.TEXT if on else UI.MUTED, "semi"))
+		var bh = UI.hb(6)
+		bh.add_child(UI.flag(n, 22))
+		var bl = UI.lbl_fill(n, 15, UI.TEXT if on else UI.MUTED, "semi")
+		UI.fit(bl, 0.7)
+		bh.add_child(bl)
 		b.add_child(bh)
 		var nn = n
 		UI.tap(b, func():
@@ -87,23 +231,289 @@ func _you(h: HBoxContainer):
 			refresh(), true)
 		g.add_child(b)
 	v.add_child(g)
-	var rv = pane()
+
+	var rv = _box(0, 6)
 	h.add_child(rv[0])
 	var r = rv[1]
-	r.add_child(UI.caps("How it works", 18, UI.GOLD))
-	for line in ["Every team, player and ground in Cricket Dynasty is made up.",
-			"Four T20 leagues around the world, eight franchises each. Fourteen league games, then the top four go to the playoffs.",
-			"Each year starts with an auction. You keep the players under contract and bid for the rest.",
-			"In your matches you set the plan at every over break: who bowls, the field, how each batter plays.",
-			"The owner sets a goal each season. Miss it twice and you are out of a job. Do well and bigger franchises call."]:
-		r.add_child(UI.wrap("•  " + line, 19, UI.MUTED))
-	r.add_child(UI.sp(0, 8))
-	r.add_child(UI.btn("Next", func():
-		if mname.strip_edges() == "":
-			UI.toast("Type your name first", UI.AMBER)
+	r.add_child(UI.caps("Coaching badge", 15, UI.accent))
+	r.add_child(UI.seg(G.BADGES, badge, func(i):
+		badge = i
+		_fit_points()
+		refresh(), 15, 7))
+	r.add_child(UI.lbl_fill(G.BADGE_NOTE[badge], 15, UI.DIM))
+	r.add_child(UI.caps("Playing past", 15, UI.accent))
+	r.add_child(UI.seg(G.PASTS, past, func(i):
+		past = i
+		_fit_points()
+		refresh(), 15, 7))
+	r.add_child(UI.lbl_fill(G.PAST_NOTE[past], 15, UI.DIM))
+	r.add_child(UI.caps("Coaching style", 15, UI.accent))
+	var sg = GridContainer.new()
+	sg.columns = 3
+	sg.add_theme_constant_override("h_separation", 5)
+	sg.add_theme_constant_override("v_separation", 5)
+	for i in G.STYLES.size():
+		var on = i == style
+		var b = UI.panel(UI.accent if on else Color(1, 1, 1, 0.04), 8, 8, 5, Color(UI.accent, 0.7) if on else UI.LINE)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sl = UI.lbl(G.STYLES[i], 15, UI.on_color(UI.accent) if on else UI.MUTED, "semi")
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.fit(sl, 0.7)
+		b.add_child(sl)
+		var ii = i
+		UI.tap(b, func():
+			style = ii
+			refresh(), true)
+		sg.add_child(b)
+	r.add_child(sg)
+	r.add_child(UI.lbl_fill(G.STYLE_NOTE[style], 15, UI.DIM))
+	var gap = Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.add_child(gap)
+	var sr = UI.hb(10)
+	sr.add_child(UI.lbl("Starting reputation", 16, UI.MUTED))
+	sr.add_child(UI.sp())
+	sr.add_child(UI.stars(_rep() + 14.0, 20))
+	r.add_child(sr)
+	r.add_child(UI.btn("Next: coaching skills", func():
+		if fn.strip_edges() == "" or ln.strip_edges() == "":
+			UI.toast("Type your first name and surname", UI.AMBER)
 			return
-		step = 1
-		refresh(), "primary", "chevron-right"))
+		step = S_SKILL
+		refresh(), "primary", "chevron-right", 54))
+
+
+func _look_sheet():
+	UI.sheet("Your look", func(v):
+		var fw = FACE.new()
+		fw.custom_minimum_size = Vector2(150, 150)
+		fw.setup(face)
+		var c = CenterContainer.new()
+		c.add_child(fw)
+		v.add_child(c)
+		var g = GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 6)
+		for k in FACE.OPTS:
+			var row = UI.hb(6)
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(UI.lbl_fill(FACE.LABELS[k], 18, UI.MUTED))
+			var kk = k
+			var val = UI.lbl("", 18, UI.TEXT, "semi")
+			var show = func():
+				var o = FACE.OPTS[kk][int(face.get(kk, 0))]
+				val.text = o if not (o is String and o.length() == 6 and o.is_valid_hex_number()) else "%d / %d" % [int(face.get(kk, 0)) + 1, FACE.OPTS[kk].size()]
+			show.call()
+			var step_f = func(d):
+				face[kk] = posmod(int(face.get(kk, 0)) + d, FACE.OPTS[kk].size())
+				fw.setup(face)
+				show.call()
+			row.add_child(UI.btn("", func(): step_f.call(-1), "secondary", "chevron-left", 44))
+			val.custom_minimum_size = Vector2(110, 0)
+			val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(val)
+			row.add_child(UI.btn("", func(): step_f.call(1), "secondary", "chevron-right", 44))
+			g.add_child(row)
+		v.add_child(g)
+		var br = UI.hb(10)
+		br.add_child(UI.btn("Random", func():
+			face = FACE.random(randi())
+			UI.close_sheet()
+			_look_sheet(), "secondary", "", 54))
+		br.add_child(UI.btn("Done", func():
+			UI.close_sheet()
+			refresh(), "primary", "check", 54))
+		v.add_child(br))
+
+
+func _nation_sheet():
+	UI.sheet("Nationality", func(v):
+		var list = UI.vb(2)
+		var fill = func(q: String):
+			for ch in list.get_children():
+				ch.queue_free()
+			var ql = q.strip_edges().to_lower()
+			var names = NM.NATS.keys() + NM.COUNTRIES.filter(func(n): return not NM.NATS.has(n)) if ql == "" else NM.COUNTRIES.filter(func(n): return ql in n.to_lower())
+			for n in names:
+				var row = UI.panel(Color(UI.accent, 0.2) if n == mnat else Color(0, 0, 0, 0), 8, 12, 6)
+				var rh = UI.hb(12)
+				rh.add_child(UI.flag(n, 30))
+				rh.add_child(UI.lbl_fill(n, 21, UI.TEXT, "semi"))
+				row.add_child(rh)
+				var nn = n
+				UI.tap(row, func():
+					mnat = nn
+					UI.close_sheet()
+					refresh())
+				list.add_child(row)
+		var search = UI.input("", "Search any nation", func(t): fill.call(t))
+		search.custom_minimum_size = Vector2(0, 58)
+		v.add_child(search)
+		v.add_child(UI.caps("Cricket nations first, then every other country", 14, UI.DIM))
+		v.add_child(list)
+		fill.call(""))
+
+
+func _skills(h: HBoxContainer):
+	var lv = _box(0, 6)
+	h.add_child(lv[0])
+	var v = lv[1]
+	var head = UI.hb(8)
+	head.add_child(UI.caps("Coaching skills", 16, UI.accent))
+	head.add_child(UI.sp())
+	var left = _points() - _used()
+	head.add_child(UI.lbl("%d point%s left" % [left, "" if left == 1 else "s"], 17, UI.GOLD if left > 0 else UI.MUTED, "xbold"))
+	v.add_child(head)
+	for k in G.COACH_SKILLS:
+		var row = UI.panel(Color(1, 1, 1, 0.035), 8, 10, 4, UI.LINE)
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var rh = UI.hb(8)
+		var tv = UI.vb(-2)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_child(UI.lbl_fill(G.COACH_SKILLS[k][0], 19, UI.TEXT, "semi"))
+		var nl = UI.lbl_fill(G.COACH_SKILLS[k][1], 14, UI.DIM)
+		tv.add_child(nl)
+		rh.add_child(tv)
+		var kk = k
+		rh.add_child(UI.btn("", func():
+			if skills[kk] > 1:
+				skills[kk] -= 1
+				refresh(), "secondary", "minus", 44))
+		var val = UI.lbl(str(skills[k]), 24, UI.TEXT, "xbold")
+		val.custom_minimum_size = Vector2(34, 0)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rh.add_child(val)
+		rh.add_child(UI.btn("", func():
+			if skills[kk] < 10 and _used() < _points():
+				skills[kk] += 1
+				refresh(), "secondary", "plus", 44))
+		row.add_child(rh)
+		v.add_child(row)
+	v.add_child(UI.lbl_fill("Points come from your badge and playing past. Each skill runs from 1 to 10.", 14, UI.DIM))
+
+	var rv = _box(0, 6)
+	h.add_child(rv[0])
+	var r = rv[1]
+	r.add_child(UI.caps("Difficulty", 16, UI.accent))
+	r.add_child(UI.seg(G.DIFFS, diff, func(i):
+		diff = i
+		refresh(), 16, 8))
+	r.add_child(UI.wrap(G.DIFF_NOTE[diff], 15, UI.DIM))
+	r.add_child(UI.sp(0, 4))
+	r.add_child(UI.caps("How to start", 16, UI.accent))
+	for i in 2:
+		var on = (i == 1) == unemployed
+		var card = UI.panel(Color(UI.accent, 0.18) if on else Color(1, 1, 1, 0.035), 10, 12, 8, Color(UI.accent, 0.7) if on else UI.LINE)
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var cv = UI.vb(0)
+		cv.add_child(UI.lbl_fill(["Pick any franchise", "Start unemployed"][i], 20, UI.TEXT, "semi"))
+		cv.add_child(UI.wrap(["Choose a league and take the job you want.",
+			"No club yet. Franchises that fit your reputation make you offers, and you choose one. A strong badge and past bring bigger offers."][i], 15, UI.DIM))
+		card.add_child(cv)
+		var ii = i
+		UI.tap(card, func():
+			unemployed = ii == 1
+			refresh(), true)
+		r.add_child(card)
+	var foot = UI.hb(10)
+	foot.add_child(UI.btn("Back", func():
+		step = S_YOU
+		refresh(), "secondary", "chevron-left", 54))
+	var nb = UI.btn("See the offers" if unemployed else "Next: pick a league", func():
+		if unemployed:
+			offers = _make_offers()
+			step = S_JOBS
+		else:
+			step = S_LG
+		refresh(), "primary", "chevron-right", 54)
+	nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(nb)
+	r.add_child(foot)
+
+
+func _club_rep(c: Dictionary) -> float:
+	return float(c.get("rep", 60.0))
+
+
+func _make_offers() -> Array:
+	# franchises from every league whose standing fits the coach's reputation: the better the record, the bigger the clubs
+	var rep = _rep() + 18.0
+	var all = world.clubs.filter(func(c): return _club_rep(c) <= rep + 4.0)
+	if all.size() < 4:
+		all = world.clubs.duplicate()
+		all.sort_custom(func(a, b): return _club_rep(a) < _club_rep(b))
+		all = all.slice(0, 6)
+	all.shuffle()
+	all.sort_custom(func(a, b): return _club_rep(a) > _club_rep(b))
+	var out = []
+	var lgs = {}
+	for c in all:
+		if out.size() >= 4:
+			break
+		if lgs.get(c.lg, 0) >= 2:
+			continue
+		lgs[c.lg] = lgs.get(c.lg, 0) + 1
+		out.append(c.id)
+	return out
+
+
+func _jobs(h: HBoxContainer):
+	var lv = _box(0, 6)
+	h.add_child(lv[0])
+	var v = lv[1]
+	v.add_child(UI.caps("Franchises that want to talk to you", 16, UI.accent))
+	for cid in offers:
+		var c = world.clubs[cid]
+		var L = world.leagues[c.lg]
+		var on = cid == club_i
+		var r = UI.panel(Color(UI.accent, 0.18) if on else Color(1, 1, 1, 0.035), 10, 12, 6, Color(UI.accent, 0.7) if on else UI.LINE)
+		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var rh = UI.hb(12)
+		rh.add_child(UI.badge(c, 54))
+		var tv = UI.vb(-2)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_child(UI.fit(UI.lbl(c.name, 22, UI.TEXT, "semi"), 0.7))
+		var sub = UI.hb(6)
+		sub.add_child(UI.flag(L.country, 20))
+		sub.add_child(UI.lbl_fill(L.name, 15, UI.MUTED))
+		tv.add_child(sub)
+		rh.add_child(tv)
+		rh.add_child(UI.ovr(int(_strength(c)), 18))
+		r.add_child(rh)
+		var idx = cid
+		UI.tap(r, func():
+			club_i = idx
+			lg_i = c.lg
+			refresh())
+		v.add_child(r)
+	var rv = _box(420, 8)
+	h.add_child(rv[0])
+	var d = rv[1]
+	d.add_child(UI.caps("Your record", 16, UI.accent))
+	d.add_child(UI.kv("Coaching badge", G.BADGES[badge], UI.TEXT, 17))
+	d.add_child(UI.kv("Playing past", G.PASTS[past], UI.TEXT, 17))
+	d.add_child(UI.kv("Style", G.STYLES[style], UI.TEXT, 17))
+	d.add_child(UI.wrap("Offers come from franchises whose standing fits your reputation. Win things and the bigger names will call.", 15, UI.DIM))
+	var gap = Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d.add_child(gap)
+	d.add_child(UI.btn("Ask around again", func():
+		offers = _make_offers()
+		club_i = -1
+		refresh(), "secondary", "", 50))
+	var foot = UI.hb(10)
+	foot.add_child(UI.btn("Back", func():
+		step = S_SKILL
+		refresh(), "secondary", "chevron-left", 54))
+	var tb = UI.btn("Take the job", func():
+		if club_i < 0:
+			UI.toast("Pick one of the offers", UI.AMBER)
+			return
+		_start(), "gold", "check", 54)
+	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(tb)
+	d.add_child(foot)
 
 
 # Every league is its own competition, treated with the same respect (Sudhi, 2026-12-19): plain facts, no tiers
@@ -174,7 +584,7 @@ func _leagues(h: HBoxContainer):
 				_rebuild()
 			lg_i = idx
 			club_i = -1
-			step = 2
+			step = S_CUS
 			refresh(), "primary" if li == lg_i else "secondary", "", 52))
 		h.add_child(p)
 
@@ -189,12 +599,12 @@ func _clubs(h: HBoxContainer):
 	head.add_child(UI.sp())
 	var back = UI.chip("OTHER LEAGUES", Color(1, 1, 1, 0.06), UI.TEXT, 15)
 	UI.tap(back, func():
-		step = 1
+		step = S_LG
 		refresh(), true)
 	head.add_child(back)
 	var cus = UI.chip("CUSTOMISE", Color(1, 1, 1, 0.06), UI.TEXT, 15)
 	UI.tap(cus, func():
-		step = 2
+		step = S_CUS
 		refresh(), true)
 	head.add_child(cus)
 	var roll = UI.chip("NEW NAMES", Color(1, 1, 1, 0.06), UI.TEXT, 15)
@@ -222,6 +632,8 @@ func _clubs(h: HBoxContainer):
 		var t = c.get("titles", []).size()
 		if t > 0:
 			rh2.add_child(UI.lbl("%d title%s" % [t, "" if t == 1 else "s"], 14, UI.GOLD, "semi"))
+		if _locked(ids, cid):
+			rh2.add_child(UI.icon("lock", 18, UI.DIM))
 		rh2.add_child(UI.ovr(int(_strength(c)), 18))
 		r.add_child(rh2)
 		var idx = cid
@@ -302,6 +714,9 @@ func _clubs(h: HBoxContainer):
 	nm2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row2.add_child(nm2)
 	d.add_child(row2)
+	if _locked(ids, club_i):
+		d.add_child(UI.wrap("The owner wants a stronger coaching record for this job: %s. Raise your badge or playing past, or start somewhere smaller and earn the call." % ["Level 3 with a domestic playing career, or better", "Level 2 with a domestic playing career, or better", "Level 1 with a domestic playing career, or better"][ids.find(club_i)], 15, UI.AMBER))
+		return
 	d.add_child(UI.btn("Take the job", _start, "gold", "check"))
 
 
@@ -390,7 +805,7 @@ func _custom(h: HBoxContainer):
 		outer.add_child(UI.wrap("This league has no classic franchises.", 18, UI.MUTED))
 	var foot = UI.hb(10)
 	foot.add_child(UI.btn("Back", func():
-		step = 1
+		step = S_LG
 		refresh(), "secondary", "chevron-left", 52))
 	var gap2 = Control.new()
 	gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -402,7 +817,7 @@ func _custom(h: HBoxContainer):
 			_rebuild()
 			refresh(), "secondary", "", 52))
 	foot.add_child(UI.btn("Next: pick your franchise" if not swaps.is_empty() else "Skip", func():
-		step = 3
+		step = S_CLUB
 		refresh(), "primary", "chevron-right", 52))
 	outer.add_child(foot)
 	h.add_child(outer)
@@ -419,13 +834,19 @@ func _strength(c: Dictionary) -> float:
 	return t / max(1, n)
 
 
+func _locked(ids: Array, cid: int) -> bool:
+	# the three biggest franchises in a league want a coaching record (badge + playing past)
+	var rank = ids.find(cid)
+	return rank >= 0 and rank < 3 and _cred() < [5, 4, 3][rank]
+
+
 func G_money(v: int) -> String:
 	return G.money(v)
 
 
 func _start():
 	G.slot = args.get("slot", 0)
-	G.new_game({"name": mname.strip_edges(), "nat": mnat}, world, club_i, year)
+	G.new_game(_profile(), world, club_i, year)
 	G.build_index()
 	G.save_game()
 	UI.main.root("home")
@@ -434,7 +855,7 @@ func _start():
 func can_leave() -> bool:
 	# back goes one step at a time: franchise -> customise -> league -> you
 	if step > 0:
-		step -= 1
+		step = S_SKILL if step == S_JOBS else step - 1
 		refresh()
 		return false
 	return true

@@ -29,13 +29,25 @@ static func counts(c: Dictionary) -> Dictionary:
 	return d
 
 
+const INR = 89.3      # rupees per internal unit, so the Indian league reads in real IPL lakh and crore
+
+
+static func lakh(l: float) -> int:
+	return int(round(l * 100000.0 / INR / 100.0)) * 100
+
+
 static func base_price(p: Dictionary, lg: Dictionary) -> int:
+	var india = str(lg.get("country", "")) == "India"
+	var low = lakh(30) if india else 20000
 	if int(p.get("academy", -1)) >= 0 and p.st.is_empty():
-		return 20000          # academy graduates start at the lowest price
+		return low            # academy graduates start at the lowest price
 	var v = G.value(p, lg)
 	var b = v * 0.35
 	var steps = [20000, 30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 750000, 1000000, 1500000, 2000000]
-	var out = 20000
+	if india:
+		# the real IPL base-price slabs: 30 L up to 2 Cr
+		steps = [30, 40, 50, 75, 100, 125, 150, 200].map(func(l): return lakh(l))
+	var out = low
 	for st in steps:
 		if st <= b:
 			out = st
@@ -43,6 +55,12 @@ static func base_price(p: Dictionary, lg: Dictionary) -> int:
 
 
 static func inc(price: int) -> int:
+	# bid steps; in rupees these are the IPL's 5 L up to 1 Cr, 10 L to 2 Cr, 20 L to 5 Cr, then 25 L
+	if G.s != null and G.s.get("auction") != null and str(G.s.leagues[G.s.auction.lg].get("country", "")) == "India":
+		if price < lakh(100): return lakh(5)
+		if price < lakh(200): return lakh(10)
+		if price < lakh(500): return lakh(20)
+		return lakh(25)
 	if price < 100000: return 10000
 	if price < 500000: return 25000
 	if price < 1000000: return 50000
@@ -160,7 +178,7 @@ static func next_lot() -> bool:
 	var p = s.players[a.lots[a.i]]
 	a.base = base_price(p, lg)
 	if a.get("round2", false) and a.i >= a.get("r2_start", 0):
-		a.base = max(20000, int(a.base / 2 / 10000) * 10000)
+		a.base = max(lakh(30) if str(lg.get("country", "")) == "India" else 20000, int(a.base / 2 / 10000) * 10000)
 	a.price = a.base
 	a.leader = -1
 	a.max = {}

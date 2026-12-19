@@ -1,6 +1,7 @@
 extends "res://scripts/screens/screen.gd"
 
 const MENU = preload("res://scripts/screens/menu.gd")
+const PREFS = preload("res://scripts/prefs.gd")
 # Settings: sound levels, the soundtrack, skins and a few game options. Opened from the title screen
 # and from the in-game Options menu. Everything here is stored in G.settings, not in the career save.
 
@@ -250,11 +251,17 @@ func _look(row: Control):
 		_put("club_accent", i == 1)
 		UI.main.reskin(), 19, 5))
 	v.add_child(UI.sp(0, 2))
-	_head(v, "Currency")
-	var curs = ["$", "€", "£"]
-	v.add_child(UI.seg(curs, max(0, curs.find(G.settings.get("cur", "$"))), func(i):
-		_put("cur", curs[i])
-		refresh(), 19, 5))
+	_head(v, "Language and currency")
+	var lr = UI.hb(8)
+	var lb = UI.btn("%s" % UI.lang_name(), func(): PREFS.lang_sheet(), "secondary", "globe", 52)
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lr.add_child(lb)
+	var cb = UI.btn("%s  %s" % [G.cur_code(), G.money(1500000)], func(): PREFS.cur_sheet(), "secondary", "banknote", 52)
+	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lr.add_child(cb)
+	v.add_child(lr)
+	v.add_child(UI.sp(0, 2))
+	v.add_child(UI.btn("Extras", func(): UI.main.open("extras"), "secondary", "shopping-cart", 52))
 	v.add_child(UI.sp(0, 2))
 	_head(v, "Match speed")
 	v.add_child(UI.seg(["Slow", "Normal", "Fast"], int(G.settings.get("mspeed", 1)), func(i):

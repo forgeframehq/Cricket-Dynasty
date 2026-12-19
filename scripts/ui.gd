@@ -83,6 +83,14 @@ func _ready():
 		"disp": load("res://assets/fonts/BarlowCondensed-Bold.ttf"),
 		"xbold": load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf"),
 	}
+	# Indian, Pakistani, Bangladeshi and Sri Lankan scripts: Noto fonts behind every Barlow face
+	var fb = []
+	for n in ["NotoSansDevanagari", "NotoSansBengali", "NotoSansTamil", "NotoSansSinhala", "NotoNaskhArabic"]:
+		var nf = load("res://assets/fonts/noto/%s.ttf" % n)
+		if nf != null:
+			fb.append(nf)
+	for k in fonts:
+		fonts[k].fallbacks = fb
 	base_fonts = fonts.duplicate()
 	var f = FileAccess.open("res://data/icons.json", FileAccess.READ)
 	if f != null:
@@ -447,9 +455,99 @@ func on_color(c: Color) -> Color:
 
 # ---------------------------------------------------------------- basic nodes
 
+# ---------------------------------------------------------------- languages (Sudhi, 2026-12-19: South Asia first)
+# English text is the key. data/lang/<code>.json maps it (any case) to the translation. A key with %s / %d in it is a
+# template: "Age %d" -> "आयु {1}" also translates "Age 42". Names of players, teams and grounds are never in the files.
+const LANGS = [["en", "English"], ["hi", "हिन्दी"], ["ur", "اردو"], ["bn", "বাংলা"], ["ta", "தமிழ்"], ["si", "සිංහල"]]
+var lang := "en"
+var tr_exact := {}
+var tr_tpl := {}     # first two letters of the template -> [[RegEx, translation], ...]
+var tr_pct := 0      # how much of the game the current language covers (shown in Settings)
+
+
+func lang_name(code := "") -> String:
+	var c = lang if code == "" else code
+	for l in LANGS:
+		if l[0] == c:
+			return l[1]
+	return "English"
+
+
+func rtl() -> bool:
+	return lang == "ur"
+
+
+func set_lang(code: String):
+	lang = code
+	tr_exact = {}
+	tr_tpl = {}
+	tr_pct = 100
+	if code == "en":
+		return
+	var f = FileAccess.open("res://data/lang/%s.json" % code, FileAccess.READ)
+	if f == null:
+		tr_pct = 0
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	tr_pct = int(d.get("_coverage", 100))
+	var fmt = RegEx.new()
+	fmt.compile("%[-+0-9.]*[sdf]")
+	for k in d:
+		if k.begins_with("_") or str(d[k]) == "":
+			continue
+		var kl = k.to_lower()
+		if fmt.search(kl) == null:
+			tr_exact[kl] = d[k]
+			continue
+		var lit = kl.substr(0, fmt.search(kl).get_start())
+		if lit.strip_edges().length() < 2:
+			continue
+		var parts = fmt.sub(kl, "\u0001", true).split("\u0001")
+		var rx = "^"
+		for i in parts.size():
+			rx += _rx_escape(parts[i])
+			if i < parts.size() - 1:
+				rx += "(.+?)"
+		rx += "$"
+		var re = RegEx.new()
+		if re.compile(rx) != OK:
+			continue
+		var key = lit.substr(0, 2)
+		if not tr_tpl.has(key):
+			tr_tpl[key] = []
+		tr_tpl[key].append([re, d[k]])
+
+
+func _rx_escape(x: String) -> String:
+	var out = ""
+	for ch in x:
+		out += ("\\" + ch) if ch in ".^$*+?()[]{}|\\/" else ch
+	return out
+
+
+func t(text: String) -> String:
+	if lang == "en" or text.length() < 2:
+		return text
+	var k = text.to_lower()
+	if tr_exact.has(k):
+		return tr_exact[k]
+	var b = tr_tpl.get(k.substr(0, 2), [])
+	for e in b:
+		var m = e[0].search(k)
+		if m != null:
+			var out = str(e[1])
+			for i in range(1, m.get_group_count() + 1):
+				out = out.replace("{%d}" % i, text.substr(m.get_start(i), m.get_end(i) - m.get_start(i)))
+			return out
+	return text
+
+
 func lbl(text, size := 24, color := TEXT, font := "body") -> Label:
 	var l = Label.new()
-	l.text = str(text)
+	l.text = t(str(text))
 	l.add_theme_font_override("font", fonts[font])
 	l.add_theme_font_size_override("font_size", max(int(size), 14))   # nothing smaller than 14: it has to read on a phone
 	l.add_theme_color_override("font_color", color)
@@ -493,7 +591,7 @@ func wrap(text, size := 24, color := TEXT, font := "body") -> Label:
 
 
 func caps(text, size := 20, color := MUTED) -> Label:
-	var l = lbl(str(text).to_upper(), size, color, "cond")
+	var l = lbl(t(str(text)).to_upper(), size, color, "cond")
 	l.add_theme_constant_override("outline_size", 0)
 	return l
 
@@ -696,7 +794,7 @@ func btn(text: String, cb: Callable, kind := "primary", icon_name := "", height 
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	if icon_name != "":
 		h.add_child(icon(icon_name, 30, fg))
-	var l = lbl(text.to_upper(), 30 if height >= 80 else 24, fg, "disp")
+	var l = lbl(t(text).to_upper(), 30 if height >= 80 else 24, fg, "disp")
 	h.add_child(l)
 	p.add_child(h)
 	tap(p, cb, true)

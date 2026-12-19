@@ -2,6 +2,7 @@ extends "res://scripts/screens/screen.gd"
 # Title screen: the night-stadium painting, continue / new / load.
 
 const TITLE_BG = preload("res://assets/title_bg.jpg")
+const PREFS = preload("res://scripts/prefs.gd")
 
 var art: TextureRect
 var full_bg := []      # the painting and its wash, drawn edge to edge behind the safe-area margins
@@ -53,10 +54,17 @@ func build():
 	v.offset_bottom = -16
 	holder.add_child(v)
 	var t = UI.vb(-30)
-	t.add_child(UI.lbl("CRICKET", 92, UI.TEXT, "xbold"))
-	t.add_child(UI.lbl("DYNASTY", 92, UI.GOLD, "xbold"))
+	# the logo sits on the night painting in every skin: light letters with a soft shadow
+	for w in [["CRICKET", Color("f4f1ea")], ["DYNASTY", UI.GOLD]]:
+		var ll = UI.lbl(w[0], 92, w[1], "xbold")
+		ll.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+		ll.add_theme_constant_override("shadow_offset_x", 0)
+		ll.add_theme_constant_override("shadow_offset_y", 4)
+		ll.add_theme_constant_override("shadow_outline_size", 10)
+		t.add_child(ll)
 	v.add_child(t)
-	v.add_child(UI.caps("T20 franchise manager", 22, UI.MUTED))
+	var tg = UI.caps("T20 franchise manager", 22, Color(0.85, 0.87, 0.92))
+	v.add_child(tg)
 	v.add_child(UI.sp())
 	var newest = -1
 	var newest_t = 0
@@ -91,6 +99,48 @@ func build():
 	v.add_child(UI.sp(0, 16))
 	v.add_child(UI.lbl("v%s · test build" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
 	_soundtrack(holder)
+	_side(holder)
+	if not G.settings.has("lang"):
+		_first_launch.call_deferred()
+
+
+func _side(holder: Control):
+	# right side: the language button (so everyone sees the game speaks more than English), Extras and How to play
+	var lc = UI.panel(Color(0.02, 0.03, 0.07, 0.78), 22, 16, 8, Color(1, 1, 1, 0.18))
+	lc.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	lc.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	lc.offset_right = -28
+	lc.offset_top = 22
+	var lh = UI.hb(8)
+	lh.add_child(UI.icon("globe", 24, Color.WHITE))
+	var ln = Label.new()
+	ln.text = UI.lang_name()
+	ln.add_theme_font_override("font", UI.fonts["semi"])
+	ln.add_theme_font_size_override("font_size", 22)
+	ln.add_theme_color_override("font_color", Color.WHITE)
+	lh.add_child(ln)
+	lh.add_child(UI.lbl("·  " + G.cur_code(), 18, Color(1, 1, 1, 0.7), "semi"))
+	lc.add_child(lh)
+	UI.tap(lc, func(): PREFS.lang_sheet(func(): refresh()), true)
+	holder.add_child(lc)
+	var col = UI.vb(10)
+	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	col.offset_right = -28
+	col.offset_bottom = -18
+	col.custom_minimum_size = Vector2(360, 0)
+	holder.add_child(col)
+	col.add_child(_item("Extras", "shopping-cart", "Editor, Wheeler Dealer, looks", func(): UI.main.open("extras")))
+	col.add_child(_item("How to play", "book-open", "The game in two minutes", func(): UI.main.open("howto")))
+
+
+func _first_launch():
+	# the very first start: pick a language, then a currency
+	G.settings["lang"] = UI.lang
+	G.save_settings()
+	PREFS.lang_sheet(func():
+		PREFS.cur_sheet(func(): refresh()))
 
 
 func _soundtrack(holder: Control):
@@ -156,13 +206,14 @@ func _play_pause():
 
 
 func _item(text: String, icon_name: String, sub: String, cb: Callable) -> Control:
-	var p = UI.panel(Color(1, 1, 1, 0.06), 18, 18, 10, Color(1, 1, 1, 0.12))
+	# menu cards sit on the night painting in every skin, so they keep dark glass with light text
+	var p = UI.panel(Color(0.03, 0.04, 0.09, 0.78), 18, 18, 10, Color(1, 1, 1, 0.14))
 	var h = UI.hb(14)
 	h.add_child(UI.icon(icon_name, 30, UI.GOLD))
 	var cv = UI.vb(-4)
 	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cv.add_child(UI.lbl(text.to_upper(), 28, UI.TEXT, "disp"))
-	cv.add_child(UI.lbl(sub, 17, UI.MUTED))
+	cv.add_child(UI.lbl(UI.t(text).to_upper(), 28, Color("f4f1ea"), "disp"))
+	cv.add_child(UI.lbl(sub, 17, Color(0.78, 0.8, 0.86)))
 	h.add_child(cv)
 	h.add_child(UI.icon("chevron-right", 24, UI.DIM))
 	p.add_child(h)

@@ -9,6 +9,9 @@ const NIGHTBG = preload("res://scripts/widgets/nightbg.gd")
 
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
+	"extras": preload("res://scripts/screens/extras.gd"),
+	"howto": preload("res://scripts/screens/howto.gd"),
+	"editor": preload("res://scripts/screens/editor.gd"),
 	"new_career": preload("res://scripts/screens/new_career.gd"),
 	"home": preload("res://scripts/screens/home.gd"),
 	"inbox": preload("res://scripts/screens/inbox.gd"),
@@ -83,6 +86,9 @@ func _ready():
 		load("res://dev/seasontest.gd").new().run(self)
 		return
 	_build()
+	UI.set_lang(str(G.settings.get("lang", "en")))
+	if UI.rtl():
+		layout_direction = Control.LAYOUT_DIRECTION_RTL
 	root("menu")
 	if "--shots" in ua and not ("--intro" in ua):
 		UI.music(true)

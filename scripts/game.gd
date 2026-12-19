@@ -14,10 +14,57 @@ var load_err := ""
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const WDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const CUR_RATE = {"$": 1.0, "€": 0.92, "£": 0.79}
 const OWNER_TYPES = ["win", "money", "youth"]
 const SQUAD_MAX = 25
 const SQUAD_MIN = 18
+
+# ---------------------------------------------------------------- the head coach's profile (Sudhi, 2026-12-19, FM-style)
+const BADGES = ["None", "Level 1", "Level 2", "Level 3", "Elite"]
+const BADGE_NOTE = ["No coaching badge yet: smaller clubs only, fewer skill points.", "Level 1: the first certificate.",
+	"Level 2: a qualified coach.", "Level 3: a high-performance coach. Every franchise will listen.", "Elite: the top certificate. Most reputation, most skill points."]
+const BADGE_REP = [-6.0, -2.0, 2.0, 5.0, 9.0]
+const PASTS = ["None", "Club", "Domestic", "International"]
+const PAST_NOTE = ["Never played seriously.", "Club cricket at weekends.", "A first-class career at home.", "Played for your country. Players respect you from day one."]
+const PAST_REP = [-3.0, 0.0, 2.0, 5.0]
+const STYLES = ["Aggressive batting", "Spin web", "Pace attack", "Youth first", "Balanced", "Data driven"]
+const STYLE_NOTE = ["Your sides go hard from ball one: batters start one notch more attacking.",
+	"You love spin: spinners in your side bowl a touch better.", "Fast bowlers are your thing: your pacers bowl a touch better.",
+	"You trust young players: under-24s grow faster under you.", "No fixed idea: a little of everything.",
+	"Numbers first: you learn other players' true ratings faster."]
+const COACH_SKILLS = {
+	"tactics": ["Tactics", "A small edge for your side in every match"],
+	"man": ["Man management", "Players lose less confidence after a bad game"],
+	"youth": ["Youth development", "Under-24s and academy players grow faster"],
+	"scout": ["Scouting", "Rating ranges narrow faster"],
+	"motiv": ["Motivation", "Your side lifts in the last five overs"],
+}
+const DIFFS = ["Easy", "Normal", "Hard"]
+const DIFF_NOTE = ["A patient owner and a small edge on the field. For enjoying the story.",
+	"The game as it is meant to be played.", "An impatient owner, sharper rivals. For seasoned managers."]
+
+
+# ---------------------------------------------------------------- Extras (one-time buys; no ads, the full career is free)
+const WHEELER = 0.10          # Wheeler Dealer: a tenth more purse at every auction
+const BOOSTS = {"boost_s": 0.05, "boost_l": 0.15}    # one-off purse boosts, share of the league purse
+
+
+func owned(item: String) -> bool:
+	return item in settings.get("owned", [])
+
+
+func coach(k: String) -> int:
+	# the user's coaching skill, 1..10 (5 for careers that never set one)
+	if s == null:
+		return 5
+	return int(s.user.get("skills", {}).get(k, 5))
+
+
+func style() -> int:
+	return int(s.user.get("style", 4)) if s != null else 4
+
+
+func diff() -> int:
+	return int(s.user.get("diff", 1)) if s != null else 1
 
 var slot := 0
 var errlog = null
@@ -120,11 +167,45 @@ func nice(v: float) -> int:
 	return int(round(v / mag) * mag)
 
 
+# Money is kept in one internal unit (US dollars) and shown in the player's currency at fixed rates
+# (Sudhi, 2026-12-19: Indian rupees by default, in IPL broadcast style with lakh and crore).
+# code: [symbol, rate per dollar, name, lakh/crore style]
+const CURRENCIES = {
+	"INR": ["₹", 89.3, "Indian rupee", true], "PKR": ["Rs ", 282.0, "Pakistani rupee", true], "BDT": ["৳", 122.0, "Bangladeshi taka", true],
+	"LKR": ["LKR ", 300.0, "Sri Lankan rupee", true], "USD": ["$", 1.0, "US dollar", false], "GBP": ["£", 0.76, "Pound sterling", false],
+	"AUD": ["A$", 1.52, "Australian dollar", false], "NZD": ["NZ$", 1.72, "New Zealand dollar", false], "ZAR": ["R ", 17.5, "South African rand", false],
+	"AED": ["AED ", 3.67, "UAE dirham", false], "EUR": ["€", 0.88, "Euro", false],
+}
+const OLD_CUR = {"$": "USD", "€": "EUR", "£": "GBP"}
+
+
+func cur_code() -> String:
+	var c = str(settings.get("cur", "INR"))
+	c = OLD_CUR.get(c, c)
+	return c if CURRENCIES.has(c) else "INR"
+
+
+func cur_rate() -> float:
+	return float(CURRENCIES[cur_code()][1])
+
+
 func money(v) -> String:
-	var c = str(settings.get("cur", "$"))
-	var n = float(v) * float(CUR_RATE.get(c, 1.0))
-	var sg = ("-" if n < 0 else "") + c
+	var C = CURRENCIES[cur_code()]
+	var n = float(v) * float(C[1])
+	var sg = ("-" if n < 0 else "") + C[0]
 	n = abs(n)
+	if C[3]:
+		# lakh (1,00,000) and crore (1,00,00,000), as on Indian cricket broadcasts: ₹2.4 Cr, ₹75 L
+		if n >= 1e9:
+			return "%s%d Cr" % [sg, int(round(n / 1e7))]
+		if n >= 1e7:
+			var cr = n / 1e7
+			return "%s%s Cr" % [sg, ("%.2f" % cr).trim_suffix("0").trim_suffix("0").trim_suffix(".") if cr < 10 else ("%.1f" % cr).trim_suffix("0").trim_suffix(".")]
+		if n >= 1e5:
+			return "%s%d L" % [sg, int(round(n / 1e5))]
+		if n >= 1e3:
+			return "%s%dK" % [sg, int(round(n / 1e3))]
+		return "%s%d" % [sg, int(n)]
 	if n >= 1e9:
 		return "%s%.2fB" % [sg, n / 1e9]
 	if n >= 1e6:
@@ -213,6 +294,11 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	s.user = {"name": profile.get("name", "Manager"), "nat": profile.get("nat", "India"), "face": profile.get("face", {}), "club": club_id,
 		"conf": 60.0, "rep": 40.0 + world.leagues[world.clubs[club_id].lg].tier * 8.0, "trophies": [], "scrap": [], "sacked": false,
 		"misses": 0, "goal": {}, "jobs": [], "seasons": 0, "record": {"p": 0, "w": 0, "l": 0}, "salary": 0, "clubs": [club_id]}
+	for k in ["fn", "ln", "dob", "badge", "past", "style", "skills", "diff"]:
+		if profile.has(k):
+			s.user[k] = profile[k]
+	s.user.rep = clampf(s.user.rep + BADGE_REP[int(profile.get("badge", 2))] + PAST_REP[int(profile.get("past", 2))], 10.0, 100.0)
+	s.user.conf = [70.0, 60.0, 50.0][int(profile.get("diff", 1))]
 	var sp = ST.new_pool(rng)
 	s["staff"] = sp.staff
 	s["staff_pool"] = sp.pool
@@ -546,6 +632,10 @@ func team_for_match(cid: int, user: bool) -> Dictionary:
 		var t = {"cid": cid, "name": c.name, "short": c.short, "xi": c.xi.duplicate(), "subs": c.subs.duplicate(), "wk": c.wk, "user": true}
 		if c.has("tac"):
 			t["tac"] = c.tac.duplicate(true)
+		# the coach's tactics skill and the difficulty give a small edge; motivation lifts the side late on
+		t["edge"] = (coach("tactics") - 5) * 0.3 + [1.2, 0.0, -1.0][diff()]
+		t["clutch"] = (coach("motiv") - 5) * 0.4
+		t["style"] = style()
 		return t
 	var sel = pick_xi(c)
 	return {"cid": cid, "name": c.name, "short": c.short, "xi": sel.xi, "subs": sel.subs, "wk": sel.wk, "user": false}
@@ -718,6 +808,8 @@ func _after_match_people(f: Dictionary, m):
 					var b = inn.bowling[pid]
 					d += b.w * 5.0 + (8.5 - b.r * 6.0 / max(1, b.balls)) * 1.2 * min(1.0, b.balls / 12.0)
 			if m.result.winner == k: d += 2.0
+			if d < 0 and p.club == s.user.club:
+				d *= 1.0 - (coach("man") - 5) * 0.07
 			p.conf = clampf(p.conf + clampf(d, -10.0, 14.0) * 0.6, 10.0, 100.0)
 			p.form = clampf(p.form * 0.8 + (50.0 + clampf(d, -25.0, 25.0) * 1.6) * 0.2, 5.0, 95.0)
 			var med = s.clubs[s.players[pid].club].fac.medical if p.club >= 0 else 1
@@ -757,7 +849,7 @@ func _user_result(f: Dictionary, m):
 	u.record.p += 1
 	if won: u.record.w += 1
 	else: u.record.l += 1
-	u.conf = clampf(u.conf + (2.5 if won else -2.5) + (3.0 if f.stage != "" and won else 0.0), 0.0, 100.0)
+	u.conf = clampf(u.conf + (2.5 if won else -2.5 * [0.6, 1.0, 1.35][diff()]) + (3.0 if f.stage != "" and won else 0.0), 0.0, 100.0)
 	conf_log("W" if won else "L")
 	if u.conf <= 0.0 and not u.sacked:
 		_sack_now()
@@ -1109,7 +1201,7 @@ func _season_end(league: Dictionary):
 	var delta = 0.0
 	for x in u.get("goals", []):
 		var st = SN.goal_status(x)[0]
-		delta += [-18.0, 12.0, 18.0, 12.0][st]
+		delta += [-18.0 * [0.65, 1.0, 1.3][diff()], 12.0, 18.0, 12.0][st]
 	u.conf = clampf(u.conf + delta, 0, 100)
 	conf_log("Goals")
 	var verdict = ["missed", "met", "beaten"][met]
@@ -1173,6 +1265,8 @@ func _develop(k: float):
 			var mp = p.st.get(s.year, {}).get("m", 0)
 			g *= 0.7 + min(mp, 14) / 14.0 * 0.6
 		g += (p.form - 50.0) * 0.04
+		if a <= 23 and g > 0 and p.club == s.user.club:
+			g *= 1.0 + (coach("youth") - 5) * 0.05 + (0.15 if style() == 3 else 0.0)
 		g = g * k + rng.randfn(0, 0.8 * k)
 		if absf(g) < 0.3:
 			continue
@@ -1309,6 +1403,8 @@ func _new_year():
 		for pid in c.players:
 			spent += s.players[pid].price
 		c.purse = max(lg.purse - spent, int(lg.purse * 0.1))
+		if c.id == u.club and owned("wheeler"):
+			c.purse += int(lg.purse * WHEELER / 10000.0) * 10000     # the Wheeler Dealer extra
 	if mega:
 		msg("Mega auction year", "Every squad has been broken up: each franchise kept at most four players and the rest are in the auction pool. You have %s to rebuild with." % money(uc().purse), "owner", null, true)
 	# new talent every year
