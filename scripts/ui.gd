@@ -622,7 +622,9 @@ func fit(l: Label, least := 0.72, short := "") -> Label:
 		var txt = full
 		var room = l.size.x - 2.0
 		if w > room:
-			if sh != "":
+			# a little smaller keeps the full text; much smaller reads worse than the short form at full size
+			var near = max(14, int(b * 0.88))
+			if sh != "" and fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, near).x > room:
 				txt = sh
 				w = fn.get_string_size(sh, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
 			want = b if w <= room else max(max(14, int(b * lst)), int(b * room / w))
