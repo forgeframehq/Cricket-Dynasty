@@ -19,7 +19,7 @@ func build():
 	var gv = UI.vb(8)
 	gp.add_child(UI.scroll(gv))
 	h.add_child(gp)
-	gv.add_child(MN.tag("The owner  ·  " + SN.OWNER_NAMES[ow].replace(" owner", ""), UI.GOLD, 18))
+	gv.add_child(MN.tag(SN.OWNER_NAMES[ow].replace(" owner", "") + " owner", UI.GOLD, 18))
 	gv.add_child(UI.wrap(SN.OWNER_NOTES[ow], 17, UI.MUTED))
 	var g = MN.gauge(u.conf, 220)
 	var gl = MN.big(str(int(u.conf)), 64)

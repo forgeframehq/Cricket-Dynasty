@@ -52,6 +52,17 @@ func _career(sd: int, years: int):
 			weakest = cid
 	G.new_game({"name": "Test"}, w, weakest, 2027)
 	s = G.s
+	# purses at career start, before any auction (Sudhi: every team, top sides too, must have real money)
+	for lg in s.leagues:
+		if lg.get("auction_done", false):
+			continue
+		var u = lg.purse / 125.0
+		var lo = 1e18
+		var hi = 0.0
+		for cid in lg.clubs:
+			lo = min(lo, s.clubs[cid].purse)
+			hi = max(hi, s.clubs[cid].purse)
+		print("  START %s purses %s to %s (league cap %s)" % [lg.short, G.money(int(lo)), G.money(int(hi)), G.money(lg.purse)])
 	var path = []
 	var snap = {}        # "lg|year" -> clubs sorted strongest first
 	var end_day = G.ymd(2026 + years, 11, 10)

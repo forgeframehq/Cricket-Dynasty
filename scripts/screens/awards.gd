@@ -41,7 +41,7 @@ func build():
 	if coy >= 0:
 		var cc = s.clubs[coy]
 		var you = coy == s.user.club
-		var who = s.user.get("name", "You") if you else "Head coach, " + cc.name
+		var who = s.user.get("name", "You") if you else "Head coach"
 		var gain = int(aw.get("coach_gain", 0))
 		var note = "finished %s, %s" % [SN_ord(cc.id), ("%d place%s above the pre-season pick" % [gain, "" if gain == 1 else "s"]) if gain > 0 else "as expected"]
 		cards.append(_card("Coach of the Year", who if not you else "You!", cc.name, note, you, Callable()))
@@ -96,7 +96,7 @@ func _card(title: String, name: String, team: String, note: String, mine: bool, 
 	var nl = UI.lbl(name, 32, UI.TEXT, "xbold")
 	v.add_child(UI.fit(nl, 0.6))
 	if team != "":
-		v.add_child(UI.lbl_fill(team, 16, UI.MUTED))
+		v.add_child(UI.wrap(team, 16, UI.MUTED))
 	if note != "":
 		v.add_child(UI.wrap(note, 17, UI.accent, "semi"))
 	p.add_child(v)

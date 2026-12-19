@@ -17,6 +17,7 @@ var sc: ScrollContainer = null
 var pager: Control = null
 var keep_page := 0
 var _backdrop: Control = null
+var text_cap := 9.0         # the most this screen scales text by (Settings > Text size); dense HUDs set less
 
 
 func venue_backdrop(tex: Texture2D, wash := 0.8):
@@ -43,6 +44,7 @@ func _ready():
 	body = UI.vb(0)
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(body)
+	UI.ts_cap = text_cap
 	build()
 	_push_title()
 	_inset()
@@ -82,6 +84,7 @@ func refresh():
 	if UI.main != null and UI.main.stack.size() > 0 and UI.main.stack[-1] == self:
 		UI.main.t_title = ""
 		UI.main.t_sub = ""
+	UI.ts_cap = text_cap
 	build()
 	_push_title()
 	_inset()

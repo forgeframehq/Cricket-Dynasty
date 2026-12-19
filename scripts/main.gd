@@ -514,11 +514,11 @@ func _seg_panel(col: Color, h := 42.0) -> PanelContainer:
 	return p
 
 
-func _fit(text: String, size: int, font: String, maxw: float) -> Label:
+func _fit(text: String, size: int, font: String, maxw: float, short := "") -> Label:
 	var l = UI.lbl(text, size, UI.TEXT, font)
-	var w = UI.fonts[font].get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 6
+	var w = UI.fonts[font].get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.fs(size)).x + 6
 	l.custom_minimum_size = Vector2(min(w, maxw), 0)
-	return UI.fit(l, 0.6)
+	return UI.fit(l, 0.6, short)
 
 
 func _build_top():
@@ -551,12 +551,14 @@ func _build_top():
 	h.add_child(bdg)
 	var title = t_title.to_upper() if t_title != "" else c.name.to_upper()
 	var busy_top = t_right != null and is_instance_valid(t_right)
-	var tl = _fit(title, 32 if busy_top else 36, "xbold", 300 if busy_top else 460)
+	var tl = _fit(title, 32 if busy_top else 36, "xbold", 200 if busy_top else 460, UI.cshort(title) if title == c.name.to_upper() else (title.split("  ·  ")[0] if "  ·  " in title else title.split(" ")[-1]))
+	if busy_top:
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(tl)
 	var sl: Label = null
 	var sub = t_sub if t_sub != "" else "Season %d  ·  %s" % [G.s.year, phase_chip()]
-	if not busy_top:
+	if not busy_top and UI.ts() < 1.05:     # big text: the season line gives way up front
 		sl = _fit(sub.to_upper(), 19, "cond", 340)
 		sl.add_theme_color_override("font_color", UI.MUTED)
 		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -632,16 +634,22 @@ func _build_top():
 		pt.tween_property(cb, "modulate", Color(1.15, 1.15, 1.15), 0.7).set_trans(Tween.TRANS_SINE)
 		pt.tween_property(cb, "modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_SINE)
 	var todo = SCREENS["home"].todo_count() if st.label == "Continue" else 0
-	var cw = Control.new()
-	cw.custom_minimum_size = cb.custom_minimum_size
+	# the wrapper sizes itself from the button (big text makes it wider than its minimum); the to-do badge rides
+	# on an overlay pinned to the button's top-right corner
+	var cw = MarginContainer.new()
 	cw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cw.add_child(cb)
 	if todo > 0:
+		var ov = Control.new()
+		ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cw.add_child(ov)
 		var bd2 = UI.chip(str(todo), UI.AMBER, Color.WHITE, 14)
-		bd2.position = Vector2(cb.custom_minimum_size.x - 16, -2)
 		bd2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cw.add_child(bd2)
+		bd2.anchor_left = 1.0
+		bd2.anchor_right = 1.0
+		bd2.offset_left = -18
+		bd2.offset_top = -4
+		ov.add_child(bd2)
 	# NEXT and the » "sim ahead" menu are two separate buttons with a clear gap (Sudhi 2026-12-19): the date,
 	# purse and inbox move left into the header's spare room
 	var hh = UI.hb(18)
@@ -662,8 +670,7 @@ func _build_top():
 		func():
 			if sb2 != null:
 				sb2.visible = false
-			cb.custom_minimum_size.x = 160
-			cw.custom_minimum_size.x = 160,
+			cb.custom_minimum_size.x = 160,
 		func(): if busy_top: tl.visible = false,
 		func(): bdg.visible = false,
 		func(): tl.visible = false,
@@ -676,9 +683,12 @@ func _squeeze_top(h: Control, m: MarginContainer, steps: Array):
 		return
 	var avail = topbar.size.x - m.get_theme_constant("margin_left") - m.get_theme_constant("margin_right")
 	for st in steps:
-		if h.get_combined_minimum_size().x <= avail:
+		if not is_instance_valid(h) or h.get_combined_minimum_size().x <= avail:
 			return
 		st.call()
+		# minimum sizes are recomputed on the next frame: measure again after it
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 const NEXT_WORD = {"Sim to season start": "SIM", "Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}

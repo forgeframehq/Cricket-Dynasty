@@ -41,7 +41,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var s = G.s
 	var rc = MN.role_col(p)
 	var card = UI.panel(Color(rc.darkened(0.55), 0.42), 22, 26, 14)
-	card.custom_minimum_size = Vector2(420, 0)
+	card.custom_minimum_size = Vector2(420 if UI.ts() < 1.2 else 390, 0)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(8)
 	card.add_child(UI.scroll(v))

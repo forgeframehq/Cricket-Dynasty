@@ -48,6 +48,11 @@ const SV = preload("res://scripts/stadium_view.gd")
 const PAGES = ["Live", "Scorecard", "Stats", "Game plan"]
 
 
+
+func _init():
+	# the live match is the densest screen: its text grows up to Large, not Extra large
+	text_cap = 1.12
+
 func build():
 	f = args.get("fx", {})
 	if f.is_empty():
@@ -378,6 +383,10 @@ func _fill_page():
 		foot.add_child(row)
 
 
+func _ln(pid: int) -> String:
+	return str(G.s.players[pid].ln) if pid >= 0 else ""
+
+
 func _nm(pid: int) -> String:
 	var p = G.s.players[pid]
 	return "%s %s" % [p.fn[0], p.ln]
@@ -605,7 +614,7 @@ func _stats_page(v: VBoxContainer):
 		prev = fw[1]
 		prev_b = fw[3]
 	if inn.striker >= 0 and inn.non >= 0 and not m.innings_over():
-		parts.append(["Now: %s & %s" % [_nm(inn.striker), _nm(inn.non)], inn.runs - prev, inn.balls - prev_b])
+		parts.append(["Now: %s & %s" % [_nm(inn.striker), _nm(inn.non)], inn.runs - prev, inn.balls - prev_b, "Now: %s & %s" % [_ln(inn.striker), _ln(inn.non)]])
 	var top = 1
 	for x in parts:
 		top = max(top, x[1])
@@ -614,7 +623,7 @@ func _stats_page(v: VBoxContainer):
 		var nl = UI.lbl(x[0], 15, UI.TEXT if x[0].begins_with("Now") else UI.MUTED, "semi")
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.size_flags_stretch_ratio = 1.6
-		UI.fit(nl, 0.6)
+		UI.fit(nl, 0.6, x[3] if x.size() > 3 else "")
 		row.add_child(nl)
 		var bar = UI.bar(float(x[1]) / top, UI.GOLD if x[0].begins_with("Now") else UI.accent, 10)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -99,6 +99,7 @@ func _check_label(l: Label, vp: Rect2, hole: Rect2, out: Array):
 		var w = 0.0
 		for line in l.text.split("\n"):
 			w = max(w, fn.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		w *= l.get_global_transform().get_scale().x      # a scaled panel scales its text too
 		if w > r.size.x + 2 and (l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
 			out.append("cut off (%d of %d px): \"%s\"" % [r.size.x, w, name])
 			return

@@ -119,7 +119,7 @@ func _groups(h: HBoxContainer, w: Dictionary):
 			var nv = UI.vb(0)
 			nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			nv.alignment = BoxContainer.ALIGNMENT_CENTER
-			nv.add_child(UI.fit(UI.lbl(c.name, 15, UI.TEXT, "bold" if me else "semi"), 0.6))
+			nv.add_child(UI.fit(UI.lbl(c.name, 15, UI.TEXT, "bold" if me else "semi"), 0.6, UI.cshort(c.name)))
 			nv.add_child(UI.fit(UI.lbl(str(w.how.get(cid, "")), 12, UI.DIM), 0.6))
 			rh.add_child(nv)
 			var n = SN.nrr(t)

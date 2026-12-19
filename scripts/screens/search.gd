@@ -156,15 +156,34 @@ func build():
 
 
 func _squeeze_tabs(tabs: Control, mv: Control, sb: Control):
-	# on narrower screens the tab counts and then the sort label make way, so the row never runs off the screen
+	# on narrower screens (or big text) the tab counts make way, then sort/search/filters drop to a second row,
+	# so the page never runs off the screen. Measured against the screen, not mv (mv grows with its content).
 	if not is_instance_valid(tabs):
 		return
-	if tabs.get_combined_minimum_size().x > mv.size.x:
+	var h = mv.get_parent()
+	var too_wide = func():
+		var right_edge = get_viewport_rect().size.x * 0.97 - 16
+		return h.global_position.x + h.get_combined_minimum_size().x > right_edge
+	if too_wide.call():
 		for l in tabs.find_children("*", "Label", true, false):
 			if l.is_in_group("tab_count"):
 				l.visible = false
-	if tabs.get_combined_minimum_size().x > mv.size.x:
-		sb.visible = false
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not is_instance_valid(tabs):
+			return
+	if too_wide.call():
+		var row2 = UI.hb(8)
+		var start = sb.get_index() - 1      # the spacer before the sort label
+		var move = []
+		for i in range(start, tabs.get_child_count()):
+			move.append(tabs.get_child(i))
+		for ch in move:
+			tabs.remove_child(ch)
+			row2.add_child(ch)
+		mv.add_child(row2)
+		mv.move_child(row2, tabs.get_index() + 1)
+		mv.add_theme_constant_override("separation", 6)
 
 
 func _star(pid: int) -> Control:

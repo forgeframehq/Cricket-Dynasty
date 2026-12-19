@@ -21,7 +21,7 @@ func build():
 		tab = TABS[i][0]
 		pick_out = -1
 		refresh(), 16, 7)
-	right.custom_minimum_size = Vector2(600, 0)
+	right.custom_minimum_size = Vector2(520, 0)
 	body.add_child(UI.clubbar(right))
 	match tab:
 		0: _squad()

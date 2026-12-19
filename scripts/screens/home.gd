@@ -223,7 +223,7 @@ func _tale(c: Dictionary, o: Dictionary) -> Control:
 					hb.add_child(UI.flag(best.nat, 20))
 					var nl = UI.lbl("%s %s" % [best.fn, best.ln], 17, UI.TEXT, "semi")
 					nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					UI.fit(nl, 0.7)
+					UI.fit(nl, 0.7, "%s. %s" % [best.fn.left(1), best.ln])
 					hb.add_child(nl)
 					hb.add_child(UI.lbl(W.role_label(best), 14, MN.role_ink(best), "xbold"))
 					hb.add_child(UI.ovr(W.ovr(best), 15))
@@ -358,7 +358,7 @@ func _club_card() -> Control:
 		r.add_child(UI.badge(o, 20))
 		var nl = UI.lbl(o.name, 15, UI.TEXT, "semi")
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UI.fit(nl, 0.7)
+		UI.fit(nl, 0.7, UI.cshort(o.name))
 		r.add_child(nl)
 		r.add_child(UI.lbl("Home" if x.h == c.id else "Away", 14, UI.MUTED, "xbold"))
 		v.add_child(r)
@@ -498,7 +498,7 @@ func _table_card() -> Control:
 		pl.custom_minimum_size = Vector2(22, 0)
 		rh.add_child(pl)
 		rh.add_child(UI.badge(cl, 20))
-		rh.add_child(UI.lbl_fill(cl.name, 15, UI.TEXT if me else UI.MUTED, "bold" if me else "semi"))
+		rh.add_child(UI.fit(UI.lbl_fill(cl.name, 15, UI.TEXT if me else UI.MUTED, "bold" if me else "semi"), 0.8, UI.cshort(cl.name)))
 		var t = lg.table[cl.id]
 		var n = SN.nrr(t)
 		for cc in [[str(t.p), 30, UI.MUTED], [str(t.w), 30, UI.MUTED], [str(t.l), 30, UI.MUTED],

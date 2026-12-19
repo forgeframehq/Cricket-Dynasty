@@ -42,7 +42,7 @@ func _art(tex: Texture2D, h: float) -> TextureRect:
 func _facilities():
 	var c = G.uc()
 	var h = panes()
-	var lp = pane(clampf(get_viewport_rect().size.x * 0.28, 300, 400), 6)   # leaves room for the facility cards on every shape
+	var lp = pane(clampf(get_viewport_rect().size.x * (0.28 if UI.ts() < 1.2 else 0.24), 280, 400), 6)   # leaves room for the facility cards on every shape
 	h.add_child(lp[0])
 	var v = lp[1]
 	var art = G.stadium_art(c)
@@ -73,9 +73,9 @@ func _facilities():
 	v.add_child(UI.kv("Seats", G._thousands(G.capacity(c)), UI.TEXT, 17))
 	v.add_child(UI.kv("Pitch", W.PITCH_NAMES[c.pitch], UI.TEXT, 17))
 	v.add_child(UI.kv("Bank", G.money(c.balance), UI.GREEN, 17))
-	v.add_child(UI.kv("Gate a home game", "about " + G.money(G.gate_estimate(c, G.capacity(c))), UI.TEXT, 17))
+	v.add_child(UI.kv("Home gate", G.money(G.gate_estimate(c, G.capacity(c))), UI.TEXT, 17))
 	var net = G.season_net(c)
-	v.add_child(UI.kv("Profit next season", ("+" if net >= 0 else "−") + G.money(abs(net)), UI.GREEN if net >= 0 else UI.RED, 17))
+	v.add_child(UI.kv("Season profit", ("+" if net >= 0 else "−") + G.money(abs(net)), UI.GREEN if net >= 0 else UI.RED, 17))
 	if c.upgrade != null:
 		v.add_child(UI.wrap("Building: %s, done %s" % [G.FAC_NAME[c.upgrade.key], G.fmt_date(c.upgrade.done)], 16, UI.AMBER))
 	var rp = pane(0, 6)

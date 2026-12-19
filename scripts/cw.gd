@@ -312,7 +312,7 @@ static func table_rows(v: VBoxContainer, lg: Dictionary, compact := false):
 		var c = G.s.clubs[cid]
 		var nm = UI.hb(8)
 		nm.add_child(UI.badge(c, 24))
-		nm.add_child(UI.lbl_fill(c.short if compact else c.name, 18, UI.TEXT, "semi"))
+		nm.add_child(UI.fit(UI.lbl_fill(c.short if compact else c.name, 18, UI.TEXT, "semi"), 0.8, "" if compact else UI.cshort(c.name)))
 		var n = SN.nrr(t)
 		var ns = ("+" if n >= 0 else "") + "%.2f" % n
 		var cells = [str(i + 1), nm, str(t.p), str(t.w), str(t.l), ns, str(t.pts)] if not compact else [str(i + 1), nm, str(t.p), str(t.w), ns, str(t.pts)]

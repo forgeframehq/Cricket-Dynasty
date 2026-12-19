@@ -553,9 +553,12 @@ const TEXT_SIZES = [["Normal", 1.0], ["Large", 1.12], ["Extra large", 1.25]]
 const MIN_FONT = 16     # the smallest text anywhere, before the player's text size: it has to read on a phone at arm's length
 
 
+var ts_cap := 9.0      # set by the screen being built (the live match HUD stops at Large)
+
+
 func ts() -> float:
 	# the player's text size (Settings > Text size)
-	return float(TEXT_SIZES[clampi(int(G.settings.get("text", 0)), 0, TEXT_SIZES.size() - 1)][1])
+	return min(ts_cap, float(TEXT_SIZES[clampi(int(G.settings.get("text", 0)), 0, TEXT_SIZES.size() - 1)][1]))
 
 
 func fs(size) -> int:
@@ -580,9 +583,24 @@ func lbl_fill(text, size := 24, color := TEXT, font := "body") -> Label:
 	return fit(l)
 
 
+func cshort(name: String) -> String:
+	# a franchise name for tight rows: "Manchester Super Titans" -> "Manchester Titans", "Rajasthan Maharajas" -> "Maharajas"
+	var w = name.split(" ", false)
+	if w.size() >= 3:
+		return w[0] + " " + w[-1]
+	return w[-1] if w.size() == 2 else name
+
+
 func fit(l: Label, least := 0.72, short := "") -> Label:
-	# shrink the font so the whole text fits the label's width; then the short form (e.g. "T. Marumani") if one is
-	# given; an ellipsis only as a last resort
+	# shrink the font so the whole text fits the label's width; but first the short form (e.g. "T. Marumani") if one
+	# is given; an ellipsis only as a last resort. Calling it again on the same label (lbl_fill already fits) only
+	# updates the settings.
+	l.set_meta("fit_least", least)
+	l.set_meta("fit_short", short)
+	l.set_meta("fit_w", -1.0)
+	if l.has_meta("fit_on"):
+		return l
+	l.set_meta("fit_on", true)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var base = l.get_theme_font_size("font_size")
@@ -591,17 +609,23 @@ func fit(l: Label, least := 0.72, short := "") -> Label:
 	var f = func():
 		if not is_instance_valid(l) or l.size.x < 4:
 			return
+		# only when the width really changed: a new font size changes the height, which fires resized again
+		if absf(float(l.get_meta("fit_w", -1.0)) - l.size.x) < 0.5:
+			return
+		l.set_meta("fit_w", l.size.x)
 		var b = int(l.get_meta("fit_base", base))
+		var lst = float(l.get_meta("fit_least", 0.72))
+		var sh = str(l.get_meta("fit_short", ""))
 		var fn = l.get_theme_font("font")
 		var w = fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
 		var want = b
 		var txt = full
-		if w > l.size.x:
-			want = max(max(14, int(b * least)), int(b * l.size.x / w))
-			if short != "" and fn.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, want).x > l.size.x:
-				txt = short
-				w = fn.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
-				want = b if w <= l.size.x else max(max(14, int(b * least)), int(b * l.size.x / w))
+		var room = l.size.x - 2.0
+		if w > room:
+			if sh != "":
+				txt = sh
+				w = fn.get_string_size(sh, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
+			want = b if w <= room else max(max(14, int(b * lst)), int(b * room / w))
 		if l.text != txt:
 			l.text = txt
 		if l.get_theme_font_size("font_size") != want:
@@ -1042,6 +1066,9 @@ func topbar(title: String, back := true, right: Control = null) -> Control:
 		tap(b, func(): main.back(), true)
 		h.add_child(b)
 	var l = lbl_fill(title.to_upper(), 32, TEXT, "xbold")
+	# too long: shrink, then drop the part after the dot ("Trade window · open until 24 Apr" -> "Trade window")
+	var parts = title.split("  ·  ")
+	fit(l, 0.6, parts[0].to_upper() if parts.size() > 1 else "")
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(l)

@@ -193,7 +193,10 @@ func build():
 	fr.add_child(MN.fact("Squad", "%d" % c.players.size(), UI.TEXT if c.players.size() >= G.SQUAD_MIN else UI.AMBER, 34))
 	fr.add_child(MN.fact("Overseas", "%d/%d" % [cn.os, lg.overseas_squad], UI.TEXT, 34))
 	rv.add_child(fr)
-	var need = UI.hb(4)
+	# the role chips wrap onto a second line when the text is big
+	var need = HFlowContainer.new()
+	need.add_theme_constant_override("h_separation", 4)
+	need.add_theme_constant_override("v_separation", 4)
 	for kk in ["BAT", "WK", "AR", "PACE", "SPIN"]:
 		var ok = cn[kk] >= AU.TARGET[kk]
 		need.add_child(UI.chip("%s %d/%d" % [kk, cn[kk], AU.TARGET[kk]], Color(UI.GREEN if ok else UI.AMBER, 0.16), UI.GREEN if ok else UI.AMBER, 14))
