@@ -1,4 +1,5 @@
 extends "res://scripts/screens/screen.gd"
+const DLS = preload("res://scripts/widgets/dls.gd")
 const DRS = preload("res://scripts/widgets/drs.gd")
 # A match: the toss, then over by over. At each over break the user sets the plan (bowler, field and plan when
 # bowling; each batter's intent, running and the next batter when batting), then plays the next over ball by ball,
@@ -114,6 +115,11 @@ func _pre():
 	chips.add_child(MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac")))
 	if cond.night:
 		chips.add_child(MN.cond_chip("Dew later" if cond.dew else "No dew", Color("7dd3fc") if cond.dew else UI.MUTED))
+	var rn = cond.get("rain", {})
+	if rn.get("kind", "") == "pre":
+		chips.add_child(MN.cond_chip("Rain: %d overs a side" % rn.overs, Color("8ec5ff")))
+	elif rn.get("kind", "") == "chase":
+		chips.add_child(MN.cond_chip("Showers about", Color("8ec5ff")))
 	v2.add_child(chips)
 	v2.add_child(UI.wrap(W.PITCH_NOTES[cond.pitch], 17, UI.MUTED))
 	v2.add_child(MN.fact("Par score", str(PAR.get(cond.pitch, 170)), UI.GOLD, 40))
@@ -578,7 +584,7 @@ func _stats_page(v: VBoxContainer):
 	# rates
 	rc.add_child(UI.sp(0, 4))
 	rc.add_child(MN.tag("Run rate", UI.GOLD, 14))
-	var left = E.OVERS * 6 - inn.balls
+	var left = m.overs * 6 - inn.balls
 	rc.add_child(UI.kv("Current run rate", "%.2f" % m.crr(), UI.TEXT, 16))
 	if inn.target != null:
 		rc.add_child(UI.kv("Required run rate", "%.2f" % m.rrr(), UI.GOLD, 16))
@@ -913,10 +919,12 @@ func _update_live(ev):
 	need_box.visible = inn.target != null
 	if inn.target != null:
 		var need = inn.target - inn.runs
-		var left = (6 if inn.get("so", false) else E.OVERS * 6) - inn.balls
+		var left = (6 if inn.get("so", false) else m.overs * 6) - inn.balls
 		l_need.text = "NEED %d OFF %d" % [max(0, need), left]
 		if not inn.get("so", false):
 			sub += "  ·  RRR %.2f" % m.rrr()
+			if m.dls_par() >= 0:
+				sub += "  ·  DLS PAR %d" % m.dls_par()
 	elif not inn.get("so", false):
 		sub += "  ·  %s" % PHASE_NAME[m.phase(m.over_no())].to_upper()
 	l_sub.text = sub
@@ -1070,14 +1078,14 @@ func _controls(r: VBoxContainer):
 func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 	if inn.target != null:
 		var need = inn.target - inn.runs
-		var left = E.OVERS * 6 - inn.balls
+		var left = m.overs * 6 - inn.balls
 		var rr = need * 6.0 / max(1, left)
 		var tip = "Steady: keep wickets in hand." if rr < 8.5 else ("Push on: the rate is climbing." if rr < 11.0 else "Time to attack: the rate is getting away.")
 		var wk_left = 10 - inn.wkts
 		if wk_left <= 3 and rr < 11.0: tip = "Wickets are short: rotate the strike and let the set batter finish."
 		r.add_child(UI.wrap("Chase: %d from %d balls (%.2f an over). %s" % [need, left, rr, tip], 18, UI.TEXT, "semi"))
 	else:
-		var proj = inn.runs + int(m.crr() * (E.OVERS * 6 - inn.balls) / 6.0 * (1.12 if m.over_no() < 16 else 1.0))
+		var proj = inn.runs + int(m.crr() * (m.overs * 6 - inn.balls) / 6.0 * (1.12 if m.over_no() < 16 else 1.0))
 		r.add_child(UI.lbl(("Projected total about %d at this rate" % proj).to_upper(), 16, UI.MUTED, "xbold"))
 	for pid in [inn.striker, inn.non]:
 		if pid < 0:
@@ -1142,7 +1150,7 @@ func _next_sheet(left_b: Array):
 
 func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 	if inn.target != null:
-		r.add_child(UI.wrap("Defending: they need %d from %d balls." % [inn.target - inn.runs, E.OVERS * 6 - inn.balls], 17, UI.TEXT))
+		r.add_child(UI.wrap("Defending: they need %d from %d balls." % [inn.target - inn.runs, m.overs * 6 - inn.balls], 17, UI.TEXT))
 	var chosen = int(t.bowl.get("bowler", -1))
 	var sugg = m._auto_bowler(inn)
 	if chosen < 0 or not m.can_bowl(inn, chosen):
@@ -1169,7 +1177,7 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		cv.add_child(UI.lbl(p.style, 14, Color(fg, 0.75), "xbold"))
 		cv.add_child(MN.big("%d-%d-%d-%d" % [b.balls / 6, b.maid, b.r, b.w] if b.balls > 0 else "0-0-0-0", 28, fg))
 		var foot = UI.hb(4)
-		var left = E.MAX_OVERS - m.bowled_overs(inn, pid)
+		var left = m.max_ov - m.bowled_overs(inn, pid)
 		foot.add_child(UI.lbl_fill(("LEFT: %d" % left) if ok else ("BOWLED LAST" if pid == inn.last_bowler else "OVERS DONE"), 14, Color(fg, 0.8), "xbold"))
 		var note = ""
 		var good = true
@@ -1345,6 +1353,15 @@ func _show_drs(ev: Dictionary):
 	await w.finished
 
 
+func _show_dls():
+	var inn = m.inns[1]
+	var w = DLS.new()
+	w.setup(G.s.clubs[m.teams[inn.bat].cid].name, m.overs, int(m.rain.target), m.rain.score, int(m.rain.at_balls), m.inns[0].runs)
+	UI.main.add_child(w)
+	UI.sfx("message", -10.0)
+	await w.finished
+
+
 func _answer_review(yes: bool):
 	var ev = m.pending.ev
 	m.resolve_review(yes)
@@ -1429,6 +1446,14 @@ func _run():
 		if ev.is_empty():
 			continue
 		_update_live(ev)
+		if m.rain.get("show", false):
+			m.rain["show"] = false
+			running = false
+			stop_note = "Rain: DLS target %d from %d overs." % [m.rain.target, m.overs]
+			await _show_dls()
+			if is_inside_tree():
+				refresh()
+			return
 		if ev.get("appeal", {}).get("reviewed", false) and mode != "inns":
 			await _show_drs(ev)
 			if not is_inside_tree() or not running:

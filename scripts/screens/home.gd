@@ -467,6 +467,7 @@ func _table_card() -> Control:
 	thp.add_child(th)
 	v.add_child(thp)
 	var st = SN.standings(lg)
+	var spots = G.wcc_spots(lg)
 	for i in st.size():
 		var cl = G.s.clubs[st[i]]
 		var me = cl.id == c.id
@@ -475,10 +476,10 @@ func _table_card() -> Control:
 		# football-style edge line: the top four go to the playoffs
 		var edge = ColorRect.new()
 		edge.custom_minimum_size = Vector2(4, 0)
-		edge.color = UI.GREEN if i < 4 else Color(0, 0, 0, 0)
+		edge.color = UI.GOLD if i < spots else (UI.GREEN if i < 4 else Color(0, 0, 0, 0))
 		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rh.add_child(edge)
-		var pl = UI.lbl(str(i + 1), 15, UI.GREEN if i < 4 else UI.MUTED, "xbold")
+		var pl = UI.lbl(str(i + 1), 15, UI.GOLD if i < spots else (UI.GREEN if i < 4 else UI.MUTED), "xbold")
 		pl.custom_minimum_size = Vector2(22, 0)
 		rh.add_child(pl)
 		rh.add_child(UI.badge(cl, 20))
@@ -494,6 +495,10 @@ func _table_card() -> Control:
 		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		r.add_child(rh)
 		v.add_child(r)
+	var lgd = MarginContainer.new()
+	lgd.add_theme_constant_override("margin_top", 4)
+	lgd.add_child(CW.table_legend(lg))
+	v.add_child(lgd)
 	p.add_child(v)
 	UI.tap(p, func(): UI.main.root("table", {"lg": c.lg}))
 	return p

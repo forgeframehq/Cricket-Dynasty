@@ -546,54 +546,83 @@ func _box(w := 0.0, sep := 8) -> Array:
 
 
 func _leagues(h: HBoxContainer):
+	# eleven leagues: a grid of tiles that fits without scrolling, and the chosen one in full on the right
+	if lg_i < 0 or lg_i >= world.leagues.size():
+		lg_i = 0
+	var gb = _box(0, 8)
+	gb[0].size_flags_stretch_ratio = 1.5
+	h.add_child(gb[0])
+	gb[1].add_child(UI.caps("Pick a league", 16, UI.accent))
+	var grid = GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	gb[1].add_child(grid)
 	for li in world.leagues.size():
 		var L = world.leagues[li]
-		var info = LG_INFO.get(L.short, ["", ""])
-		var bx = _box(0, 6)
-		var p = bx[0]
-		var v = bx[1]
-		if li == lg_i:
-			p.get_theme_stylebox("panel").border_color = Color(UI.accent, 0.7)
-			p.get_theme_stylebox("panel").set_border_width_all(2)
-		var top = UI.hb(10)
-		top.add_child(UI.flag(L.country, 36))
-		top.add_child(UI.caps(L.country, 16, UI.MUTED))
-		v.add_child(top)
-		v.add_child(UI.fit(UI.lbl(L.name, 26, UI.TEXT, "xbold"), 0.7))
-		v.add_child(UI.wrap(info[1], 16, UI.MUTED))
-		v.add_child(UI.kv("Teams", str(L.clubs.size()), UI.TEXT, 17))
-		v.add_child(UI.kv("Season", info[0], UI.TEXT, 17))
-		v.add_child(UI.kv("Purse", G_money(L.purse), UI.TEXT, 17))
-		v.add_child(UI.kv("Overseas", "%d in the XI, %d in the squad" % [L.overseas_xi, L.overseas_squad], UI.TEXT, 17))
-		if not L.champions.is_empty():
-			var ch = L.champions[-1]
-			var cr = UI.hb(8)
-			cr.add_child(UI.lbl("Champions %d" % ch[0], 16, UI.MUTED))
-			cr.add_child(UI.sp())
-			cr.add_child(UI.badge(world.clubs[ch[1]], 28))
-			cr.add_child(UI.fit(UI.lbl(world.clubs[ch[1]].name, 17, UI.GOLD, "semi"), 0.7))
-			v.add_child(cr)
-		# every crest of the league
-		var grid = GridContainer.new()
-		grid.columns = 5
-		grid.add_theme_constant_override("h_separation", 6)
-		grid.add_theme_constant_override("v_separation", 6)
-		for cid in L.clubs:
-			grid.add_child(UI.badge(world.clubs[cid], 40))
-		var gc = CenterContainer.new()
-		gc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		gc.add_child(grid)
-		v.add_child(gc)
+		var on = li == lg_i
+		var t = UI.panel(Color(UI.accent, 0.22) if on else Color(1, 1, 1, 0.05), 10, 10, 6, Color(UI.accent, 0.8) if on else UI.LINE)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var r = UI.hb(10)
+		r.add_child(UI.flag(L.country, 34))
+		var tv = UI.vb(0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tv.add_child(UI.fit(UI.lbl(L.name, 18, UI.TEXT, "bold"), 0.6))
+		tv.add_child(UI.fit(UI.lbl(L.country, 14, UI.MUTED), 0.7))
+		r.add_child(tv)
+		t.add_child(r)
 		var idx = li
-		v.add_child(UI.btn("Choose", func():
-			if idx != lg_i and not swaps.is_empty():
-				swaps = {}
-				_rebuild()
+		UI.tap(t, func():
 			lg_i = idx
-			club_i = -1
-			step = S_CUS
-			refresh(), "primary" if li == lg_i else "secondary", "", 52))
-		h.add_child(p)
+			refresh())
+		grid.add_child(t)
+	var L = world.leagues[lg_i]
+	var info = LG_INFO.get(L.short, ["", ""])
+	var bx = _box(0, 6)
+	h.add_child(bx[0])
+	var v = bx[1]
+	var top = UI.hb(10)
+	top.add_child(UI.flag(L.country, 36))
+	top.add_child(UI.caps(L.country, 16, UI.MUTED))
+	v.add_child(top)
+	v.add_child(UI.fit(UI.lbl(L.name, 26, UI.TEXT, "xbold"), 0.6))
+	v.add_child(UI.wrap(info[1], 16, UI.MUTED))
+	v.add_child(UI.kv("Teams", str(L.clubs.size()), UI.TEXT, 17))
+	v.add_child(UI.kv("Season", info[0], UI.TEXT, 17))
+	v.add_child(UI.kv("Purse", G_money(L.purse), UI.TEXT, 17))
+	v.add_child(UI.kv("Overseas", "%d in the XI, %d in the squad" % [L.overseas_xi, L.overseas_squad], UI.TEXT, 17))
+	if not L.champions.is_empty():
+		var ch = L.champions[-1]
+		var cr = UI.hb(8)
+		cr.add_child(UI.lbl("Champions %d" % ch[0], 16, UI.MUTED))
+		cr.add_child(UI.sp())
+		cr.add_child(UI.badge(world.clubs[ch[1]], 28))
+		cr.add_child(UI.fit(UI.lbl(world.clubs[ch[1]].name, 17, UI.GOLD, "semi"), 0.6))
+		v.add_child(cr)
+	var cg = GridContainer.new()
+	cg.columns = 5
+	cg.add_theme_constant_override("h_separation", 6)
+	cg.add_theme_constant_override("v_separation", 6)
+	for cid in L.clubs:
+		cg.add_child(UI.badge(world.clubs[cid], 38))
+	var gc = CenterContainer.new()
+	gc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gc.add_child(cg)
+	v.add_child(gc)
+	v.add_child(UI.btn("Choose this league", func():
+		var other = false
+		for k in swaps:
+			if int(world.clubs[swaps[k]].lg) != lg_i:
+				other = true
+		if other:
+			swaps = {}
+			_rebuild()
+		club_i = -1
+		step = S_CUS
+		refresh(), "primary", "chevron-right", 52))
 
 
 func _clubs(h: HBoxContainer):

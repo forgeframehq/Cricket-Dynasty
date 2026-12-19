@@ -44,6 +44,10 @@ var timeout_boost := [0, 0]
 var super_over := false
 var so_inns: Array = []
 var sub_used := [false, false]
+# rain (Sudhi, 2026-12-19): a shortened match from the start, or a stoppage in the chase with a DLS-style target
+var overs := OVERS
+var max_ov := MAX_OVERS
+var rain := {}                 # {"kind": "pre"/"chase", "overs": n} or {"kind": "chase", "at": over, "to": overs}; "applied" once done
 
 
 func setup(players: Dictionary, home: Dictionary, away: Dictionary, opts := {}):
@@ -58,6 +62,10 @@ func setup(players: Dictionary, home: Dictionary, away: Dictionary, opts := {}):
 	dew = opts.get("dew", false)
 	playoff = opts.get("playoff", false)
 	r.seed = opts.get("seed", randi())
+	rain = opts.get("rain", {}).duplicate()
+	if rain.get("kind", "") == "pre":
+		_cut_to(int(rain.overs))
+		rain["applied"] = true
 
 
 # ---------------------------------------------------------------- toss and innings
@@ -107,7 +115,7 @@ func _next_batter(inn: Dictionary) -> int:
 		return _add_batter(inn, pin)
 	if nb == -1 and t.get("tac", {}).get("bat", {}).get("behind", false) and inn.target != null and inn.balls >= 36:
 		# behind the rate: send in the biggest hitter left
-		var left_balls = OVERS * 6 - inn.balls
+		var left_balls = overs * 6 - inn.balls
 		var need = (inn.target - inn.runs) * 6.0 / max(1, left_balls)
 		if need > crr() + 1.5 and need > 9.0:
 			var best = -1
@@ -144,11 +152,55 @@ func batters_left(team: int) -> Array:
 # ---------------------------------------------------------------- phases and helpers
 
 func phase(over: int) -> String:
-	if over < 6:
+	if over < (6 if overs >= 20 else int(ceil(overs * 0.3))):
 		return "pp"
-	if over >= 16:
+	if over >= overs - 4:
 		return "death"
 	return "mid"
+
+
+func _cut_to(n: int):
+	overs = n
+	max_ov = int(ceil(n / 5.0))
+
+
+# DLS-style resources: share of a T20 innings left with u overs to come and w wickets down (100 = a full innings)
+const DLS_G = [1.0, 0.93, 0.85, 0.75, 0.63, 0.5, 0.37, 0.25, 0.14, 0.06, 0.0]
+
+
+static func resources(u: float, w: int) -> float:
+	var g = DLS_G[clampi(w, 0, 10)]
+	if g <= 0.0 or u <= 0.0:
+		return 0.0
+	var full = 1.0 - exp(-20.0 / 30.0)
+	return 100.0 * g * (1.0 - exp(-u / (30.0 * g))) / full
+
+
+func _rain_break(inn: Dictionary):
+	# rain in the chase: overs are lost, the target comes down by the resources the chasing side lost
+	var done_ov = inn.balls / 6.0
+	var to = int(rain.to)
+	var lost = resources(overs - done_ov, inn.wkts) - resources(to - done_ov, inn.wkts)
+	rain["lost"] = lost
+	rain["applied"] = true
+	rain["from"] = overs
+	var first = inns[0].runs
+	_cut_to(to)
+	inn.target = int(floor(first * (100.0 - lost) / 100.0)) + 1
+	rain["target"] = inn.target
+	rain["at_balls"] = inn.balls
+	rain["score"] = [inn.runs, inn.wkts]
+	rain["show"] = true          # the match screen shows the DLS graphic once
+
+
+func dls_par() -> int:
+	# after a rain cut: the score the chasing side needs to be level at this moment
+	if rain.get("kind", "") != "chase" or not rain.get("applied", false) or cur != 1:
+		return -1
+	var inn = inns[1]
+	var left = overs - inn.balls / 6.0
+	var used = 100.0 - rain.get("lost", 0.0) - resources(left, inn.wkts)
+	return int(floor(inns[0].runs * used / 100.0))
 
 
 func over_no() -> int:
@@ -164,7 +216,7 @@ func rrr() -> float:
 	if inn.target == null:
 		return 0.0
 	var need = inn.target - inn.runs
-	var left = OVERS * 6 - inn.balls
+	var left = overs * 6 - inn.balls
 	return 99.0 if left <= 0 else need * 6.0 / left
 
 
@@ -182,7 +234,7 @@ func bowled_overs(inn: Dictionary, pid: int) -> int:
 
 
 func can_bowl(inn: Dictionary, pid: int) -> bool:
-	return pid != inn.last_bowler and bowled_overs(inn, pid) < MAX_OVERS and pid in teams[inn.bowl].xi
+	return pid != inn.last_bowler and bowled_overs(inn, pid) < max_ov and pid in teams[inn.bowl].xi
 
 
 func bowl_skill(p: Dictionary, ph: String) -> float:
@@ -214,7 +266,7 @@ func _auto_bowler(inn: Dictionary) -> int:
 	var t = teams[inn.bowl]
 	var ov = inn.balls / 6
 	var ph = phase(ov)
-	var left = OVERS - ov
+	var left = overs - ov
 	# the game plan names a bowler for this over: he bowls it if he still can
 	var op = t.get("tac", {}).get("overs", {})
 	if op.has(str(ov)) and can_bowl(inn, int(op[str(ov)])):
@@ -237,7 +289,7 @@ func _auto_bowler(inn: Dictionary) -> int:
 	for pid in cands:
 		var p = P[pid]
 		var s = bowl_skill(p, ph)
-		var rem = MAX_OVERS - bowled_overs(inn, pid)
+		var rem = max_ov - bowled_overs(inn, pid)
 		# save the best death bowlers for the end; use them up if overs are running out
 		if ph != "death" and p.a.dt >= 70 and W.is_pace(p) and rem <= 2 and left > 4:
 			s -= 8
@@ -325,7 +377,7 @@ func auto_intent(inn: Dictionary, pid: int) -> int:
 	if c.b < 4 and ph != "death": i -= 1
 	if inn.target != null:
 		var need = rrr()
-		var left = OVERS * 6 - inn.balls
+		var left = overs * 6 - inn.balls
 		if need > 13: i = 4
 		elif need > 10.5: i = max(i, 3)
 		elif need < 6.5 and left > 18: i = min(i, 2)
@@ -390,7 +442,7 @@ func innings_over() -> bool:
 	var inn = inns[cur]
 	if inn.get("so", false):
 		return _so_check(inn) or inn.striker == -1
-	if inn.wkts >= 10 or inn.balls >= OVERS * 6 or inn.striker == -1:
+	if inn.wkts >= 10 or inn.balls >= overs * 6 or inn.striker == -1:
 		return true
 	if inn.target != null and inn.runs >= inn.target:
 		return true
@@ -415,6 +467,8 @@ func step_ball() -> Dictionary:
 func _after_ball(inn: Dictionary, ev: Dictionary):
 	if ev.get("legal", true) and inn.balls % 6 == 0 and inn.balls > 0 and not innings_over():
 		end_over()
+		if cur == 1 and not super_over and rain.get("kind", "") == "chase" and not rain.get("applied", false) and inn.balls >= int(rain.at) * 6:
+			_rain_break(inn)
 	if innings_over():
 		if inn.bowler != -1:
 			end_over()
@@ -989,12 +1043,13 @@ func _finish():
 	var b = inns[1]
 	if b.runs >= b.target:
 		var left = 10 - b.wkts
-		var balls_left = OVERS * 6 - b.balls
-		result = {"winner": b.bat, "text": "%s won by %d wicket%s (%d ball%s left)" % [_tn(b.bat), left, "" if left == 1 else "s", balls_left, "" if balls_left == 1 else "s"],
+		var balls_left = overs * 6 - b.balls
+		result = {"winner": b.bat, "text": "%s won by %d wicket%s (%d ball%s left)%s" % [_tn(b.bat), left, "" if left == 1 else "s", balls_left, "" if balls_left == 1 else "s", " (DLS)" if rain.has("target") else ""],
 			"margin_w": left, "margin_r": 0, "balls_left": balls_left}
-	elif b.runs < a.runs:
-		var m = a.runs - b.runs
-		result = {"winner": a.bat, "text": "%s won by %d run%s" % [_tn(a.bat), m, "" if m == 1 else "s"], "margin_w": 0, "margin_r": m, "balls_left": 0}
+	elif b.runs < b.target - 1:
+		var m = b.target - 1 - b.runs
+		var dls = " (DLS)" if rain.has("target") else ""
+		result = {"winner": a.bat, "text": "%s won by %d run%s%s" % [_tn(a.bat), m, "" if m == 1 else "s", dls], "margin_w": 0, "margin_r": m, "balls_left": 0}
 	else:
 		_super_over()
 		return

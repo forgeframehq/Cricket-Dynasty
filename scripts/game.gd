@@ -11,6 +11,8 @@ const ST = preload("res://scripts/staff.gd")
 const FT = preload("res://scripts/fitness.gd")
 const WC = preload("res://scripts/wcc.gd")
 const SP = preload("res://scripts/sponsors.gd")
+const TR = preload("res://scripts/trades.gd")
+const RC = preload("res://scripts/records.gd")
 
 const SAVE_V = 3          # saves from older test builds (lower numbers) are not loaded
 var load_err := ""
@@ -338,6 +340,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 		ST.fill(c, 2.5 if c.id == club_id else 3.5)
 	s.user.scout_region = ST.region_of(s.leagues[s.clubs[club_id].lg].country)
 	SP.refresh_offers(s.clubs[club_id], s.leagues[s.clubs[club_id].lg])
+	RC.seed_hof(s)
 	SN.make_fixtures(year)
 	make_intl(year)
 	for lg in s.leagues:
@@ -671,7 +674,7 @@ func new_match(f: Dictionary, user_side := -1) -> RefCounted:
 	var h = team_for_match(f.h, user_side == 0)
 	var a = team_for_match(f.a, user_side == 1)
 	var c = s.clubs[f.h]
-	m.setup(s.players, h, a, {"seed": s.seed + f.id * 7919 + s.year, "pitch": c.pitch, "playoff": f.stage != "", "dew": conditions(f).dew})
+	m.setup(s.players, h, a, {"seed": s.seed + f.id * 7919 + s.year, "pitch": c.pitch, "playoff": f.stage != "", "dew": conditions(f).dew, "rain": conditions(f).rain})
 	return m
 
 
@@ -684,7 +687,16 @@ func conditions(f: Dictionary) -> Dictionary:
 	var lg = s.leagues[c.lg]
 	var dew_p = {"India": 0.55, "West Indies": 0.35, "Australia": 0.3, "England": 0.2}.get(lg.country, 0.3)
 	var dew = night and r.randf() < dew_p
-	return {"pitch": c.pitch, "night": night, "dew": dew}
+	# rain (Sudhi, 2026-12-19): sometimes overs are lost before the start, or in the chase with a DLS target
+	var rain = {}
+	var rain_p = {"England": 0.12, "Sri Lanka": 0.12, "New Zealand": 0.1, "West Indies": 0.09, "Bangladesh": 0.08, "India": 0.05}.get(lg.country, 0.06)
+	if r.randf() < rain_p:
+		if r.randf() < 0.4:
+			rain = {"kind": "pre", "overs": r.randi_range(12, 17)}
+		else:
+			var at = r.randi_range(6, 14)
+			rain = {"kind": "chase", "at": at, "to": r.randi_range(at + 2, mini(19, at + 8))}
+	return {"pitch": c.pitch, "night": night, "dew": dew, "rain": rain}
 
 
 func play_fixture(f: Dictionary):
@@ -1145,6 +1157,10 @@ func _daily():
 			_season_start(lg)
 		if s.day >= SN.cal_day(lg, "review") and int(lg.get("reviewed", 0)) != s.year and SN.league_over(lg):
 			_season_end(lg)
+	if not s.has("catchup") and not s.user.sacked:
+		var tw = TR.window(ul())
+		if s.day == tw[0]:
+			msg("Trade window open", "Until %s you can trade players with the other franchises of the %s: Season → Trade window." % [short_date(tw[1]), ul().name], "squad", null, true)
 	if d.month == WC.DRAW[0] and d.day == WC.DRAW[1] and WC.current() == null:
 		WC.draw()
 	if d.month == 10 and d.day == 1:
@@ -1385,6 +1401,7 @@ func _new_year():
 			if p.club == u.club:
 				msg("%s retires" % pfull(p), "%s has retired at %d." % [pfull(p), age(p)], "squad", pid)
 		s.pool.erase(pid)
+		RC.induct(p)
 		p.club = -1
 		p["retired"] = true
 		ST.retire_to_staff(p, rng)

@@ -115,6 +115,9 @@ func _report_season():
 		for gi in 4:
 			ws.append(",".join(s.wcc.groups[gi].map(func(c): return s.clubs[c].short)))
 		print("  WCC groups: ", " | ".join(ws), "  shift ", s.get("wcc_shift", {}))
+	var dls = s.fixtures.filter(func(f): return f.res != null and "(DLS)" in str(f.res.text))
+	var sample = dls.slice(0, 2).map(func(f): return f.res.text + " " + str(f.res.scores))
+	print("  DLS results this year: %d of %d  %s" % [dls.size(), s.fixtures.filter(func(f): return f.played).size(), sample])
 	var aw = s.awards
 	for a in aw:
 		print("  %s: top bat %s %d runs, top bowl %s %d wkts, MVP %s" % [s.leagues[a.lg].short, G.pname(s.players[a.bat]), a.runs, G.pname(s.players[a.bowl]), a.wkts, G.pname(s.players[a.mvp])])

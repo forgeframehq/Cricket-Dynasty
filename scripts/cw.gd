@@ -274,6 +274,7 @@ static func table_rows(v: VBoxContainer, lg: Dictionary, compact := false):
 	var head = ["#", "Team", "P", "W", "L", "NRR", "Pts"] if not compact else ["#", "Team", "P", "W", "NRR", "Pts"]
 	v.add_child(UI.trow(head, w, {"head": true}))
 	var st = SN.standings(lg)
+	var spots = G.wcc_spots(lg)
 	for i in st.size():
 		var cid = st[i]
 		var t = lg.table[cid]
@@ -285,7 +286,20 @@ static func table_rows(v: VBoxContainer, lg: Dictionary, compact := false):
 		var ns = ("+" if n >= 0 else "") + "%.2f" % n
 		var cells = [str(i + 1), nm, str(t.p), str(t.w), str(t.l), ns, str(t.pts)] if not compact else [str(i + 1), nm, str(t.p), str(t.w), ns, str(t.pts)]
 		var id = cid
-		v.add_child(UI.trow(cells, w, {"hi": cid == G.s.user.club, "alt": i < 4, "cols": {0: UI.GREEN if i < 4 else UI.MUTED}, "tap": func(): UI.main.open("clubview", {"cid": id})}))
+		v.add_child(UI.trow(cells, w, {"hi": cid == G.s.user.club, "alt": i < 4, "cols": {0: UI.GOLD if i < spots else (UI.GREEN if i < 4 else UI.MUTED)}, "tap": func(): UI.main.open("clubview", {"cid": id})}))
+
+
+static func table_legend(lg: Dictionary) -> Control:
+	# what the coloured lines mean (Sudhi, 2026-12-19)
+	var h = UI.hb(14)
+	for e in [[UI.GOLD, "World Club Championship (%d)" % G.wcc_spots(lg)], [UI.GREEN, "Playoffs (top 4)"]]:
+		var sw = ColorRect.new()
+		sw.color = e[0]
+		sw.custom_minimum_size = Vector2(14, 6)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(sw)
+		h.add_child(UI.lbl(e[1], 14, UI.MUTED))
+	return h
 
 
 static func mini_bar(frac: float, col: Color, w := 120.0) -> Control:

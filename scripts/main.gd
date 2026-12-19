@@ -19,6 +19,9 @@ const SCREENS = {
 	"player": preload("res://scripts/screens/player.gd"),
 	"match": preload("res://scripts/screens/match.gd"),
 	"table": preload("res://scripts/screens/table.gd"),
+	"wcc": preload("res://scripts/screens/wcc.gd"),
+	"records": preload("res://scripts/screens/records.gd"),
+	"trades": preload("res://scripts/screens/trades.gd"),
 	"fixtures": preload("res://scripts/screens/fixtures.gd"),
 	"stats": preload("res://scripts/screens/stats.gd"),
 	"finances": preload("res://scripts/screens/finances.gd"),
@@ -44,12 +47,12 @@ const DOCK = [["home", "HOME"], ["squad", "SQUAD"], ["auction", "AUCTION"], ["se
 const DOCK_ROWS = {
 	"squad": ["Squad", "Playing XI", "Batting plan", "Bowling plan", "Medical", "Contracts"],
 	"auction": ["Auction", "Auction Pool", "Player Search", "Scouting"],
-	"season": ["Fixtures", "Points Table", "Leaders", "*leagues"],
+	"season": ["Fixtures", "Points Table", "Other leagues", "World Club Championship", "Leaders", "Trade window"],
 	"club": ["Inbox", "Staff", "Finances", "Ground", "Academy", "Sponsors", "Tickets"],
-	"you": ["Owner", "Trophy Cabinet", "Jobs", "Save Game", "Settings", "Exit to Menu"],
+	"you": ["Owner", "Trophy Cabinet", "Records", "Jobs", "Save Game", "Settings", "Exit to Menu"],
 }
 const DOCK_OF = {"home": "home", "squad": "squad", "retain": "squad", "auction": "auction", "search": "auction", "player": "auction",
-	"fixtures": "season", "table": "season", "stats": "season", "clubview": "season", "inbox": "club", "staff": "club",
+	"fixtures": "season", "table": "season", "wcc": "season", "trades": "season", "records": "you", "stats": "season", "clubview": "season", "inbox": "club", "staff": "club",
 	"finances": "club", "club": "club", "owner": "you", "history": "you", "jobs": "you", "settings": "you"}
 
 var holder: Control
@@ -902,13 +905,16 @@ func _rows(key: String) -> Array:
 	elif key == "manager":
 		a.append(_row("user", "Owner", "%d%% confidence · %s" % [int(s.user.conf), s.user.goal.get("text", "No goal yet")], func(): root("owner")))
 		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("history")))
+		a.append(_row("star", "Records", "All-time records and the hall of fame", func(): root("records")))
 		a.append(_row("briefcase", "Jobs", "%d franchise%s interested" % [s.user.jobs.size(), "" if s.user.jobs.size() == 1 else "s"], func(): root("jobs")))
 	elif key == "world":
 		a.append(_row("list-ordered", "Points Table", "%s in the %s" % [SN.ordinal(SN.position(c.id)), lg.name], func(): root("table", {"lg": c.lg})))
-		for L in s.leagues:
-			if L.id != c.lg:
-				var lid = L.id
-				a.append(_row("", L.name, "%s · tier %d" % [L.country, L.tier], func(): root("table", {"lg": lid}), L.country))
+		a.append(_row("globe", "Other leagues", "%d leagues around the world" % s.leagues.size(), func():
+			root("table", {"lg": c.lg})
+			UI.main.stack[-1].pick_league()))
+		var wcs = G.WC.current()
+		a.append(_row("trophy", "World Club Championship", ("Group stage now" if wcs != null and not wcs.done else "October · 16 franchises"), func(): root("wcc")))
+		a.append(_row("arrow-left-right", "Trade window", G.TR.status_line(), func(): root("trades")))
 		a.append(_row("chart-bar", "Leaders", "Most runs, most wickets", func(): root("stats", {"lg": c.lg})))
 	elif key == "search":
 		a.append(_row("hammer", "Auction", ("Live now" if s.auction != null else ("On %s" % G.short_date(SN.auction_day(lg)) if not lg.auction_done else "Done for %d" % s.year)), func(): root("auction")))
