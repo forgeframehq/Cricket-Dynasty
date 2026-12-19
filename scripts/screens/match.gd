@@ -44,6 +44,7 @@ var sc_inn := -1           # innings shown on the scorecard page (-1 = the curre
 var plan_pick := -1        # bowler picked on the game plan page, to put into overs
 var bat_pick := -1         # batter picked on the game plan page, to swap in the order
 var swipe_from = null
+const SV = preload("res://scripts/stadium_view.gd")
 const PAGES = ["Live", "Scorecard", "Stats", "Game plan"]
 
 
@@ -53,6 +54,7 @@ func build():
 		body.add_child(UI.topbar("Match"))
 		return
 	k = 0 if f.h == G.s.user.club else 1
+	venue_backdrop(G.stadium_art(G.s.clubs[f.h]), 0.88)   # the venue, faint behind every match page
 	if f.played or args.get("view", false):
 		_result_view()
 		return
@@ -108,7 +110,16 @@ func _pre():
 	var v2 = cv[1]
 	var venue = s.clubs[f.h]
 	v2.add_child(MN.tag((f.stage if f.stage != "" else "League game %d" % f.round) + "  ·  pitch report", UI.GOLD, 18))
-	v2.add_child(MN.big(venue.ground.to_upper(), 34))
+	var vart = G.stadium_art(venue)
+	if vart != null:
+		var sv = SV.new()
+		sv.tex = vart
+		sv.title = venue.ground
+		sv.sub = venue.city
+		sv.custom_minimum_size = Vector2(0, 200)
+		v2.add_child(sv)
+	else:
+		v2.add_child(MN.big(venue.ground.to_upper(), 34))
 	var cond = G.conditions(f)
 	var chips = UI.hb(6)
 	chips.add_child(MN.cond_chip("Night" if cond.night else "Afternoon"))
@@ -180,8 +191,17 @@ func _toss_choice():
 	var pv = pane()
 	h.add_child(pv[0])
 	var v = pv[1]
-	v.add_child(MN.big("YOU WON THE TOSS", 48, UI.GOLD))
 	var venue = G.s.clubs[f.h]
+	var vart = G.stadium_art(venue)
+	if vart != null:
+		var sv = SV.new()
+		sv.tex = vart
+		sv.title = venue.ground
+		sv.sub = venue.city
+		sv.custom_minimum_size = Vector2(0, 220)
+		sv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(sv)
+	v.add_child(MN.big("YOU WON THE TOSS", 48, UI.GOLD))
 	v.add_child(UI.wrap(_toss_advice(G.conditions(f)), 19, UI.MUTED))
 	var row = UI.hb(12)
 	var b1 = UI.btn("Bat first", func():
@@ -219,9 +239,12 @@ func _live():
 	gr.custom_minimum_size = Vector2(400, 300)
 	gr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var bowl_c = G.s.clubs[m.teams[inn.bowl].cid]
-	gr.c1 = Color(bowl_c.c1)
+	gr.c1 = UI.team_col(bowl_c)
 	gr.c2 = Color(bowl_c.c2).darkened(0.6)
 	gr.art = load("res://assets/ground_night.jpg" if G.conditions(f).night else "res://assets/ground_day.jpg")
+	gr.c_bat = UI.team_col(G.s.clubs[m.teams[inn.bat].cid])
+	gr.shots = inn.shots
+	gr.cur_over = inn.overs.size()
 	lv.add_child(gr)
 	l_bat = UI.vb(2)
 	lv.add_child(l_bat)
@@ -412,11 +435,14 @@ func _scorecard_page(v: VBoxContainer):
 	for pid in inn.order:
 		var cd = inn.card[pid]
 		var how = "not out"
+		var how_s = ""
 		if cd.out:
-			how = _how([pid, cd.r, cd.b, cd["4"], cd["6"], cd.how, int(cd.get("bowler", -1)), int(cd.get("fielder", -1))])
+			var hb = [pid, cd.r, cd.b, cd["4"], cd["6"], cd.how, int(cd.get("bowler", -1)), int(cd.get("fielder", -1))]
+			how = _how(hb)
+			how_s = _how(hb, true)
 		var live_b = pid == inn.striker or pid == inn.non
 		var hl = UI.lbl(how, 14, UI.GOLD if live_b and not cd.out else UI.DIM)
-		UI.fit(hl, 0.7)
+		UI.fit(hl, 0.7, how_s)
 		var sr = "%.1f" % (cd.r * 100.0 / cd.b) if cd.b > 0 else "-"
 		_cells(bg, [_nm(pid) + (" *" if live_b and not cd.out else ""), hl, cd.r, cd.b, cd["4"], cd["6"], sr], bw, {0: UI.TEXT, 2: UI.GOLD if cd.r >= 50 else UI.TEXT}, 16)
 	var yet = []
@@ -501,6 +527,19 @@ class Chart extends Control:
 					draw_polyline(pts, cols[ii], 3.0, true)
 
 
+func _ground_names(inn: Dictionary, bid: int) -> Dictionary:
+	# who stands where, for tap-a-token names on the ground
+	var t = m.teams[inn.bowl]
+	var nm = func(pid): return ("%s %s" % [G.s.players[pid].fn.left(1), G.s.players[pid].ln]).strip_edges() if G.s.players.has(pid) else ""
+	var keep = t.get("wk", -1)
+	var f = []
+	for pid in t.xi:
+		if pid != bid and pid != keep:
+			f.append(nm.call(pid))
+	return {"f": f, "bowl": nm.call(bid) if bid != -1 else "", "keep": nm.call(keep) if keep != -1 else "",
+		"str": nm.call(inn.striker) if inn.striker != -1 else "", "non": nm.call(inn.get("non", -1)) if inn.get("non", -1) != -1 else ""}
+
+
 func _stats_page(v: VBoxContainer):
 	var inn = m.inns[m.cur]
 	var h = UI.hb(18)
@@ -538,6 +577,22 @@ func _stats_page(v: VBoxContainer):
 		ch.custom_minimum_size = Vector2(200, 60)
 		lc.add_child(ch)
 	h.add_child(lc)
+	# middle: this innings' wagon wheel
+	var wc = UI.vb(4)
+	wc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wc.size_flags_stretch_ratio = 0.8
+	wc.add_child(MN.tag("Wagon wheel", UI.GOLD, 14))
+	var wh = GROUND.new()
+	wh.mode = "wheel"
+	wh.lights = false
+	wh.shots = inn.shots
+	wh.custom_minimum_size = Vector2(170, 140)
+	wh.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wc.add_child(wh)
+	var lg = UI.lbl("White 1-3 · blue 4 · gold 6", 13, UI.DIM)
+	UI.fit(lg, 0.6)
+	wc.add_child(lg)
+	h.add_child(wc)
 	# right: partnerships, match-up, rates
 	var rc = UI.vb(4)
 	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -973,6 +1028,9 @@ func _update_live(ev):
 		var striker_p = G.s.players.get(inn.striker, null)
 		var bw = G.s.players.get(bid, null) if bid != -1 else null
 		gr.set_view(inn.field, bw != null and W.is_spin(bw), striker_p != null and striker_p.hand == "L")
+		gr.shots = inn.shots
+		gr.set_over(inn.overs.size())
+		gr.names = _ground_names(inn, bid)
 		if ev != null and not ev.is_empty():
 			gr.play_ball(ev.get("ang", 0.0), ev.get("dist", 0.0) if ev.get("legal", true) or ev.get("runs", 0) > 1 else 0.0, ev.get("bat_runs", ev.get("runs", 0)), ev.get("wkt") != null)
 	if page in [1, 2] and running and ev != null and not ev.is_empty() and (inn.bowler == -1 or ev.get("wkt") != null):
@@ -1552,7 +1610,7 @@ func _result_view():
 	if tab < res.card.size():
 		wheel.shots = res.card[tab].shots
 	v.add_child(wheel)
-	v.add_child(UI.lbl("Wagon wheel: white 1-3, amber fours, red sixes", 13, UI.DIM))
+	v.add_child(UI.lbl("Wagon wheel: white 1-3, blue fours, gold sixes", 13, UI.DIM))
 	# scorecard
 	var rp = pane(0, 3)
 	h.add_child(rp[0])
@@ -1592,10 +1650,12 @@ func _ov(balls: int) -> String:
 	return "%d.%d" % [balls / 6, balls % 6] if balls % 6 != 0 else str(balls / 6)
 
 
-func _how(b: Array) -> String:
+func _how(b: Array, short := false) -> String:
+	# short: surnames only, for a narrow scorecard column
 	var how = str(b[5])
-	var bwl = G.pname(G.s.players[b[6]]) if b[6] >= 0 and G.s.players.has(b[6]) else ""
-	var fld = G.pname(G.s.players[b[7]]) if b[7] >= 0 and G.s.players.has(b[7]) else ""
+	var nm = func(id): return ("" if id < 0 or not G.s.players.has(id) else (G.s.players[id].ln if short else G.pname(G.s.players[id])))
+	var bwl = nm.call(b[6])
+	var fld = nm.call(b[7])
 	match how:
 		"not out": return "not out"
 		"bowled": return "b " + bwl

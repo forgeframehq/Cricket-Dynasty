@@ -793,7 +793,7 @@ func _runs(inn: Dictionary, ev: Dictionary, bat_id: int, runs: int, bc: Dictiona
 		if runs == 0: dist = r.randf_range(0.08, 0.35)
 		ev.ang = ang
 		ev.dist = dist
-		inn.shots.append([bat_id, ang, dist, runs])
+		inn.shots.append([bat_id, ang, dist, runs, inn.overs.size()])
 	var tag = str(runs) if runs > 0 else "."
 	if ev.extra == "nb": tag = "nb" + (str(runs) if runs > 0 else "")
 	inn.over_balls.append(tag)

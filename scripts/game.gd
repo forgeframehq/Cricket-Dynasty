@@ -1595,8 +1595,15 @@ const STADIUM_SETS = {"India": [1, 2, 3, 4, 5], "Pakistan": [1, 2, 3, 4, 5], "Ba
 	"England": [10, 11, 12], "West Indies": [13, 14, 15], "USA": [13, 14, 15]}
 
 
+# grounds drawn for one franchise (matched by city and seat colour); everyone else shares their country's sets
+const STADIUM_OF = {"HYS": 1, "DLE": 2, "CSL": 3, "MOW": 4, "JPM": 5, "MCO": 6, "WSS": 7, "PRI": 8, "LSP": 10, "MST": 11, "CDF": 12}
+
+
 func stadium_art(c: Dictionary, level := -1) -> Texture2D:
 	var l = clampi(int(c.fac.stadium) if level < 0 else level, 1, 5)
+	var own = int(STADIUM_OF.get(str(c.get("key", "")), 0))
+	if own > 0 and ResourceLoader.exists("res://assets/stadiums/s%d_%d.jpg" % [own, l]):
+		return load("res://assets/stadiums/s%d_%d.jpg" % [own, l])
 	var lg = s.leagues[c.lg] if s != null else {"country": "India"}
 	var set = STADIUM_SETS.get(str(lg.get("country", "")), [1])
 	var have = set.filter(func(n): return ResourceLoader.exists("res://assets/stadiums/s%d_1.jpg" % n))

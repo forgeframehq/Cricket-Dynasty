@@ -23,6 +23,7 @@ func build():
 		_: _facilities()
 
 
+const SV = preload("res://scripts/stadium_view.gd")
 const FAC_ART = ["commercial", "medical", "analytics"]
 
 
@@ -40,15 +41,25 @@ func _art(tex: Texture2D, h: float) -> TextureRect:
 func _facilities():
 	var c = G.uc()
 	var h = panes()
-	var wide = get_viewport_rect().size.x >= 1250
-	var lp = pane(400 if wide else 300, 6)
+	var lp = pane(clampf(get_viewport_rect().size.x * 0.28, 300, 400), 6)   # leaves room for the facility cards on every shape
 	h.add_child(lp[0])
 	var v = lp[1]
 	var art = G.stadium_art(c)
 	if art != null:
-		var ar = _art(art, 230)
-		ar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(ar)
+		var sv = SV.new()
+		sv.tex = art
+		sv.custom_minimum_size = Vector2(0, 230)
+		sv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var lv = int(c.fac.stadium)
+		if c.upgrade != null and c.upgrade.key == "stadium":
+			sv.next_tex = G.stadium_art(c, lv + 1)
+			sv.building = "UNDER CONSTRUCTION · LEVEL %d · %d DAYS" % [lv + 1, max(0, c.upgrade.done - G.s.day)]
+		var seen = int(c.get("seen_stadium", lv))
+		if seen < lv:
+			# the work finished since the last visit: show the ground growing
+			sv.play_upgrade(G.stadium_art(c, seen))
+		c["seen_stadium"] = lv
+		v.add_child(sv)
 	else:
 		var gr = GROUND.new()
 		gr.mode = "title"
@@ -66,7 +77,7 @@ func _facilities():
 	var rp = pane(0, 6)
 	h.add_child(rp[0])
 	var g = GridContainer.new()
-	g.columns = 2 if wide else 1
+	g.columns = 2 if get_viewport_rect().size.x >= 1250 else 1
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for key in G.FAC:

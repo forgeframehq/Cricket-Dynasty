@@ -16,6 +16,25 @@ var body: VBoxContainer
 var sc: ScrollContainer = null
 var pager: Control = null
 var keep_page := 0
+var _backdrop: Control = null
+
+
+func venue_backdrop(tex: Texture2D, wash := 0.8):
+	# a picture behind the whole screen (under the rail and top bar), washed in the theme colour so the UI reads;
+	# shown only while this screen is, freed with it
+	if tex == null or UI.main == null or UI.main.bg_layer == null:
+		return
+	if _backdrop == null or not is_instance_valid(_backdrop):
+		_backdrop = preload("res://scripts/stadium_view.gd").new()
+		_backdrop.fill = true
+		_backdrop.follow = self
+		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		UI.main.bg_layer.add_child(_backdrop)
+		tree_exiting.connect(func():
+			if is_instance_valid(_backdrop): _backdrop.queue_free())
+	_backdrop.tex = tex
+	_backdrop.tint = Color(UI.BG, wash) if UI.light else Color(UI.BG.darkened(0.3), wash)
+	_backdrop.queue_redraw()
 
 
 func _ready():

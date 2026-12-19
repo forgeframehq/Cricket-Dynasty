@@ -7,6 +7,7 @@ const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const SN = preload("res://scripts/season.gd")
 const MN = preload("res://scripts/mn.gd")
+const SV = preload("res://scripts/stadium_view.gd")
 
 
 func build():
@@ -53,11 +54,25 @@ func build():
 		outer.add_child(UI.sp(0, 4))
 
 
-func _hero_panel() -> Array:
-	var p = UI.panel(Color(1, 1, 1, 0.06), 26, 32, 18)
-	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+func _hero_panel(ground: Dictionary = {}) -> Array:
+	# the hero card sits on the ground it is about (the venue on match day, otherwise your own), dimmed so the
+	# text reads; the rounded card shape clips the picture
+	var art = G.stadium_art(ground if not ground.is_empty() else G.uc())
+	var p: PanelContainer
 	var v = UI.vb(8)
-	p.add_child(v)
+	if art == null:
+		p = UI.panel(Color(1, 1, 1, 0.06), 26, 32, 18)
+		p.add_child(v)
+	else:
+		p = UI.panel(UI.CARD, 26, 0, 0)
+		p.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var sv = SV.new()
+		sv.tex = art
+		sv.fill = true
+		sv.tint = Color(UI.BG, 0.84) if UI.light else Color(0.02, 0.03, 0.06, 0.74)
+		p.add_child(sv)
+		p.add_child(UI.margin(v, 32, 18, 32, 18))
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return [p, v]
 
 
@@ -83,7 +98,7 @@ func _match_hero(f: Dictionary) -> Control:
 	var c = G.uc()
 	var o = s.clubs[CW.opp(f, c.id)]
 	var today = f.day == s.day
-	var hp = _hero_panel()
+	var hp = _hero_panel(s.clubs[f.h])
 	var v = hp[1]
 	var stage = f.stage if f.stage != "" else "League game %d" % f.round
 	var ff = f

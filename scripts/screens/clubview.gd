@@ -4,6 +4,7 @@ extends "res://scripts/screens/screen.gd"
 const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const SN = preload("res://scripts/season.gd")
+const SV = preload("res://scripts/stadium_view.gd")
 
 
 func build():
@@ -22,6 +23,14 @@ func build():
 	tv.add_child(UI.lbl("%s in the table" % SN.ordinal(SN.position(c.id)), 18, UI.TEXT))
 	top.add_child(tv)
 	v.add_child(top)
+	var art = G.stadium_art(c)
+	if art != null:
+		var sv = SV.new()
+		sv.tex = art
+		sv.title = c.ground
+		sv.sub = c.city
+		sv.custom_minimum_size = Vector2(0, 190)
+		v.add_child(sv)
 	v.add_child(UI.kv("Ground", c.ground, UI.TEXT, 16))
 	v.add_child(UI.kv("Seats", G._thousands(G.capacity(c)), UI.TEXT, 16))
 	v.add_child(UI.kv("Pitch", W.PITCH_NAMES[c.pitch], UI.TEXT, 16))
