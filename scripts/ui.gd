@@ -29,6 +29,7 @@ var BALL: Color = Color("c8272d")
 var light := true
 var slant := false
 const SKINS = [
+	{"id": "night", "name": "Dark", "sub": "Deep navy, club colours", "bg": "0b1120", "bg2": "0f172a", "card": "141d31", "card2": "1c2740", "brand": "e2b64a", "muted": "94a3b8", "dim": "5b6b82", "rail": "080d19", "top": "0f172a"},
 	{"id": "scorebook", "name": "Scorebook", "sub": "Clean light ledger", "light": true, "bg": "f6f3ec", "bg2": "fbf9f4", "card": "ffffff", "card2": "f1ede3", "brand": "1d2a3a", "muted": "6b7280", "dim": "a3a7ae", "rail": "2a2f38", "top": "f6f3ec", "well": "ece7dc"},
 	{"id": "ice", "name": "Ice", "sub": "Cool white, navy", "light": true, "bg": "eef2f7", "bg2": "f6f8fb", "card": "ffffff", "card2": "e3e9f1", "brand": "16325c", "muted": "5f6b7c", "dim": "a0a9b6", "rail": "1e2a3d", "top": "eef2f7", "well": "e1e7ef"},
 	{"id": "sand", "name": "Sand", "sub": "Warm beige, brown", "light": true, "bg": "f1e9dc", "bg2": "f7f1e7", "card": "fffdf8", "card2": "e8dcc8", "brand": "4a3321", "muted": "77685a", "dim": "b0a492", "rail": "3a2a1c", "top": "f1e9dc", "well": "e6dac6"},
@@ -108,7 +109,7 @@ var song_cached := false
 
 
 func skin() -> Dictionary:
-	var id = G.settings.get("skin", "scorebook")
+	var id = G.settings.get("skin", "night")
 	for k in SKINS:
 		if k.id == id:
 			return k
@@ -457,11 +458,30 @@ func lbl(text, size := 24, color := TEXT, font := "body") -> Label:
 
 
 func lbl_fill(text, size := 24, color := TEXT, font := "body") -> Label:
-	# label that takes the remaining row width and truncates with an ellipsis
+	# label that takes the remaining row width; a long text first shrinks (down to 72%), only then gets an ellipsis
 	var l = lbl(text, size, color, font)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return fit(l)
+
+
+func fit(l: Label, least := 0.72) -> Label:
+	# shrink the font so the whole text fits the label's width; an ellipsis only as a last resort
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var base = l.get_theme_font_size("font_size")
+	l.set_meta("fit_base", base)
+	var f = func():
+		if not is_instance_valid(l) or l.size.x < 4:
+			return
+		var b = int(l.get_meta("fit_base", base))
+		var fn = l.get_theme_font("font")
+		var w = fn.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
+		var want = b
+		if w > l.size.x:
+			want = max(max(14, int(b * least)), int(b * l.size.x / w))
+		if l.get_theme_font_size("font_size") != want:
+			l.add_theme_font_size_override("font_size", want)
+	l.resized.connect(f)
 	return l
 
 
@@ -813,10 +833,15 @@ func stat_tile(label: String, value: String, color := TEXT) -> PanelContainer:
 
 
 func kv(k: String, v: String, vc := TEXT, size := 23) -> HBoxContainer:
+	# key on the left shrinks to fit; the value keeps its size on the right
 	var h = hb(8)
-	h.add_child(lbl(k, size, MUTED))
-	h.add_child(sp())
-	h.add_child(lbl(v, size, vc, "semi"))
+	var kl = lbl(k, size, MUTED)
+	kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fit(kl, 0.65)
+	h.add_child(kl)
+	var vl = lbl(v, size, vc, "semi")
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(vl)
 	return h
 
 

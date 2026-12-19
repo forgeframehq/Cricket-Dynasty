@@ -32,6 +32,17 @@ var l_need: Label
 var need_box: Control
 var foot: VBoxContainer = null
 var feed: VBoxContainer
+var feed_big: PanelContainer = null   # the ball just bowled, big and centred while an over plays
+var page := 0              # swipe pages beside the live view: 0 Live, 1 Scorecard, 2 Stats, 3 Game plan
+var page_box: VBoxContainer = null
+var page_bar: Control = null
+var left_panel: Control = null
+var right_panel: Control = null
+var sc_inn := -1           # innings shown on the scorecard page (-1 = the current one)
+var plan_pick := -1        # bowler picked on the game plan page, to put into overs
+var bat_pick := -1         # batter picked on the game plan page, to swap in the order
+var swipe_from = null
+const PAGES = ["Live", "Scorecard", "Stats", "Game plan"]
 
 
 func build():
@@ -45,6 +56,9 @@ func build():
 		return
 	if G.live != null and G.ui.get("live_fx", -1) == f.id:
 		m = G.live
+	if m == null and args.get("instant", false):
+		_instant()
+		return
 	if m == null:
 		_pre()
 	elif m.done:
@@ -200,32 +214,642 @@ func _live():
 	var bowl_c = G.s.clubs[m.teams[inn.bowl].cid]
 	gr.c1 = Color(bowl_c.c1)
 	gr.c2 = Color(bowl_c.c2).darkened(0.6)
+	gr.art = load("res://assets/ground_night.jpg" if G.conditions(f).night else "res://assets/ground_day.jpg")
 	lv.add_child(gr)
 	l_bat = UI.vb(2)
 	lv.add_child(l_bat)
 	lp.add_child(lv)
 	h.add_child(lp)
-	# right: controls at a break, commentary while playing
-	# the plan scrolls; the play buttons stay pinned at the bottom
+	left_panel = lp
+	# right: swipeable pages. Live = controls at a break, commentary while playing; then Scorecard, Stats, Game plan.
+	# One page at a time, each made to fit; the play buttons stay pinned at the bottom of every page
 	var rpp = UI.panel(Color(1, 1, 1, 0.045), 18, 22, 14)
 	rpp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rpp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel = rpp
 	var rov = UI.vb(8)
-	var r = UI.vb(8)
-	rov.add_child(UI.scroll(r))
+	page_bar = UI.hb(6)
+	rov.add_child(page_bar)
+	page_box = UI.vb(8)
+	page_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rov.add_child(page_box)
 	foot = UI.vb(6)
 	rov.add_child(foot)
 	rpp.add_child(rov)
 	h.add_child(rpp)
-	if running:
-		_feed_panel(r)
-	elif m.pending != null:
-		_review_panel(r)
-	elif m.cur == 1 and inn.balls == 0 and inn.bowler == -1 and not m.super_over and not G.ui.get("break_seen", false):
-		_break_panel(r)
-	else:
-		_controls(r)
+	_fill_page()
 	_update_live(null)
+
+
+func _input(e):
+	# a sideways swipe on the right-hand panel turns the page (taps cancel themselves once the finger moves)
+	if right_panel == null or not is_instance_valid(right_panel) or not right_panel.is_visible_in_tree():
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			swipe_from = e.position if right_panel.get_global_rect().has_point(e.position) or (left_panel != null and is_instance_valid(left_panel) and left_panel.get_global_rect().has_point(e.position)) else null
+		elif swipe_from != null:
+			var d = e.position - swipe_from
+			swipe_from = null
+			if absf(d.x) > 110 and absf(d.x) > absf(d.y) * 1.6:
+				_set_page(clampi(page + (1 if d.x < 0 else -1), 0, PAGES.size() - 1))
+
+
+func _set_page(n: int):
+	if n == page:
+		return
+	page = n
+	UI.sfx("click", -16.0)
+	_fill_page()
+
+
+func _state() -> String:
+	var inn = m.inns[m.cur]
+	if running:
+		return "running"
+	if m.pending != null:
+		return "review"
+	if m.cur == 1 and inn.balls == 0 and inn.bowler == -1 and not m.super_over and not G.ui.get("break_seen", false):
+		return "break"
+	return "controls"
+
+
+func _fill_page():
+	if page_box == null or not is_instance_valid(page_box):
+		return
+	for c in page_box.get_children():
+		c.queue_free()
+	for c in foot.get_children():
+		c.queue_free()
+	feed = null
+	feed_big = null
+	# the page strip: names with the open one underlined, and dots
+	for c in page_bar.get_children():
+		c.queue_free()
+	for i in PAGES.size():
+		var on = i == page
+		var t = UI.panel(Color(UI.accent, 0.16) if on else Color(0, 0, 0, 0), 8, 14, 4)
+		t.add_child(UI.lbl(PAGES[i].to_upper(), 16, UI.accent if on else UI.MUTED, "xbold"))
+		var idx = i
+		UI.tap(t, func(): _set_page(idx), true)
+		page_bar.add_child(t)
+	var gap = Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_bar.add_child(gap)
+	var dots = UI.hb(6)
+	dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for i in PAGES.size():
+		var d = ColorRect.new()
+		d.custom_minimum_size = Vector2(18 if i == page else 8, 8)
+		d.color = UI.accent if i == page else Color(UI.MUTED, 0.45)
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dots.add_child(d)
+	page_bar.add_child(dots)
+	var sw = UI.lbl("swipe", 13, UI.DIM, "semi")
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	page_bar.add_child(sw)
+	if left_panel != null and is_instance_valid(left_panel):
+		left_panel.visible = page == 0
+	var st = _state()
+	if page == 0:
+		var r = UI.vb(8)
+		var sc = UI.scroll(r)
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		page_box.add_child(sc)
+		match st:
+			"running": _feed_panel(r)
+			"review": _review_panel(r)
+			"break": _break_panel(r)
+			_: _controls(r)
+		return
+	var v = UI.vb(8)
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_box.add_child(v)
+	match page:
+		1: _scorecard_page(v)
+		2: _stats_page(v)
+		3: _plan_page(v)
+	if st == "controls":
+		_play_buttons(foot, m.inns[m.cur])
+	elif st == "running":
+		var row = UI.hb(8)
+		row.add_child(UI.lbl("Playing...", 16, UI.MUTED, "semi"))
+		var g2 = Control.new()
+		g2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(g2)
+		var pz = UI.chip("PAUSE", UI.accent, UI.on_color(UI.accent), 16)
+		UI.tap(pz, func():
+			running = false
+			stop_note = "Paused"
+			refresh(), true)
+		row.add_child(pz)
+		foot.add_child(row)
+
+
+func _nm(pid: int) -> String:
+	var p = G.s.players[pid]
+	return "%s %s" % [p.fn[0], p.ln]
+
+
+func _cells(g: GridContainer, vals: Array, widths: Array, cols := {}, size := 16, font := "semi"):
+	# one row of a compact grid: first cell stretches, the rest are fixed and right-aligned
+	for i in vals.size():
+		var x = vals[i]
+		var c: Control
+		if x is Control:
+			c = x
+		else:
+			var l = UI.lbl(str(x), size, cols.get(i, UI.TEXT if i == 0 else UI.MUTED), font)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+			if i == 0:
+				UI.fit(l, 0.75)
+			c = l
+		if i == 0:
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			c.custom_minimum_size = Vector2(widths[i], 0)
+		g.add_child(c)
+
+
+func _scorecard_page(v: VBoxContainer):
+	var ii = m.cur if sc_inn < 0 or sc_inn >= m.inns.size() else sc_inn
+	var inn = m.inns[ii]
+	var top = UI.hb(10)
+	if m.inns.size() > 1:
+		var tabs = []
+		for i in m.inns.size():
+			tabs.append(G.s.clubs[m.teams[m.inns[i].bat].cid].short + ("  (SO)" if m.inns[i].get("so", false) else ""))
+		top.add_child(UI.seg(tabs, ii, func(i):
+			sc_inn = i
+			_fill_page(), 15, 4))
+	var bc = G.s.clubs[m.teams[inn.bat].cid]
+	var tl = UI.lbl("%s  %d-%d  (%s ov)" % [bc.name.to_upper(), inn.runs, inn.wkts, m.overs_text(inn.balls)], 18, UI.TEXT, "xbold")
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.fit(tl, 0.7)
+	top.add_child(tl)
+	v.add_child(top)
+	var h = UI.hb(18)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(h)
+	# batting card
+	var bg = GridContainer.new()
+	bg.columns = 7
+	bg.add_theme_constant_override("h_separation", 10)
+	bg.add_theme_constant_override("v_separation", 2)
+	bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bg.size_flags_stretch_ratio = 1.5
+	var bw = [0, 150, 40, 40, 34, 34, 56]
+	_cells(bg, ["Batter", "", "R", "B", "4s", "6s", "SR"], bw, {0: UI.accent}, 14, "xbold")
+	for pid in inn.order:
+		var cd = inn.card[pid]
+		var how = "not out"
+		if cd.out:
+			how = _how([pid, cd.r, cd.b, cd["4"], cd["6"], cd.how, int(cd.get("bowler", -1)), int(cd.get("fielder", -1))])
+		var live_b = pid == inn.striker or pid == inn.non
+		var hl = UI.lbl(how, 14, UI.GOLD if live_b and not cd.out else UI.DIM)
+		UI.fit(hl, 0.7)
+		var sr = "%.1f" % (cd.r * 100.0 / cd.b) if cd.b > 0 else "-"
+		_cells(bg, [_nm(pid) + (" *" if live_b and not cd.out else ""), hl, cd.r, cd.b, cd["4"], cd["6"], sr], bw, {0: UI.TEXT, 2: UI.GOLD if cd.r >= 50 else UI.TEXT}, 16)
+	var yet = []
+	for pid in m.teams[inn.bat].xi:
+		if not inn.card.has(pid):
+			yet.append(_nm(pid))
+	var lc = UI.vb(4)
+	lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lc.size_flags_stretch_ratio = 1.5
+	lc.add_child(bg)
+	if not yet.is_empty():
+		lc.add_child(UI.wrap("Yet to bat: " + ", ".join(yet), 14, UI.MUTED))
+	h.add_child(lc)
+	# bowling, extras, fall of wickets
+	var rc = UI.vb(4)
+	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var wg = GridContainer.new()
+	wg.columns = 6
+	wg.add_theme_constant_override("h_separation", 10)
+	wg.add_theme_constant_override("v_separation", 2)
+	var ww = [0, 40, 30, 36, 30, 56]
+	_cells(wg, ["Bowler", "O", "M", "R", "W", "Econ"], ww, {0: UI.accent}, 14, "xbold")
+	for pid in inn.bowl_order:
+		var b = inn.bowling[pid]
+		var ec = "%.2f" % (b.r * 6.0 / b.balls) if b.balls > 0 else "-"
+		_cells(wg, [_nm(pid) + (" *" if pid == inn.bowler else ""), m.overs_text(b.balls), b.maid, b.r, b.w, ec], ww, {0: UI.TEXT, 4: UI.GOLD if b.w >= 3 else UI.TEXT}, 16)
+	rc.add_child(wg)
+	var ex = inn.ext
+	rc.add_child(UI.kv("Extras", "%d  (w %d, nb %d, lb %d, b %d)" % [ex.w + ex.nb + ex.lb + ex.get("b", 0), ex.w, ex.nb, ex.lb, ex.get("b", 0)], UI.TEXT, 15))
+	if not inn.fow.is_empty():
+		var parts = []
+		for fw in inn.fow:
+			parts.append("%d-%d (%s, %s)" % [fw[0], fw[1], _nm(fw[2]), m.overs_text(fw[3])])
+		rc.add_child(MN.tag("Fall of wickets", UI.GOLD, 14))
+		rc.add_child(UI.wrap(",  ".join(parts), 14, UI.MUTED))
+	h.add_child(rc)
+
+
+class Chart extends Control:
+	# runs per over as bars (the Manhattan) with wickets as dots, and each innings' running total as a line (the worm)
+	var inns: Array = []
+	var cols: Array = []
+	var mode := "manhattan"
+
+	func _draw():
+		var w = size.x
+		var hh = size.y
+		var line = Color(0.5, 0.5, 0.5, 0.25)
+		draw_line(Vector2(0, hh - 1), Vector2(w, hh - 1), line, 1.0)
+		if mode == "manhattan":
+			var top = 12.0
+			for inn in inns:
+				for o in inn.overs:
+					top = max(top, float(o.runs))
+			var n = inns.size()
+			var slot = w / 20.0
+			for ii in n:
+				var inn = inns[ii]
+				var prev_w = 0
+				for oi in inn.overs.size():
+					var o = inn.overs[oi]
+					var bh = (hh - 14) * float(o.runs) / top
+					var bwid = slot * 0.8 / n
+					var x = oi * slot + slot * 0.1 + ii * bwid
+					draw_rect(Rect2(x, hh - bh, bwid - 1, bh), cols[ii])
+					var wk = int(o.wkts) - prev_w
+					prev_w = int(o.wkts)
+					for j in wk:
+						draw_circle(Vector2(x + bwid * 0.5, hh - bh - 6 - j * 9), 3.5, Color("dc2626"))
+			for i in [6, 16]:
+				draw_line(Vector2(i * slot, 0), Vector2(i * slot, hh), line, 1.0)
+		else:
+			var top = 120.0
+			for inn in inns:
+				top = max(top, float(inn.runs) + 10)
+			for ii in inns.size():
+				var inn = inns[ii]
+				var pts = PackedVector2Array([Vector2(0, hh)])
+				for oi in inn.overs.size():
+					pts.append(Vector2((oi + 1) * w / 20.0, hh - (hh - 6) * float(inn.overs[oi].score) / top))
+				if pts.size() > 1:
+					draw_polyline(pts, cols[ii], 3.0, true)
+
+
+func _stats_page(v: VBoxContainer):
+	var inn = m.inns[m.cur]
+	var h = UI.hb(18)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(h)
+	# left: the charts
+	var lc = UI.vb(4)
+	lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lc.size_flags_stretch_ratio = 1.3
+	var real = m.inns.filter(func(x): return not x.get("so", false))
+	var cols = []
+	for x in real:
+		cols.append(UI.team_col(G.s.clubs[m.teams[x.bat].cid]))
+	for md in ["manhattan", "worm"]:
+		var hh = UI.hb(8)
+		hh.add_child(MN.tag("Runs per over" if md == "manhattan" else "The worm (running total)", UI.GOLD, 14))
+		var g = Control.new()
+		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hh.add_child(g)
+		for i in real.size():
+			var key = UI.hb(4)
+			var sw = ColorRect.new()
+			sw.color = cols[i]
+			sw.custom_minimum_size = Vector2(12, 12)
+			sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			key.add_child(sw)
+			key.add_child(UI.lbl(G.s.clubs[m.teams[real[i].bat].cid].short, 13, UI.MUTED, "xbold"))
+			hh.add_child(key)
+		lc.add_child(hh)
+		var ch = Chart.new()
+		ch.inns = real
+		ch.cols = cols
+		ch.mode = md
+		ch.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ch.custom_minimum_size = Vector2(200, 60)
+		lc.add_child(ch)
+	h.add_child(lc)
+	# right: partnerships, match-up, rates
+	var rc = UI.vb(4)
+	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rc.add_child(MN.tag("Partnerships", UI.GOLD, 14))
+	var prev = 0
+	var prev_b = 0
+	var parts = []
+	for fw in inn.fow:
+		parts.append(["%d%s wicket" % [fw[0], ["st", "nd", "rd"][fw[0] - 1] if fw[0] <= 3 else "th"], fw[1] - prev, fw[3] - prev_b])
+		prev = fw[1]
+		prev_b = fw[3]
+	if inn.striker >= 0 and inn.non >= 0 and not m.innings_over():
+		parts.append(["Now: %s & %s" % [_nm(inn.striker), _nm(inn.non)], inn.runs - prev, inn.balls - prev_b])
+	var top = 1
+	for x in parts:
+		top = max(top, x[1])
+	for x in parts.slice(max(0, parts.size() - 5)):
+		var row = UI.hb(8)
+		var nl = UI.lbl(x[0], 15, UI.TEXT if x[0].begins_with("Now") else UI.MUTED, "semi")
+		nl.custom_minimum_size = Vector2(150, 0)
+		UI.fit(nl, 0.7)
+		row.add_child(nl)
+		var bar = UI.bar(float(x[1]) / top, UI.GOLD if x[0].begins_with("Now") else UI.accent, 10)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar)
+		row.add_child(UI.lbl("%d (%d)" % [x[1], x[2]], 15, UI.TEXT, "xbold"))
+		rc.add_child(row)
+	if parts.is_empty():
+		rc.add_child(UI.lbl("No partnership yet", 15, UI.DIM))
+	# the match-up at the crease
+	if inn.striker >= 0:
+		var sp = G.s.players[inn.striker]
+		var bid = inn.bowler if inn.bowler != -1 else inn.last_bowler
+		rc.add_child(UI.sp(0, 4))
+		rc.add_child(MN.tag("Match-up", UI.GOLD, 14))
+		var line = "%s  ·  against pace %d, against spin %d" % [_nm(inn.striker), int(sp.r.get("vpa", 10)), int(sp.r.get("vsp", 10))]
+		rc.add_child(UI.lbl_fill(line, 15, UI.TEXT, "semi"))
+		if bid != -1:
+			var bp = G.s.players[bid]
+			var b = inn.bowling.get(bid, {"balls": 0, "r": 0, "w": 0})
+			rc.add_child(UI.lbl_fill("%s  ·  %s  ·  %d-%d off %s" % [_nm(bid), str(bp.style) if bp.style != "" else "part-time", b.r, b.w, m.overs_text(b.balls)], 15, UI.MUTED))
+		var w = _matchup(sp)
+		if w != "":
+			rc.add_child(UI.lbl_fill(w, 14, UI.AMBER, "semi"))
+	# rates
+	rc.add_child(UI.sp(0, 4))
+	rc.add_child(MN.tag("Run rate", UI.GOLD, 14))
+	var left = E.OVERS * 6 - inn.balls
+	rc.add_child(UI.kv("Current run rate", "%.2f" % m.crr(), UI.TEXT, 16))
+	if inn.target != null:
+		rc.add_child(UI.kv("Required run rate", "%.2f" % m.rrr(), UI.GOLD, 16))
+		rc.add_child(UI.kv("Need", "%d off %d balls" % [max(0, inn.target - inn.runs), left], UI.TEXT, 16))
+	else:
+		for add in [0.0, 2.0]:
+			var rr = m.crr() + add
+			rc.add_child(UI.kv("Projected at %.1f an over" % rr, str(inn.runs + int(rr * left / 6.0)), UI.TEXT, 16))
+	h.add_child(rc)
+
+
+func _plan_page(v: VBoxContainer):
+	var t = _uteam()
+	if not t.has("tac"):
+		t["tac"] = {}
+	var tac = t.tac
+	for key in ["bat", "overs", "per"]:
+		if not tac.has(key):
+			tac[key] = {}
+	var inn = m.inns[m.cur]
+	if _batting():
+		_plan_batting(v, t, tac, inn)
+	else:
+		_plan_bowling(v, t, tac, inn)
+
+
+func _plan_batting(v: VBoxContainer, t: Dictionary, tac: Dictionary, inn: Dictionary):
+	var h = UI.hb(20)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(h)
+	var lc = UI.vb(3)
+	lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lc.add_child(MN.tag("Batting order still to come", UI.GOLD, 14))
+	lc.add_child(UI.lbl("Tap one batter, then another, to swap them.", 14, UI.DIM))
+	lc.size_flags_stretch_ratio = 0.9
+	var left_b = m.batters_left(k)
+	for i in left_b.size():
+		var pid = left_b[i]
+		var p = G.s.players[pid]
+		var on = pid == bat_pick
+		var r = UI.panel(Color(UI.accent, 0.18) if on else Color(0, 0, 0, 0.03), 6, 10, 2, UI.accent if on else UI.LINE)
+		var rh = UI.hb(8)
+		var nl = UI.lbl(str(inn.order.size() + i + 1), 15, UI.DIM, "xbold")
+		nl.custom_minimum_size = Vector2(22, 0)
+		rh.add_child(nl)
+		rh.add_child(UI.flag(p.nat, 20))
+		var nm = UI.lbl("%s %s" % [p.fn, p.ln], 16, UI.TEXT, "semi")
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.fit(nm, 0.7)
+		rh.add_child(nm)
+		rh.add_child(UI.lbl(W.bat_role(p), 13, UI.MUTED, "semi"))
+		rh.add_child(UI.lbl("bat %d" % W.bat_ovr(p), 14, UI.TEXT, "xbold"))
+		r.add_child(rh)
+		var id = pid
+		UI.tap(r, func():
+			if bat_pick < 0:
+				bat_pick = id
+			elif bat_pick == id:
+				bat_pick = -1
+			else:
+				var a = t.xi.find(bat_pick)
+				var b = t.xi.find(id)
+				if a >= 0 and b >= 0:
+					t.xi[a] = id
+					t.xi[b] = bat_pick
+				if int(t.get("next", -1)) in [id, bat_pick]:
+					t["next"] = -1
+				bat_pick = -1
+			_fill_page())
+		lc.add_child(r)
+	if left_b.is_empty():
+		lc.add_child(UI.lbl("Everyone has batted.", 15, UI.DIM))
+	h.add_child(lc)
+	var rc = UI.vb(6)
+	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rc.add_child(MN.tag("Approach by phase (your over-break calls come first)", UI.GOLD, 14))
+	for ph in [["pp", "Overs 1-6"], ["mid", "Overs 7-15"], ["death", "Overs 16-20"]]:
+		var prow = UI.hb(8)
+		var pl = UI.lbl(ph[1], 15, UI.TEXT, "semi")
+		pl.custom_minimum_size = Vector2(96, 0)
+		prow.add_child(pl)
+		var key = ph[0]
+		var sg = UI.seg(["Auto"] + E.INTENTS, int(tac.bat.get(key, -1)) + 1, func(i):
+			tac.bat[key] = i - 1
+			_fill_page(), 14, 3)
+		sg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(sg)
+		rc.add_child(prow)
+	var tg = UI.hb(8)
+	var tgl = UI.lbl("Target bowlers", 15, UI.TEXT, "semi")
+	tgl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tg.add_child(tgl)
+	tg.add_child(UI.seg(["Any", "Pace", "Spin"], max(0, ["", "pace", "spin"].find(str(t.bat.get("target", "")))), func(i):
+		t.bat.target = ["", "pace", "spin"][i]
+		_fill_page(), 14, 3))
+	rc.add_child(tg)
+	for rule in [["rebuild", "3 down in the powerplay: rebuild"], ["launch", "6+ wickets in hand at over 15: all-out"]]:
+		var rh = UI.hb(8)
+		var rl = UI.lbl(rule[1], 15, UI.TEXT, "semi")
+		rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.fit(rl, 0.7)
+		rh.add_child(rl)
+		var rk = rule[0]
+		rh.add_child(UI.seg(["Off", "On"], 1 if tac.bat.get(rk, false) else 0, func(i):
+			tac.bat[rk] = i == 1
+			_fill_page(), 14, 3))
+		rc.add_child(rh)
+	var ph_h = UI.hb(8)
+	var phl = UI.lbl("Pinch hitter (goes in at the first wicket in the powerplay)", 15, UI.TEXT, "semi")
+	phl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.fit(phl, 0.6)
+	ph_h.add_child(phl)
+	var pin = int(tac.bat.get("pinch", -1))
+	var pin_txt = "None" if pin < 0 or not G.s.players.has(pin) else _nm(pin)
+	var pc = UI.chip(pin_txt + "  ▾", Color(1, 1, 1, 0.08), UI.TEXT, 15)
+	UI.tap(pc, func():
+		UI.sheet("Pinch hitter", func(sv):
+			sv.add_child(UI.btn("None", func():
+				tac.bat["pinch"] = -1
+				UI.close_sheet()
+				_fill_page(), "secondary", "", 50))
+			for pid in m.batters_left(k):
+				var pp = G.s.players[pid]
+				var id = pid
+				sv.add_child(CW.prow(pp, func():
+					tac.bat["pinch"] = id
+					UI.close_sheet()
+					_fill_page(), ["power %d" % int(pp.r.get("pow", 10))]))), true)
+	ph_h.add_child(pc)
+	rc.add_child(ph_h)
+	var bh = UI.hb(8)
+	var bl = UI.lbl("Behind the rate, send in the big hitter", 15, UI.TEXT, "semi")
+	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.fit(bl, 0.7)
+	bh.add_child(bl)
+	bh.add_child(UI.seg(["Off", "On"], 1 if tac.bat.get("behind", false) else 0, func(i):
+		tac.bat["behind"] = i == 1
+		_fill_page(), 14, 3))
+	rc.add_child(bh)
+	h.add_child(rc)
+
+
+func _plan_bowling(v: VBoxContainer, t: Dictionary, tac: Dictionary, inn: Dictionary):
+	var ov_now = m.over_no()
+	var opts = t.xi.filter(func(pid): return G.s.players[pid].style != "" or inn.bowling.has(pid))
+	opts.sort_custom(func(a, b): return W.bowl_ovr(G.s.players[a]) > W.bowl_ovr(G.s.players[b]))
+	# the eight likeliest bowlers (anyone who has bowled stays on)
+	var keep8 = opts.slice(0, 8)
+	for pid in opts:
+		if inn.bowling.has(pid) and not pid in keep8:
+			keep8.append(pid)
+	opts = keep8
+	# overs planned for each bowler (from now on)
+	var planned = {}
+	for ok in tac.overs.keys():
+		if int(ok) >= ov_now + (1 if inn.bowler != -1 else 0):
+			var pid = int(tac.overs[ok])
+			planned[pid] = planned.get(pid, 0) + 1
+	var top = UI.hb(8)
+	var tl = UI.lbl("Tap a bowler, then the overs you want him to bowl. Tap an over with nobody picked to clear it.", 14, UI.DIM)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.fit(tl, 0.7)
+	top.add_child(tl)
+	var clr = UI.chip("CLEAR PLAN", Color(1, 1, 1, 0.06), UI.TEXT, 13)
+	UI.tap(clr, func():
+		tac.overs = {}
+		_fill_page(), true)
+	top.add_child(clr)
+	v.add_child(top)
+	# bowlers: overs used and planned, field and plan for each
+	var g = GridContainer.new()
+	# two bowlers to a row: name, overs bowled, his plan (a drop-down)
+	g.columns = 6
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 3)
+	for hd in ["Bowler", "Overs", "Plan", "Bowler", "Overs", "Plan"]:
+		g.add_child(MN.tag(hd, UI.GOLD, 13))
+	for pid in opts:
+		var p = G.s.players[pid]
+		var on = pid == plan_pick
+		var used = m.bowled_overs(inn, pid)
+		var pl = planned.get(pid, 0)
+		var nb = UI.panel(Color(UI.accent, 0.2) if on else Color(0, 0, 0, 0.03), 6, 10, 2, UI.accent if on else UI.LINE)
+		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nh = UI.hb(6)
+		var nm = UI.lbl("%s %s" % [p.fn, p.ln], 16, UI.TEXT, "semi")
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.fit(nm, 0.7)
+		nh.add_child(nm)
+		nh.add_child(UI.lbl(str(p.style), 13, UI.MUTED, "xbold"))
+		nb.add_child(nh)
+		var id = pid
+		UI.tap(nb, func():
+			plan_pick = -1 if plan_pick == id else id
+			_fill_page(), true)
+		g.add_child(nb)
+		var over_txt = "%d/%d" % [used, E.MAX_OVERS] + (("+%d" % pl) if pl > 0 else "")
+		g.add_child(UI.lbl(over_txt, 16, UI.RED if used + pl > E.MAX_OVERS else UI.TEXT, "xbold"))
+		var per = tac.per.get(str(pid), {})
+		var plans = ["auto", "stumps", "yorkers", "short", "slower", "wide"]
+		var ob = OptionButton.new()
+		for pn_ in ["Bowler's choice", "Attack the stumps", "Yorkers", "Short ball", "Slower balls", "Wide line"]:
+			ob.add_item(pn_)
+		ob.select(max(0, plans.find(str(per.get("plan", "auto")))))
+		ob.add_theme_font_override("font", UI.fonts["semi"])
+		ob.add_theme_font_size_override("font_size", 15)
+		ob.get_popup().add_theme_font_size_override("font_size", 22)
+		ob.custom_minimum_size = Vector2(170, 36)
+		ob.item_selected.connect(func(i):
+			var pp = tac.per.get(str(id), {})
+			pp["plan"] = plans[i]
+			tac.per[str(id)] = pp)
+		g.add_child(ob)
+	v.add_child(g)
+	# the field for each phase (used when the over-break field is left on Auto)
+	if not tac.has("field"):
+		tac["field"] = {}
+	var fr = UI.hb(10)
+	for ph in [["pp", "Field: powerplay"], ["mid", "Middle overs"], ["death", "Death overs"]]:
+		var fv = UI.vb(2)
+		fv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fv.add_child(MN.tag(ph[1], UI.GOLD, 13))
+		var key = ph[0]
+		fv.add_child(UI.seg(["Auto"] + E.FIELDS, int(tac.field.get(key, -1)) + 1, func(i):
+			tac.field[key] = i - 1
+			_fill_page(), 13, 3))
+		fr.add_child(fv)
+	v.add_child(fr)
+	# the twenty overs: who bowled each one, and who is planned for the rest
+	v.add_child(MN.tag("Over by over", UI.GOLD, 14))
+	var og = GridContainer.new()
+	og.columns = 10
+	og.add_theme_constant_override("h_separation", 4)
+	og.add_theme_constant_override("v_separation", 4)
+	for o in E.OVERS:
+		var done = o < inn.overs.size()
+		var now = o == inn.overs.size() and inn.bowler != -1
+		var who = -1
+		if done:
+			who = int(inn.overs[o].bowler)
+		elif now:
+			who = inn.bowler
+		else:
+			who = int(tac.overs.get(str(o), -1))
+		var clash = false
+		if not done and not now and who >= 0:
+			var prev = int(tac.overs.get(str(o - 1), -1)) if o - 1 >= inn.overs.size() else (int(inn.overs[o - 1].bowler) if o - 1 >= 0 and o - 1 < inn.overs.size() else -1)
+			if o - 1 == inn.overs.size() and inn.bowler != -1:
+				prev = inn.bowler
+			clash = prev == who
+		var col = Color(0, 0, 0, 0.1) if done or now else (Color(UI.RED, 0.2) if clash else (Color(UI.accent, 0.16) if who >= 0 else Color(1, 1, 1, 0.04)))
+		var c = UI.panel(col, 6, 4, 2, UI.LINE)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cv = UI.vb(-3)
+		var ol = UI.lbl(str(o + 1), 12, UI.DIM, "xbold")
+		ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(ol)
+		var wl = UI.lbl(G.s.players[who].ln if who >= 0 else ("auto" if not done else "-"), 14, UI.MUTED if done else (UI.TEXT if who >= 0 else UI.DIM), "semi")
+		wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.fit(wl, 0.6)
+		cv.add_child(wl)
+		c.add_child(cv)
+		if not done and not now:
+			var oo = o
+			UI.tap(c, func():
+				if plan_pick >= 0:
+					tac.overs[str(oo)] = plan_pick
+				else:
+					tac.overs.erase(str(oo))
+				_fill_page(), true)
+		og.add_child(c)
+	v.add_child(og)
 
 
 func _header():
@@ -303,7 +927,9 @@ func _update_live(ev):
 		if txt == "W": col = UI.RED
 		elif txt == "4": col = UI.AMBER
 		elif txt == "6": col = UI.GOLD
-		elif txt == ".": col = UI.DIM
+		elif txt == ".":
+			col = UI.DIM
+			txt = "0"
 		elif txt.ends_with("wd") or txt.ends_with("nb") or txt.ends_with("lb"): col = UI.BLUE
 		var ch = UI.chip(txt, Color(col, 0.22), col, 20, 40)
 		l_over.add_child(ch)
@@ -335,6 +961,18 @@ func _update_live(ev):
 		gr.set_view(inn.field, bw != null and W.is_spin(bw), striker_p != null and striker_p.hand == "L")
 		if ev != null and not ev.is_empty():
 			gr.play_ball(ev.get("ang", 0.0), ev.get("dist", 0.0) if ev.get("legal", true) or ev.get("runs", 0) > 1 else 0.0, ev.get("bat_runs", ev.get("runs", 0)), ev.get("wkt") != null)
+	if page in [1, 2] and running and ev != null and not ev.is_empty() and (inn.bowler == -1 or ev.get("wkt") != null):
+		_fill_page()
+	if feed_big != null and is_instance_valid(feed_big) and ev != null and not ev.is_empty():
+		var br = int(ev.get("bat_runs", ev.get("runs", 0)))
+		var head = "OUT!" if ev.get("wkt") != null else ("SIX!" if br >= 6 else ("FOUR!" if br == 4 else ("%d RUN%s" % [br, "" if br == 1 else "S"] if br > 0 else ("EXTRA" if str(ev.get("extra", "")) != "" else "DOT BALL"))))
+		var hc = UI.RED if ev.get("wkt") != null else (UI.GOLD if br >= 6 else (UI.AMBER if br == 4 else UI.TEXT))
+		var hl = feed_big.find_child("Head", true, false)
+		var tl = feed_big.find_child("Text", true, false)
+		hl.text = "%d.%d  ·  %s" % [ev.get("over", 0), ev.get("ball", 0), head]
+		hl.add_theme_color_override("font_color", hc)
+		tl.text = str(ev.get("text", ""))
+		feed_big.visible = true
 	if feed != null and is_instance_valid(feed) and ev != null and not ev.is_empty():
 		feed.add_child(_ev_line(ev))
 		feed.move_child(feed.get_child(feed.get_child_count() - 1), 0)
@@ -371,6 +1009,20 @@ func _feed_panel(r: VBoxContainer):
 		refresh(), true)
 	top.add_child(pz)
 	r.add_child(top)
+	# the latest ball, big in the middle of the panel
+	feed_big = UI.panel(Color(1, 1, 1, 0.06), 14, 20, 14)
+	var fbv = UI.vb(2)
+	var fh = UI.lbl("", 44, UI.TEXT, "xbold")
+	fh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fh.name = "Head"
+	fbv.add_child(fh)
+	var ft = UI.wrap("", 19, UI.MUTED, "semi")
+	ft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ft.name = "Text"
+	fbv.add_child(ft)
+	feed_big.add_child(fbv)
+	feed_big.visible = false
+	r.add_child(feed_big)
 	feed = UI.vb(4)
 	r.add_child(feed)
 	var recent = m.events.slice(max(0, m.events.size() - 8))
@@ -449,13 +1101,6 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		t.bat.running = i
 		refresh(), 18, 7))
 	row.add_child(rv)
-	var tv = UI.vb(2)
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tv.add_child(MN.tag("Go after", UI.GOLD, 16))
-	tv.add_child(UI.seg(["Any", "Pace", "Spin"], ["", "pace", "spin"].find(t.bat.target), func(i):
-		t.bat.target = ["", "pace", "spin"][i]
-		refresh(), 18, 7))
-	row.add_child(tv)
 	r.add_child(row)
 	var left_b = m.batters_left(k)
 	if not left_b.is_empty():
@@ -463,7 +1108,7 @@ func _bat_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 		if not nxt in left_b:
 			nxt = left_b[0]
 		var nh2 = UI.hb(6)
-		var nl = MN.tag("Next in", UI.GOLD, 16)
+		var nl = MN.tag("Next batter", UI.GOLD, 16)
 		nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nh2.add_child(nl)
 		var np = G.s.players[nxt]
@@ -566,23 +1211,25 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 
 func _play_buttons(r: VBoxContainer, inn: Dictionary):
 	var row = UI.hb(8)
-	var b1 = UI.btn("Bat the over" if _batting() else "Bowl the over", func(): _go("over"), "gold", "play", 72)
+	var b1 = UI.btn("Bat the over" if _batting() else "Bowl the over", func(): _go("over"), "gold", "play", 60)
 	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(b1)
 	if not inn.get("so", false):
 		var ov = m.over_no()
 		var targets = []
-		for x in [6, 10, 16, 20]:
+		for x in [6, 10, 15, 20]:
 			if x > ov + 1:
 				targets.append(x)
 		if not targets.is_empty():
+			# tap: sim to the next stop. Press and hold (the ▾ says so): pick the over to sim to
 			var tx = targets[0]
-			var b2 = UI.btn("Sim to over %d" % tx if tx < 20 else "Sim innings", func():
-				if tx >= 20:
-					_go("inns")
-				else:
-					to_over = tx
-					_go("to"), "secondary", "fast-forward", 72)
+			var held = [false]
+			var b2 = UI.btn(("Sim to over %d  ▾" % tx) if tx < 20 else "Sim innings  ▾", func():
+				if held[0]:
+					held[0] = false
+					return
+				_sim_to(tx), "secondary", "fast-forward", 60)
+			b2.gui_input.connect(_sim_hold.bind(b2, held))
 			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(b2)
 	r.add_child(row)
@@ -599,6 +1246,41 @@ func _play_buttons(r: VBoxContainer, inn: Dictionary):
 	UI.tap(sm, func(): UI.confirm("Sim the rest of the match?", "The rest of the match is played straight away, with your side on automatic.", "Sim to the end", func(): _go("all")), true)
 	row2.add_child(sm)
 	r.add_child(row2)
+
+
+func _sim_hold(e, b2: Control, held: Array):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		held[0] = false
+		await get_tree().create_timer(0.45).timeout
+		if is_instance_valid(b2) and b2.get_meta("tp", null) != null:
+			held[0] = true
+			b2.modulate = Color.WHITE
+			_sim_picker()
+
+
+func _sim_to(tx: int):
+	if tx >= 20:
+		_go("inns")
+	else:
+		to_over = tx
+		_go("to")
+
+
+func _sim_picker():
+	var ov = m.over_no()
+	UI.sheet("Sim to which over?", func(v):
+		var row = UI.hb(10)
+		for x in [5, 6, 10, 15, 20]:
+			if x <= ov:
+				continue
+			var xx = x
+			var lab = "End of innings" if x == 20 else ("Over %d" % x + ("  (end of powerplay)" if x == 6 else ""))
+			var b = UI.btn(lab, func():
+				UI.close_sheet()
+				_sim_to(xx), "secondary", "", 64)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(b)
+		v.add_child(row))
 
 
 func _break_panel(r: VBoxContainer):
@@ -711,7 +1393,7 @@ func _run():
 			return
 		if inn.bowler == -1 and played > 0 and not inn.get("so", false):
 			var ov = m.over_no()
-			var stop = mode == "over" or (mode == "to" and ov >= to_over) or ov == 6 or ov == 16
+			var stop = mode == "over" or (mode == "to" and ov >= to_over)
 			if mode == "inns" and not (ov == 6 or ov == 16):
 				stop = false
 			if mode == "inns":

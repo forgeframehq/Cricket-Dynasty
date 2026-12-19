@@ -5,7 +5,7 @@ const W = preload("res://scripts/world.gd")
 const SN = preload("res://scripts/season.gd")
 const MN = preload("res://scripts/mn.gd")
 
-const ROLE_COL = {"OPN": "38bdf8", "ANC": "60a5fa", "FIN": "f472b6", "WK": "a78bfa", "AR-P": "34d399", "AR-S": "2dd4bf", "PACE": "f87171", "SPIN": "fbbf24"}
+const ROLE_COL = {"BAT": "60a5fa", "WK": "a78bfa", "AR": "34d399", "BOWL": "f87171"}
 
 
 static func known(p: Dictionary) -> bool:
@@ -60,25 +60,36 @@ static func role_chip(p: Dictionary, size := 14) -> Control:
 	return UI.chip(rl, Color(c, 0.16), c, size, int(size * 3.6))
 
 
+# Ledger tables: every row is built from the same fixed columns as its head, so columns line up like a scorecard
+# whatever the name length: flag | name (takes the rest) | role | Batting Bowling Fielding (when wide) | extras | rating
+const COL_ROLE = 64
+const COL_BAR = 104
+const COL_RATING = 92
+const BARS_FROM = 900          # rows narrower than this leave the three bars out (head and rows alike)
+
+
 static func ledger_head(extra: Array = []) -> Control:
-	# column heads for ledger rows. extra: [label, width] for each extra cell, in order
+	# column heads. extra: [label, width] for each extra cell, in the order the rows give them
 	var r = UI.upright(UI.panel(Color(0, 0, 0, 0), 0, 14, 2))
 	var h = UI.hb(14)
-	var f = UI.lbl("", 15)
+	var f = Control.new()
 	f.custom_minimum_size = Vector2(30, 0)
 	h.add_child(f)
 	h.add_child(_head_lbl("Player", 0))
-	h.add_child(_head_lbl("Role", 54))
+	h.add_child(_head_lbl("Role", COL_ROLE))
 	var bars = UI.hb(14)
-	for g in ["Bat", "Bowl", "Field"]:
-		bars.add_child(_head_lbl(g, 98))
+	for g in ["Batting", "Bowling", "Fielding"]:
+		bars.add_child(_head_lbl(g, COL_BAR))
 	bars.visible = false
 	h.add_child(bars)
-	r.resized.connect(func(): bars.visible = r.size.x > 820)
+	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM)
 	for e in extra:
-		h.add_child(_head_lbl(e[0], e[1]))
-	h.add_child(_head_lbl("Rating", 56))
-	h.add_child(UI.sp(4, 0))
+		var hl = _head_lbl(e[0], e[1])
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if e.size() < 3 else e[2]
+		h.add_child(hl)
+	var rl = _head_lbl("Rating", COL_RATING)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(rl)
 	r.add_child(h)
 	return r
 
@@ -87,14 +98,40 @@ static func _head_lbl(t: String, w: int) -> Label:
 	var l = UI.lbl(t.to_upper(), 15, UI.RED if UI.light else UI.GOLD, "xbold")
 	if w > 0:
 		l.custom_minimum_size = Vector2(w, 0)
+		UI.fit(l, 0.7)
 	else:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 
+static func cell(content, w: int, align := HORIZONTAL_ALIGNMENT_RIGHT) -> Control:
+	# one fixed-width table cell: text (fitted to the width) or a control placed at its right / centre / left
+	var box = Control.new()
+	box.custom_minimum_size = Vector2(w, 0)
+	box.size_flags_vertical = Control.SIZE_FILL
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n: Control
+	if content is Control:
+		n = content
+	else:
+		n = UI.fit(UI.lbl(str(content), 18, UI.MUTED, "semi"), 0.7)
+		n.horizontal_alignment = align
+		n.custom_minimum_size = Vector2(w, 0)
+	var cc = HBoxContainer.new()
+	cc.alignment = [BoxContainer.ALIGNMENT_BEGIN, BoxContainer.ALIGNMENT_CENTER, BoxContainer.ALIGNMENT_END][align]
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not content is Control:
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cc.add_child(n)
+	box.add_child(cc)
+	return box
+
+
 static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
-	# a player as one ledger line: flag, name and age, role, bat / bowl / field bars (when wide), extras, rating ring
-	var r = UI.upright(UI.panel(Color("fff1bf") if hi else UI.CARD, 4, 14, 6))
+	# a player as one ledger line. right: cells after the role / bars, each [content, width] or just content (100 wide)
+	var r = UI.upright(UI.panel((Color("fff1bf") if UI.light else Color(UI.accent, 0.22)) if hi else UI.CARD, 4, 14, 6))
 	r.get_theme_stylebox("panel").border_color = UI.LINE
 	r.get_theme_stylebox("panel").set_border_width_all(0)
 	r.get_theme_stylebox("panel").border_width_bottom = 1
@@ -119,29 +156,20 @@ static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi :=
 	nv.add_child(UI.lbl_fill(sub, 15, sc))
 	h.add_child(nv)
 	var rl = UI.lbl(W.role_label(p), 19, MN.role_ink(p), "xbold")
-	rl.custom_minimum_size = Vector2(54, 0)
-	h.add_child(rl)
+	h.add_child(cell(rl, COL_ROLE, HORIZONTAL_ALIGNMENT_LEFT))
 	var bars = UI.hb(14)
 	for g in 3:
-		bars.add_child(MN.gbar(MN.group_avg(p, g), 64))
+		bars.add_child(cell(MN.gbar(MN.group_avg(p, g), 64), COL_BAR, HORIZONTAL_ALIGNMENT_LEFT))
 	bars.visible = false
 	h.add_child(bars)
-	r.resized.connect(func(): bars.visible = r.size.x > 820)
+	r.resized.connect(func(): bars.visible = r.size.x > BARS_FROM)
 	for c in right:
-		if c is Control:
-			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			h.add_child(c)
+		if c is Array:
+			h.add_child(cell(c[0], c[1], HORIZONTAL_ALIGNMENT_RIGHT if c.size() < 3 else c[2]))
 		else:
-			h.add_child(UI.lbl(str(c), 18, UI.MUTED, "semi"))
+			h.add_child(cell(c, 100))
 	var rg = MN.ring(p, 46)
-	var rw = Control.new()
-	rw.custom_minimum_size = Vector2(56, 46)
-	rw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rg.position = Vector2(0, 0)
-	rw.add_child(rg)
-	if rg.custom_minimum_size.x > 56:
-		rw.custom_minimum_size.x = rg.custom_minimum_size.x
-	h.add_child(rw)
+	h.add_child(cell(rg, COL_RATING, HORIZONTAL_ALIGNMENT_CENTER))
 	r.add_child(h)
 	if cb.is_valid():
 		UI.tap(r, cb)
@@ -149,8 +177,8 @@ static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi :=
 
 
 static func prow(p: Dictionary, cb := Callable(), right: Array = [], hi := false) -> PanelContainer:
-	if UI.light:
-		return ledger_row(p, cb, right, hi)
+	# one table style on every skin: fixed columns with full headings (Sudhi: no cryptic short forms)
+	return ledger_row(p, cb, right, hi)
 	# a player in one broadcast line: role-coloured rating block, flag, name, the four key attributes as
 	# segment bars (when the row is wide enough), then any extra cells
 	var r = UI.panel(Color(UI.accent, 0.22) if hi else Color(1, 1, 1, 0.055), 10, 0, 0)

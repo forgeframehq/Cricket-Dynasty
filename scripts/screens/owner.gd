@@ -21,11 +21,11 @@ func build():
 	h.add_child(gp)
 	gv.add_child(MN.tag("The owner  ·  " + SN.OWNER_NAMES[ow].replace(" owner", ""), UI.GOLD, 18))
 	gv.add_child(UI.wrap(SN.OWNER_NOTES[ow], 17, UI.MUTED))
-	var g = MN.gauge(u.conf, 300)
-	var gl = MN.big(str(int(u.conf)), 84)
+	var g = MN.gauge(u.conf, 220)
+	var gl = MN.big(str(int(u.conf)), 64)
 	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	gl.offset_top = -96
+	gl.offset_top = -74
 	gl.offset_bottom = 0
 	gl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	g.add_child(gl)
@@ -34,6 +34,14 @@ func build():
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gv.add_child(cl)
 	gv.add_child(UI.wrap("Wins lift it a little and defeats cost a little; each goal met or missed at the end of the season counts most. At zero you are sacked, even mid-season.", 15, UI.MUTED))
+	# how confidence has moved: each result and each season's goals
+	var lg_ = u.get("conf_log", [])
+	if lg_.size() >= 2:
+		gv.add_child(MN.tag("How it has moved", UI.GOLD, 14))
+		var ch = ConfChart.new()
+		ch.pts = lg_
+		ch.custom_minimum_size = Vector2(200, 110)
+		gv.add_child(ch)
 	if u.misses > 0:
 		gv.add_child(UI.wrap("You missed a goal last season: the owner is watching.", 17, UI.RED, "semi"))
 	# ---- this season's goals
@@ -50,13 +58,13 @@ func build():
 		v.add_child(UI.wrap("Before the league starts the owner gives you two goals: a finishing place from your squad's strength, and one that matches the owner's personality.", 17, UI.MUTED))
 	for x in goals:
 		var gs = SN.goal_status(x)
-		var col = [UI.RED, UI.GREEN, UI.GOLD][gs[0]]
+		var col = [UI.RED, UI.GREEN, UI.GOLD, UI.MUTED][gs[0]]
 		var gpn = UI.panel(Color(col, 0.1), 14, 22, 12)
 		var gh = UI.hb(14)
 		var gtv = UI.vb(-4)
 		gtv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gtv.add_child(UI.wrap(x.text.to_upper(), 28, UI.TEXT, "xbold"))
-		gtv.add_child(UI.lbl(["Behind", "On track", "Beating it"][gs[0]].to_upper(), 16, col, "xbold"))
+		gtv.add_child(UI.lbl(["Behind", "On track", "Beating it", "Too early to tell"][gs[0]].to_upper(), 16, col, "xbold"))
 		gh.add_child(gtv)
 		var st = MN.big(str(gs[1]).to_upper(), 30, col)
 		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -81,8 +89,39 @@ func build():
 	r.add_child(rr)
 	var fr = UI.hb(20)
 	fr.add_child(MN.fact("Seasons", str(u.seasons)))
-	fr.add_child(MN.fact("Won", str(u.record.w), UI.GREEN))
-	fr.add_child(MN.fact("Lost", str(u.record.l), UI.RED))
+	fr.add_child(MN.fact("Matches won", str(u.record.w), UI.GREEN))
+	fr.add_child(MN.fact("Matches lost", str(u.record.l), UI.RED))
 	r.add_child(fr)
 	r.add_child(MN.fact("Trophies", str(u.trophies.size()), UI.GOLD, 40))
-	r.add_child(UI.wrap("A good reputation brings offers from bigger franchises after each season.", 15, UI.MUTED))
+	r.add_child(UI.wrap("Your record as a head coach, in every job. A good reputation brings offers from other franchises after each season.", 15, UI.MUTED))
+	# career: every season, where and how it ended
+	r.add_child(MN.tag("Career", UI.GOLD, 14))
+	var hist = s.history.duplicate()
+	hist.reverse()
+	if hist.is_empty():
+		r.add_child(UI.lbl("%d: %s, first season" % [s.year, c.name], 15, UI.TEXT, "semi"))
+	for x in hist.slice(0, 8):
+		r.add_child(UI.kv("%d  %s" % [int(x.year), str(x.club_name)], SN.ordinal(int(x.finish)), UI.TEXT, 15))
+
+
+class ConfChart extends Control:
+	# owner confidence over time: a line, green above 55, amber, red under 30; dots for each result
+	var pts: Array = []
+
+	func _draw():
+		var w = size.x
+		var h = size.y
+		for lvl in [30.0, 55.0]:
+			var y = h - h * lvl / 100.0
+			draw_line(Vector2(0, y), Vector2(w, y), Color(0.5, 0.5, 0.5, 0.25), 1.0)
+		var n = pts.size()
+		var prev = null
+		for i in n:
+			var v = float(pts[i][1])
+			var p = Vector2(w * i / max(1, n - 1), h - h * v / 100.0)
+			var col = UI.GREEN if v >= 55 else (UI.AMBER if v >= 30 else UI.RED)
+			if prev != null:
+				draw_line(prev, p, col, 2.5, true)
+			var why = str(pts[i][2])
+			draw_circle(p, 4.0 if why == "Goals" else 2.5, UI.GOLD if why == "Goals" else col)
+			prev = p

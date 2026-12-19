@@ -101,6 +101,10 @@ func _next_batter(inn: Dictionary) -> int:
 				return _add_batter(inn, pid)
 		return -1
 	var nb = t.get("next", -1)
+	# the game plan's pinch hitter: in at the first wicket inside the powerplay
+	var pin = int(t.get("tac", {}).get("bat", {}).get("pinch", -1))
+	if nb == -1 and pin >= 0 and pin in t.xi and not inn.card.has(pin) and inn.balls < 36 and inn.wkts >= 1:
+		return _add_batter(inn, pin)
 	if nb == -1 and t.get("tac", {}).get("bat", {}).get("behind", false) and inn.target != null and inn.balls >= 36:
 		# behind the rate: send in the biggest hitter left
 		var left_balls = OVERS * 6 - inn.balls
@@ -211,6 +215,10 @@ func _auto_bowler(inn: Dictionary) -> int:
 	var ov = inn.balls / 6
 	var ph = phase(ov)
 	var left = OVERS - ov
+	# the game plan names a bowler for this over: he bowls it if he still can
+	var op = t.get("tac", {}).get("overs", {})
+	if op.has(str(ov)) and can_bowl(inn, int(op[str(ov)])):
+		return int(op[str(ov)])
 	var best = -1
 	var best_s = -999.0
 	var cands = []
@@ -303,6 +311,12 @@ func auto_intent(inn: Dictionary, pid: int) -> int:
 	elif role == "Finisher" and ph != "pp": i += 1
 	if role == "Anchor" and ph == "mid": i -= 0
 	if role == "Tail": i = 3 if ph == "death" else 2
+	# the game plan's situation rules
+	var rules = tac.get("bat", {}) if not tac.is_empty() else {}
+	if rules.get("rebuild", false) and inn.wkts >= 3 and ov < 6:
+		i = min(i, 1)
+	if rules.get("launch", false) and ov >= 15 and inn.wkts <= 4:
+		i = 4
 	# wickets falling: rebuild
 	if inn.wkts >= 3 and ov < 8: i -= 1
 	if inn.wkts >= 5 and ov < 14: i -= 1
@@ -339,8 +353,14 @@ func begin_over():
 		inn.bowling[b] = {"balls": 0, "r": 0, "w": 0, "dots": 0, "wd": 0, "nb": 0, "maid": 0, "4": 0, "6": 0}
 		inn.bowl_order.append(b)
 	var f = int(t.bowl.get("field", -1)) if t.user else -1
+	# the game plan's field and plan for this bowler, used when the over-break choice is left on Auto
+	var per = t.get("tac", {}).get("per", {}).get(str(b), {})
+	if f < 0 and t.user:
+		f = int(per.get("field", -1))
 	inn.field = f if f >= 0 else _auto_field(inn)
 	var pl = str(t.bowl.get("plan", "auto")) if t.user else "auto"
+	if pl == "auto" and t.user:
+		pl = str(per.get("plan", "auto"))
 	inn.plan = pl if pl != "auto" else _auto_plan(inn, P[b])
 	inn.over_runs = 0
 	inn.over_balls = []

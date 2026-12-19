@@ -247,6 +247,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	while s.day < first:
 		advance_day()
 	s.erase("catchup")
+	_real_retentions(year)
 	s.inbox = []
 	s.news = []
 	auto_select(c)
@@ -255,8 +256,48 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	if lg0.auction_done:
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. The %s auction was on %s, so the squad is already built: %d players, %s left in the purse.\n\nThe season starts on %s: %d league games, then the top four go into the playoffs." % [c.name, lg0.name, fmt_date(SN.auction_day(lg0)), c.players.size(), money(c.purse), fmt_date(SN.cal_day(lg0, "start")), games], "owner", null, true)
 	else:
-		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s.\n\nBuild a squad of %d to %d players. Then %d league games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), lg0.name, fmt_date(SN.auction_day(lg0)), SQUAD_MIN, SQUAD_MAX, games], "owner", null, true)
+		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s, %d days from now. Scout the pool and plan your buys before then.\n\nBuild a squad of %d to %d players. Then %d league games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), lg0.name, fmt_date(SN.auction_day(lg0)), SN.auction_day(lg0) - s.day, SQUAD_MIN, SQUAD_MAX, games], "owner", null, true)
 	return s
+
+
+func _real_retentions(year: int):
+	# the first season of a career: Indian franchises hold only the players they really retained, with the real
+	# purse left, so the user (and everyone else) builds the rest at the auction a week later
+	var ST = W.STARS
+	if year != 2027 or not ST.ENABLED:
+		return
+	for c in s.clubs:
+		var key = str(c.get("key", ""))
+		if not ST.RETAINED_2027.has(key):
+			continue
+		var lg = s.leagues[c.lg]
+		if lg.get("auction_done", false):
+			continue
+		var keep = {}
+		for n in ST.RETAINED_2027[key]:
+			keep[n] = true
+		for pid in c.players.duplicate():
+			var p = s.players[pid]
+			if not keep.has("%s %s" % [p.fn, p.ln]):
+				c.players.erase(pid)
+				p.club = -1
+				p.years = 0
+				if not pid in s.pool:
+					s.pool.append(pid)
+		c.purse = int(lg.purse * ST.PURSE_LEFT_2027[key] / 125.0 / 10000.0) * 10000
+		c.xi = []
+		c.subs = []
+		auto_select(c)
+
+
+func conf_log(why: String):
+	# owner confidence over time, for the graph on the owner screen: [day, value, why]
+	var u = s.user
+	if not u.has("conf_log"):
+		u["conf_log"] = []
+	u.conf_log.append([s.day, snappedf(u.conf, 0.1), why])
+	if u.conf_log.size() > 80:
+		u.conf_log.pop_front()
 
 
 func _start_balance(c: Dictionary) -> int:
@@ -301,6 +342,8 @@ func club_fixtures(cid: int) -> Array:
 func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 	# the best eleven the rules allow: at most N overseas, a keeper, at least five proper bowling options;
 	# batting order openers, anchors, keeper, finishers, all-rounders, bowlers. -> {"xi", "subs", "wk"}
+	# Which overseas players play is tried both ways: every set of up to N from the best six, the strongest XI wins
+	# (so an 85 batter is never left out just because bowling all-rounders were picked first).
 	if lg == null:
 		lg = s.leagues[c.lg]
 	var ps = []
@@ -309,11 +352,53 @@ func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 		if available(p):
 			ps.append(p)
 	ps.sort_custom(func(a, b): return _sel_score(a) > _sel_score(b))
+	var cap = int(lg.overseas_xi)
+	var locals = ps.filter(func(p): return not is_overseas(p, c))
+	var foreign = ps.filter(func(p): return is_overseas(p, c)).slice(0, 6)
+	var sets = [[]]
+	for f in foreign:
+		var more = []
+		for st in sets:
+			if st.size() < cap:
+				more.append(st + [f])
+		sets.append_array(more)
+	var best = null
+	var best_score = -1.0
+	for st in sets:
+		var pool = locals + st
+		pool.sort_custom(func(a, b): return _sel_score(a) > _sel_score(b))
+		var res = _pick_from(c, pool, cap)
+		var sc = 0.0
+		for p in res.xi:
+			sc += _sel_score(p)
+		if res.xi.size() < 11:
+			sc -= 200.0
+		sc -= max(0, 5 - res.bowlers) * 25.0
+		if sc > best_score:
+			best_score = sc
+			best = res
+	var xi = best.xi
+	var wk = best.wk
+	var os = xi.filter(func(p): return is_overseas(p, c)).size()
+	var order = batting_order(xi)
+	var rest = ps.filter(func(p): return not p in xi)
+	rest.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
+	var subs = []
+	for p in rest:
+		if subs.size() >= 5:
+			break
+		# reserves: locals first when the overseas places in the XI are full
+		if is_overseas(p, c) and os >= cap:
+			continue
+		subs.append(p.id)
+	return {"xi": order, "subs": subs, "wk": wk}
+
+
+func _pick_from(c: Dictionary, ps: Array, cap: int) -> Dictionary:
 	var xi = []
 	var os = 0
 	var wk = -1
 	var bowlers = 0
-	var cap = int(lg.overseas_xi)
 	# a keeper first
 	for p in ps:
 		if p.role == "WK" and (not is_overseas(p, c) or os < cap):
@@ -365,18 +450,7 @@ func pick_xi(c: Dictionary, lg = null) -> Dictionary:
 			continue
 		xi.append(p)
 		if ov2: os += 1
-	var order = batting_order(xi)
-	var rest = ps.filter(func(p): return not p in xi)
-	rest.sort_custom(func(a, b): return W.ovr(a) > W.ovr(b))
-	var subs = []
-	for p in rest:
-		if subs.size() >= 5:
-			break
-		# reserves: locals first when the overseas places in the XI are full
-		if is_overseas(p, c) and os >= cap:
-			continue
-		subs.append(p.id)
-	return {"xi": order, "subs": subs, "wk": wk}
+	return {"xi": xi, "wk": wk, "bowlers": bowlers}
 
 
 func _sel_score(p: Dictionary) -> float:
@@ -684,6 +758,7 @@ func _user_result(f: Dictionary, m):
 	if won: u.record.w += 1
 	else: u.record.l += 1
 	u.conf = clampf(u.conf + (2.5 if won else -2.5) + (3.0 if f.stage != "" and won else 0.0), 0.0, 100.0)
+	conf_log("W" if won else "L")
 	if u.conf <= 0.0 and not u.sacked:
 		_sack_now()
 	var c = uc()
@@ -1034,8 +1109,9 @@ func _season_end(league: Dictionary):
 	var delta = 0.0
 	for x in u.get("goals", []):
 		var st = SN.goal_status(x)[0]
-		delta += [-18.0, 12.0, 18.0][st]
+		delta += [-18.0, 12.0, 18.0, 12.0][st]
 	u.conf = clampf(u.conf + delta, 0, 100)
+	conf_log("Goals")
 	var verdict = ["missed", "met", "beaten"][met]
 	u.misses = u.misses + 1 if met == 0 else 0
 	u.rep = clampf(u.rep + (6 if fin == 1 else (3 if fin <= 4 else (-2 if fin >= 7 else 0))) + (4 if met == 2 else 0), 10, 100)

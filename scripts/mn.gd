@@ -70,6 +70,7 @@ static func gbar(v: Vector2, w := 64.0) -> HBoxContainer:
 	# a short bar and its number for one group (BAT / BOWL / FIELD)
 	var h = UI.hb(6)
 	h.custom_minimum_size = Vector2(w + 34, 0)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mid = (v.x + v.y) * 0.5
 	var b = UI.bar(mid / 20.0, ink(band(mid)), 12)
 	b.custom_minimum_size = Vector2(w, 12)
@@ -132,7 +133,7 @@ static func stats4(p: Dictionary) -> Array:
 
 static func sub_line(p: Dictionary) -> String:
 	var st = W.STYLE_NAMES.get(p.style, "Does not bowl") if p.role in ["BOWL", "AR"] else ("%s-hand bat" % ("Left" if p.hand == "L" else "Right"))
-	return "%d  ·  %s" % [G.age(p), st]
+	return "%d  ·  %s  ·  %s" % [G.age(p), W.role_long(p), st]
 
 
 static func segbar(p: Dictionary, key: String, w := 96.0, h := 14.0, n := 10) -> Control:
@@ -169,14 +170,31 @@ static func gauge(v: float, size := 120.0, col := Color(-1, 0, 0)) -> Control:
 
 static func ticker(lines: Array) -> Control:
 	# the news strip: a red NEWS block and the latest headlines
+	# one headline at a time, each shown whole, turning over every few seconds like a TV ticker
 	var t = UI.hb(14)
-	t.custom_minimum_size = Vector2(0, 30)
+	t.custom_minimum_size = Vector2(0, 40)
 	var nb = UI.panel(UI.BALL, 10, 18, 0)
 	nb.add_child(UI.lbl("NEWS", 17, Color.WHITE, "xbold"))
 	t.add_child(nb)
-	var l = UI.lbl_fill("   ·   ".join(lines), 16, UI.TEXT, "semi")
+	var l = UI.lbl_fill(str(lines[0]) if not lines.is_empty() else "", 17, UI.TEXT, "semi")
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.add_child(l)
+	if lines.size() > 1:
+		var cnt = UI.lbl("1 / %d" % lines.size(), 14, UI.MUTED, "xbold")
+		cnt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.add_child(cnt)
+		t.add_child(UI.sp(4, 0))
+		var tm = Timer.new()
+		tm.wait_time = 4.0
+		tm.autostart = true
+		var i = [0]
+		tm.timeout.connect(func():
+			i[0] = (i[0] + 1) % lines.size()
+			l.text = str(lines[i[0]])
+			l.remove_theme_font_size_override("font_size")
+			l.resized.emit()
+			cnt.text = "%d / %d" % [i[0] + 1, lines.size()])
+		t.add_child(tm)
 	var bg = UI.upright(UI.panel(Color(0, 0, 0, 0.5), 0, 0, 0))
 	bg.add_child(t)
 	return bg

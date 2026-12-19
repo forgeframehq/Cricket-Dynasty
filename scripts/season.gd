@@ -12,7 +12,7 @@ extends RefCounted
 #   21 days before its league starts: money for the season comes in, the owner sets the goals (user's league)
 #   a few days after its final: the league's review (awards, prize money; the user's owner verdict and job offers)
 #   Oct 1  academy intake.  Oct 20  development and contracts run down for everyone.
-# A new career starts on 17 December 2026, the day after the real Indian auction, with squads as they stand.
+# A new career starts on 9 December 2026, a week before the real Indian auction, with the real retained cores.
 
 const W = preload("res://scripts/world.gd")
 
@@ -24,7 +24,7 @@ const CAL = {
 	"ICT": {"auction": [5, 20, 0], "start": [8, 16, 0], "gap": 2, "po": [[9, 14, 0], [9, 15, 0], [9, 18, 0], [9, 21, 0]], "review": [9, 25, 0]},
 }
 const NEW_YEAR = [11, 15]          # the season year Y begins on this date of Y-1
-const START_DAY = [12, 17]         # a new career begins on this date of Y-1
+const START_DAY = [12, 9]          # a new career begins on this date of Y-1: a week before the Indian auction
 
 
 static func cal(lg: Dictionary) -> Dictionary:
@@ -285,8 +285,12 @@ static func goal_status(x: Dictionary) -> Array:
 	var s = G.s
 	var c = G.uc()
 	var lg = s.leagues[c.lg]
+	# a game or two in, nobody is behind yet: state 3 = too early to tell
+	var early = lg.table[c.id].p < 4
 	match str(x.kind):
 		"finish":
+			if early:
+				return [3, "%s now" % ordinal(finish(c.id))] if lg.table[c.id].p > 0 else [3, "Season not started"]
 			var fin = finish(c.id)
 			var st = 0
 			if fin <= x.need:
@@ -294,6 +298,8 @@ static func goal_status(x: Dictionary) -> Array:
 			return [st, "%s now" % ordinal(fin)]
 		"wins":
 			var w = lg.table[c.id].w
+			if early:
+				return [3, "%d won" % w]
 			return [2 if w >= x.need + 2 else (1 if w >= x.need else 0), "%d won" % w]
 		"profit":
 			# running profit for the year: building work is an investment, so it does not count against you
@@ -308,6 +314,8 @@ static func goal_status(x: Dictionary) -> Array:
 				var p = s.players[pid]
 				if G.age(p) <= 23 and p.st.has(s.year):
 					n += p.st[s.year].m
+			if early:
+				return [3, "%d so far" % n]
 			return [2 if n >= x.need + 15 else (1 if n >= x.need else 0), "%d so far" % n]
 	return [1, ""]
 
@@ -321,6 +329,7 @@ static func goal_met(cid: int) -> int:
 	var any2 = false
 	for x in goals:
 		var st = goal_status(x)[0]
+		if st == 3: st = 1
 		worst = min(worst, st)
 		if st == 2: any2 = true
 	if worst == 0:

@@ -70,6 +70,36 @@ const LEAGUES = [
 
 const COLOURS = ["e63946", "1d4ed8", "f59e0b", "10b981", "7c3aed", "ec4899", "0ea5e9", "f97316", "84cc16", "14b8a6", "eab308", "6366f1",
 	"dc2626", "059669", "a855f7", "facc15", "0284c7", "be123c", "16a34a", "ea580c"]
+# Home grounds: made-up names that sound like real ones (keyed by franchise key; classics too)
+const STADIUMS = {
+	"BLR": "Garden City Stadium", "AHF": "Sabarmati Cricket Stadium", "HYS": "Deccan Plateau Stadium", "JPM": "Pink City Stadium",
+	"MOW": "Five Rivers Stadium", "DLE": "Yamuna Cricket Ground", "KLT": "Hooghly Gardens", "MBT": "Marine Drive Stadium",
+	"CSL": "Marina Cricket Ground", "LKN": "Gomti Nagar Stadium",
+	"PRI": "Swan River Oval", "HBC": "Derwent Oval", "SYD": "Harbour Cricket Ground", "MCO": "Yarra Park Stadium",
+	"BRB": "Brisbane Riverside Oval", "WSS": "Western Sydney Showground", "ADH": "Torrens Oval", "MOL": "Docklands Dome",
+	"MST": "Old Mill Ground", "LTR": "Kennington Gardens", "NTJ": "Trentside", "STV": "Solent Bowl", "LDS": "Headingley Road",
+	"BHF": "Edgbrook Park", "CDF": "Taff Gardens", "LSP": "St John's Wood Ground",
+	"POS": "Savannah Oval", "SJF": "Coolidge Park", "GTA": "Demerara National Stadium", "KGL": "Blue Mountain Park",
+	"CTP": "Rodney Bay Stadium", "BGP": "Bridgetown Oval", "BSS": "Warner Bay Park", "RSR": "Windsor Ground",
+	"DCH": "Charminar Oval", "KTK": "Backwaters Stadium", "PWI": "Sahyadri Stadium", "RPS": "Sahyadri Stadium",
+	"GLI": "Saurashtra Ground", "VBR": "Southbank Oval", "QBU": "Gabba Hill Ground", "WWA": "WACA Road Ground",
+	"OVI": "Vauxhall Ground", "NSC": "Kirkstall Lane", "MOR": "Irwell Park", "JTW": "Sabina Gardens", "RST": "Queen's Savannah",
+	"AHB": "Stanford Park", "SLZ": "Pigeon Island Ground",
+}
+
+
+static func code(place: String, nick: String, taken: Dictionary) -> String:
+	# a TV-style three-letter code from the place (KOL, PUN, MUM); a second side from the same place adds its nickname
+	var w = place.replace("&", "").replace("  ", " ").strip_edges()
+	var parts = w.split(" ", false)
+	var c = (parts[0].substr(0, 3) if parts.size() == 1 or parts[0].length() >= 3 else parts[0][0] + parts[1].substr(0, 2)).to_upper()
+	if parts.size() > 1 and parts[0] in ["St", "Saint", "Rising"]:
+		c = (parts[0][0] + parts[1].substr(0, 2)).to_upper()
+	if taken.has(c):
+		c = (w.substr(0, 2) + nick[0]).to_upper()
+	return c
+
+
 const GROUNDS = ["Park", "Oval", "Stadium", "Arena", "Ground", "Bowl"]
 
 

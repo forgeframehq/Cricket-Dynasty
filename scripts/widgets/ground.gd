@@ -16,6 +16,7 @@ var anim := 1.0                # 0..1 progress of the last ball's path
 var c1 := Color("38bdf8")
 var c2 := Color("0b1530")
 var lights := true
+var art: Texture2D = null      # Sudhi's painted ground (day or night); the game draws fielders and the ball on top
 
 # fielder spots as [angle, distance] from the striker's view: angle 0 = straight past the bowler, + = off side for a right-hander
 const SPOTS = {
@@ -50,6 +51,10 @@ func _geom() -> Array:
 	# centre, radius x, radius y of the boundary
 	var w = size.x
 	var h = size.y
+	if art != null:
+		# measured on the painting: rope 0.470 of its width across, 0.452 up and down
+		var S = min(w, h)
+		return [Vector2(w / 2.0, h / 2.0), S * 0.470, S * 0.452]
 	var ry = h * 0.47
 	var rx = min(w * 0.47, ry * 1.08)
 	return [Vector2(w / 2.0, h / 2.0), rx, ry]
@@ -59,7 +64,7 @@ func _pt(ang: float, dist: float, mirror := true) -> Vector2:
 	# the striker stands near the bottom of the pitch; angle 0 points up the screen
 	var g = _geom()
 	var a = -ang if lefty and mirror else ang
-	var o = g[0] + Vector2(0, g[2] * 0.12)
+	var o = g[0] + Vector2(0, g[2] * (0.17 if art != null else 0.12))
 	var d = Vector2(sin(a) * g[1], -cos(a) * g[2]) * dist
 	var p = o + d
 	# keep inside the rope
@@ -82,6 +87,21 @@ func _draw():
 	var c = g[0]
 	var rx = g[1]
 	var ry = g[2]
+	var pw = rx * 0.07
+	var ph = ry * 0.36
+	if art != null:
+		var S = min(size.x, size.y)
+		draw_texture_rect(art, Rect2(c - Vector2(S, S) / 2.0, Vector2(S, S)), false)
+		ph = S * 0.187
+		c = c + Vector2(0, -S * 0.009)
+	else:
+		_draw_plain(c, rx, ry, pw, ph)
+	if mode == "title":
+		return
+	_draw_play(g[0], c, rx, ry, pw, ph)
+
+
+func _draw_plain(c: Vector2, rx: float, ry: float, pw: float, ph: float):
 	if lights and mode != "wheel":
 		# floodlight glow from four pylons
 		for k in 4:
@@ -123,13 +143,13 @@ func _draw():
 	# 30-yard circle
 	_dashed_ellipse(c, rx * 0.5, ry * 0.5, Color(1, 1, 1, 0.4))
 	# pitch
-	var pw = rx * 0.07
-	var ph = ry * 0.36
 	draw_rect(Rect2(c.x - pw / 2, c.y - ph / 2, pw, ph), Color("c9b27c"))
 	draw_line(Vector2(c.x - pw / 2, c.y - ph / 2 + ph * 0.08), Vector2(c.x + pw / 2, c.y - ph / 2 + ph * 0.08), Color.WHITE, 1.5)
 	draw_line(Vector2(c.x - pw / 2, c.y + ph / 2 - ph * 0.08), Vector2(c.x + pw / 2, c.y + ph / 2 - ph * 0.08), Color.WHITE, 1.5)
-	if mode == "title":
-		return
+
+
+
+func _draw_play(c0: Vector2, c: Vector2, rx: float, ry: float, pw: float, ph: float):
 	if mode == "wheel":
 		for s in shots:
 			if s[3] <= 0:
@@ -146,8 +166,8 @@ func _draw():
 		var d = sp[1]
 		if spin and i < 2 and field == 0:
 			d = 0.22
-		draw_circle(_pt(a, d), 6.0, Color(c1))
-		draw_arc(_pt(a, d), 6.0, 0, TAU, 16, Color(0, 0, 0, 0.4), 1.5)
+		draw_circle(_pt(a, d), 7.0, Color(c1))
+		draw_arc(_pt(a, d), 7.0, 0, TAU, 16, Color(1, 1, 1, 0.85) if art != null else Color(0, 0, 0, 0.4), 1.5)
 	# bowler and keeper
 	draw_circle(Vector2(c.x, c.y - ph / 2 - 10), 6.0, Color(c1).lightened(0.3))
 	draw_circle(Vector2(c.x, c.y + ph / 2 + (8 if spin else 22)), 6.0, Color(c1).darkened(0.2))

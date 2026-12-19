@@ -143,16 +143,26 @@ static func bat_role(p: Dictionary) -> String:
 
 
 static func role_label(p: Dictionary) -> String:
-	# short label used in tables: OPN, ANC, FIN, WK, AR-P, AR-S, PACE, SPIN
+	# the role tag in tables, as in EA Cricket and TV graphics (Sudhi, 2026-12-19): BAT, BOWL, AR, WK
+	return {"BAT": "BAT", "WK": "WK", "AR": "AR", "BOWL": "BOWL"}.get(p.role, p.role)
+
+
+static func role_long(p: Dictionary) -> String:
+	# the role in words, for the line under a name: Opener, Finisher, Spin all-rounder, Pace bowler...
 	match p.role:
 		"WK":
-			return "WK"
+			return "Wicket-keeper"
 		"BAT":
-			return {"Opener": "OPN", "Anchor": "ANC", "Finisher": "FIN", "Tail": "BAT"}[bat_role(p)]
+			return {"Opener": "Opener", "Anchor": "Top-order batter", "Finisher": "Finisher", "Tail": "Batter"}[bat_role(p)]
 		"AR":
-			return "AR-S" if is_spin(p) else "AR-P"
+			return "Spin all-rounder" if is_spin(p) else "Pace all-rounder"
 		_:
-			return "SPIN" if is_spin(p) else "PACE"
+			return "Spin bowler" if is_spin(p) else "Pace bowler"
+
+
+static func role_sort(p: Dictionary) -> int:
+	# squad order: openers, top order, finishers, keepers, all-rounders, pace, spin
+	return ["Opener", "Top-order batter", "Finisher", "Batter", "Wicket-keeper", "Pace all-rounder", "Spin all-rounder", "Pace bowler", "Spin bowler"].find(role_long(p))
 
 
 static func make_player(r: RandomNumberGenerator, id: int, role: String, nat: String, q: float, year: int, kind := "") -> Dictionary:
@@ -283,7 +293,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 			var c = {"id": cid, "name": "%s %s" % [place, nick], "city": city, "nick": nick, "short": F.get("key", _short(place, nick)), "lg": li,
 				"c1": c1, "c2": c2, "rep": rep, "str": sq, "players": [], "purse": 0, "fans": clampf(F.get("pre", 62) * 0.75, 20.0, 80.0),
 				"founded": F.get("founded", year - 10), "key": F.get("key", ""), "place": place,
-				"ground": "%s %s" % [city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]], "fac": {"stadium": 1 + int(r.randi() % 2), "training": 1, "academy": 1, "medical": 1, "analytics": 1, "commercial": 1},
+				"ground": NM.STADIUMS.get(F.get("key", ""), "%s %s" % [city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]]), "fac": {"stadium": 1 + int(r.randi() % 2), "training": 1, "academy": 1, "medical": 1, "analytics": 1, "commercial": 1},
 				"budget": int(L.purse * 0.35), "pitch": ["flat", "balanced", "balanced", "green", "turning", "slow"][r.randi() % 6]}
 			if L.tier == 3:
 				c.fac.stadium += 1
@@ -309,6 +319,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		place_stars(w, r, year)
 	tune_strength(w, r)
 	BADGE.assign(w.clubs)
+	assign_codes(w)
 	return w
 
 
@@ -333,13 +344,14 @@ static func revive(w: Dictionary, cid: int, F: Dictionary, r: RandomNumberGenera
 	c.c2 = F.c2
 	c.founded = F.founded
 	c["classic"] = F.was
-	c.ground = "%s %s" % [F.city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]]
+	c.ground = NM.STADIUMS.get(F.key, "%s %s" % [F.city, NM.GROUNDS[r.randi() % NM.GROUNDS.size()]])
 	c.rep = TIER_Q[lg.tier] + (F.pre - 80.0) * 0.4
 	c.str = TIER_Q[lg.tier] + (F.str - 82.0) * 0.45
 	c.fans = clampf(F.pre * 0.75, 20.0, 80.0)
 	_fill_squad(w, c, lg, r, year)
 	_past_finals(w, lg, lg.short, year)
 	BADGE.assign(w.clubs)
+	assign_codes(w)
 
 
 static func top11(w: Dictionary, c: Dictionary) -> float:
@@ -509,7 +521,10 @@ static func apply_stars(w: Dictionary, r: RandomNumberGenerator, year: int):
 	# of bowling, closest in quality, so squads, overseas counts and the auction pool keep their shape
 	var stars = []
 	for line in STARS.PLAYERS:
-		stars.append(STARS.parse(line))
+		var st0 = STARS.parse(line)
+		if "%s %s" % [st0.fn, st0.ln] in STARS.RETIRED:
+			continue
+		stars.append(st0)
 	stars.sort_custom(func(a, b): return a.q > b.q)
 	var used = {}
 	var lgs = {}
@@ -584,6 +599,16 @@ static func apply_stars(w: Dictionary, r: RandomNumberGenerator, year: int):
 		for pid in c.players:
 			spent += w.players[pid].price
 		c.purse = max(lg.purse - spent, int(lg.purse * 0.08))
+
+
+static func assign_codes(w: Dictionary):
+	# broadcast codes, unique inside each league
+	for lg in w.leagues:
+		var taken = {}
+		for cid in lg.clubs:
+			var c = w.clubs[cid]
+			c.short = NM.code(c.get("place", c.city), c.nick, taken)
+			taken[c.short] = true
 
 
 static func _short(city: String, nick: String) -> String:

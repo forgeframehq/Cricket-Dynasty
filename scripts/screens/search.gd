@@ -79,8 +79,8 @@ func build():
 	var table = UI.upright(UI.panel(UI.CARD, 4, 0, 4, UI.LINE))
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var tv = UI.vb(0)
-	tv.add_child(CW.ledger_head([["", 30], ["Value" if not pool else "Base price", 110]]) if UI.light else UI.sp(0, 2))
-	var lst = UI.vb(0 if UI.light else 6)
+	tv.add_child(CW.ledger_head([["", 30], ["Value" if not pool else "Base price", 110]]) )
+	var lst = UI.vb(0)
 	tv.add_child(UI.scroll(lst))
 	table.add_child(tv)
 	mv.add_child(table)
@@ -90,8 +90,8 @@ func build():
 		var c = G.uc()
 		var lg = G.ul()
 		var rv = UI.vb(8)
-		rv.custom_minimum_size = Vector2(320, 0)
-		rv.add_child(MN.tag("Your auction sums", UI.RED, 22))
+		rv.custom_minimum_size = Vector2(300, 0)
+		rv.add_child(MN.tag("Your auction", UI.RED, 20))
 		var cn = AU.counts(c)
 		var kept = 0
 		for pid in c.players:
@@ -99,16 +99,16 @@ func build():
 		for it in [["Purse", G.money(c.purse)], ["Kept (%d players)" % c.players.size(), G.money(kept)],
 				["Squad slots left", "%d to %d" % [max(0, G.SQUAD_MIN - c.players.size()), max(0, G.SQUAD_MAX - c.players.size())]],
 				["Overseas", "%d of %d" % [cn.os, lg.overseas_squad]]]:
-			rv.add_child(UI.kv(it[0], it[1], UI.TEXT, 22))
+			rv.add_child(UI.kv(it[0], it[1], UI.TEXT, 19))
 			rv.add_child(UI.divider())
 		rv.add_child(UI.sp(0, 10))
-		rv.add_child(MN.tag("We need", UI.RED, 22))
+		rv.add_child(MN.tag("We need", UI.RED, 20))
 		var labels = {"BAT": "batters", "WK": "a keeper", "AR": "all-rounders", "PACE": "pace bowlers", "SPIN": "a spinner"}
 		for kk in ["BAT", "WK", "AR", "PACE", "SPIN"]:
 			var ok = cn[kk] >= AU.TARGET[kk]
 			var row = UI.hb(10)
-			row.add_child(UI.icon("square-check" if ok else "square", 26, UI.GREEN if ok else UI.MUTED))
-			row.add_child(UI.lbl("%s  (%d of %d)" % [labels[kk], cn[kk], AU.TARGET[kk]], 21, UI.MUTED if ok else UI.TEXT, "semi"))
+			row.add_child(UI.icon("square-check" if ok else "square", 24, UI.GREEN if ok else UI.MUTED))
+			row.add_child(UI.lbl_fill("%s  (%d of %d)" % [labels[kk], cn[kk], AU.TARGET[kk]], 18, UI.MUTED if ok else UI.TEXT, "semi"))
 			rv.add_child(row)
 		if not lg.auction_done and s.auction == null:
 			rv.add_child(UI.sp(0, 10))

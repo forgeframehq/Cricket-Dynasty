@@ -567,3 +567,24 @@ const TEAMS = {
 	"CTP": ["Roston Chaise", "Mathew Fordde"],
 	"POS": ["Sunil Nareen", "Nicolas Pooraan", "Akeel Hossein"],
 }
+
+
+# Real IPL 2027 retentions (announced 15 Nov 2026) in their game spellings, and the real purse left (crore of 125):
+# a career starts a week before the 16 Dec 2026 auction with these cores (oneindia/wisden lists)
+const RETAINED_2027 = {
+	"CSL": ["Rituraj Gaekwad", "Sanjoo Samsun", "Shivum Dubey", "Nur Ahmadd", "Rahool Chaharr", "Anshool Kamboj", "Dewald Brevys", "Akeel Hossein", "Jamie Overtun", "Sarfaraaz Khaan", "Aayush Mhaatre", "Shreyas Gopaal", "Mukesh Choudhari", "Jack Edwardz", "Liam Livingston"],
+	"DLE": ["Ashootosh Sharmah", "Akshar Patell", "Dave Millar", "K.L. Rahool", "Kyle Jamiesen", "Lungi Ngidy", "Mukesh Kumaar", "Prithvee Shaw", "Sameer Rizvee", "Tristan Stubb", "Vipraaj Nigum", "Rishab Pantt", "Zeeshan Ansaree"],
+	"AHF": ["Anuj Rawwat", "Glen Philips", "Jasen Holdar", "Jos Buttlar", "Kagiso Rabadah", "Kumar Kushagrah", "Manav Sutharr", "Mohamad Siraaj", "Prasid Krishnah", "Sai Kishor", "Rahool Tewatiya", "Rashid Khaan", "Sai Sudharshun", "Shubhman Gil", "Tom Bantun", "Washingtun Sundur", "Harshul Patell"],
+	"KLT": ["Angkrish Raghuvanshee", "Cameron Grene", "Fin Allan", "Harshith Ranah", "Kartick Tyagee", "Manish Pandeh", "Ramandip Sing", "Rinkoo Sing", "Rovmen Powel", "Sunil Nareen", "Tim Siefert", "Varoon Chakravarty"],
+	"LKN": ["Abdool Samadd", "Aidan Markrum", "Akash Sing", "Arjun Tendulkur", "Arshin Kulkarnee", "Aayush Badonee", "Digvesh Raathi", "Josh Ingliss", "Mayunk Yadhav", "Mitchel Marshe", "Mohsin Khaan", "Nicolas Pooraan", "Prince Yadhav", "Shahbaaz Ahmadd", "Kuldip Yadhav", "Sam Curren"],
+	"MBT": ["Ashwani Kumarr", "Corbin Bosh", "Jasprit Bumrha", "Mitchel Santnor", "Namun Dhirr", "Quinton de Kok", "Rohith Sharmah", "Ryan Rickleton", "Shardool Thakurr", "Sherfaine Rutherferd", "Suryakumar Yadhav", "Tilac Verma", "Arshdip Sing", "Will Jaxx"],
+	"MOW": ["Vijaykumar Vyshakh", "Azmatulla Omarzay", "Ben Dwarshuys", "Cooper Conolly", "Harpreet Brarr", "Marco Janssen", "Marcus Stoynis", "Musheer Khaan", "Prabsimran Sing", "Priyansh Aaria", "Shashunk Sing", "Shreyash Iyar", "Xavier Bartlet", "Yash Thakurr", "Yuzvender Chahall", "Hardick Pandiya"],
+	"JPM": ["Dasun Shanakah", "Dhruva Jurell", "Donovan Ferrera", "Jofra Archar", "Lhuan-dre Pretorious", "Nandre Berger", "Ravee Bishnoy", "Ravindar Jadeija", "Ryan Paraag", "Sandip Sharmah", "Shubham Doobey", "Vaibav Suryavanshee", "Yashasvee Jaisval", "Mohamad Shamee"],
+	"BLR": ["Rasikh Salaam", "Bhuvaneshwar Kumarr", "Devdut Padikal", "Jacob Duffey", "Jitesh Sharmah", "Jordon Coxx", "Josh Hazelwud", "Kroonal Pandiya", "Nuwan Tushara", "Phil Saltt", "Rajath Patidaar", "Romaario Shepard", "Suyaash Sharmah", "Tim Davidd", "Venkatesh Ayer", "Virad Kohly", "Yash Dayaal"],
+	"HYS": ["Abhishekh Sharmah", "Aniket Vermah", "Brydon Kars", "Eshan Malingah", "Heinrich Klassen", "Eeshan Kishen", "Nitesh Kumar Reddi", "Pat Cummyns", "Khalil Ahmadd", "Nathan Elliss", "T. Natrajan"],
+}
+const PURSE_LEFT_2027 = {"CSL": 28.05, "DLE": 39.5, "AHF": 8.75, "KLT": 41.65, "LKN": 47.45, "MBT": 32.6, "MOW": 18.6, "JPM": 27.05, "BLR": 14.15, "HYS": 40.15}
+
+
+# Players who have really retired from franchise cricket by late 2026: left out of a new world
+const RETIRED = ["Ajinkiya Rahaney", "Wriddhiman Sahah", "Ambati Rayudoo", "Piyoosh Chawlah", "Amith Mishrah"]

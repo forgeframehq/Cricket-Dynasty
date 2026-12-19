@@ -8,6 +8,71 @@ const AU = preload("res://scripts/auction.gd")
 var main
 var n := 0
 var only: Array = []
+var problems: Array = []
+
+
+# ---------------------------------------------------------------- layout audit
+# Every visible text on screen must show in full: no ellipsis, no letters cut by its own box or by a clipping parent,
+# nothing off the glass or under the camera cut-out. Run at several phone shapes before an APK ships (dev/layout_check.sh).
+
+func audit(root: Node) -> Array:
+	var out = []
+	var vp = root.get_viewport().get_visible_rect()
+	var cut = 0.0
+	if root.has_method("left_inset"):
+		cut = float(root.notch_l)
+	_walk(root, vp, cut, out)
+	return out
+
+
+func _walk(n: Node, vp: Rect2, cut: float, out: Array):
+	if n is CanvasItem and not n.is_visible_in_tree():
+		return
+	if n is Label and n.text.strip_edges() != "" and n.modulate.a > 0.05:
+		_check_label(n, vp, cut, out)
+	for c in n.get_children():
+		_walk(c, vp, cut, out)
+
+
+func _check_label(l: Label, vp: Rect2, cut: float, out: Array):
+	var r = l.get_global_rect()
+	if r.size.x < 2 or r.size.y < 2:
+		return
+	var name = l.text.replace("\n", " ").substr(0, 40)
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		var fn = l.get_theme_font("font")
+		var fs = l.get_theme_font_size("font_size")
+		var w = 0.0
+		for line in l.text.split("\n"):
+			w = max(w, fn.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if w > r.size.x + 2 and (l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+			out.append("cut off (%d of %d px): \"%s\"" % [r.size.x, w, name])
+			return
+		# the text drawn may be wider than the box when nothing clips it
+		var al = l.horizontal_alignment
+		var x0 = r.position.x if al == HORIZONTAL_ALIGNMENT_LEFT else (r.end.x - w if al == HORIZONTAL_ALIGNMENT_RIGHT else r.get_center().x - w / 2)
+		r = Rect2(x0, r.position.y, max(w, 1), r.size.y)
+	# clipped by an ancestor (horizontal only: vertical clipping is scrolling)
+	var p = l.get_parent()
+	while p != null and p is Control:
+		if p.clip_contents and not (p is ScrollContainer):
+			var pr = p.get_global_rect()
+			if r.position.x < pr.position.x - 2 or r.end.x > pr.end.x + 2:
+				out.append("cut by its panel: \"%s\"" % name)
+				return
+		if p is ScrollContainer:
+			var pr2 = p.get_global_rect()
+			if r.end.y < pr2.position.y or r.position.y > pr2.end.y:
+				return      # scrolled out of view
+			if (r.position.x < pr2.position.x - 2 or r.end.x > pr2.end.x + 2) and p.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+				out.append("cut by its scroll box: \"%s\"" % name)
+				return
+			break
+		p = p.get_parent()
+	if r.position.x < vp.position.x - 1 or r.end.x > vp.end.x + 1 or r.end.y > vp.end.y + 1 or r.position.y < vp.position.y - 1:
+		out.append("off screen: \"%s\"" % name)
+	elif cut > 0 and r.position.x < cut - 4:
+		out.append("under the camera cut-out: \"%s\"" % name)
 
 
 func snap(tag: String, wait := 0.3):
@@ -17,7 +82,11 @@ func snap(tag: String, wait := 0.3):
 	var img = main.get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute("/tmp/shots")
 	img.save_png("/tmp/shots/%02d_%s.png" % [n, tag])
-	print("shot ", n, " ", tag)
+	var bad = audit(main)
+	print("shot ", n, " ", tag, "  layout problems: ", bad.size())
+	for b in bad:
+		print("   ! ", b)
+		problems.append("%02d_%s: %s" % [n, tag, b])
 	n += 1
 
 
@@ -45,6 +114,13 @@ func run(m):
 	await snap("new_league")
 	nc.lg_i = 2 if "eng" in only else 0
 	nc.step = 2
+	nc.refresh()
+	if nc.lg_i == 0:
+		nc.swaps = {"DCH": nc.world.leagues[0].clubs[9]}
+		nc._rebuild()
+		nc.refresh()
+	await snap("new_custom")
+	nc.step = 3
 	nc.refresh()
 	nc.club_i = nc.world.leagues[nc.lg_i].clubs[3]
 	nc.refresh()
@@ -122,6 +198,10 @@ func run(m):
 	while mt.running:
 		await main.get_tree().create_timer(0.3).timeout
 	await snap("match_to10")
+	for pg in [1, 2, 3]:
+		mt._set_page(pg)
+		await snap("match_page%d" % pg)
+	mt._set_page(0)
 	mt._go("inns")
 	while mt.running:
 		await main.get_tree().create_timer(0.3).timeout
@@ -139,6 +219,10 @@ func run(m):
 	G.ui["break_seen"] = true
 	mt.refresh()
 	await snap("match_second")
+	for pg in [1, 2, 3]:
+		mt._set_page(pg)
+		await snap("match_second_page%d" % pg)
+	mt._set_page(0)
 	mt._go("all")
 	await snap("match_result", 0.5)
 	mt.tab = 1
@@ -154,5 +238,8 @@ func run(m):
 	await snap("table_after")
 	main.root("stats")
 	await snap("stats")
+	var lf = FileAccess.open("/tmp/shots/layout.txt", FileAccess.WRITE)
+	lf.store_string("\n".join(problems) + "\n")
+	print("LAYOUT PROBLEMS: %d" % problems.size())
 	print("SHOTS DONE")
 	main.get_tree().quit()

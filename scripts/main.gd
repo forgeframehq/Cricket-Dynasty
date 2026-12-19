@@ -251,7 +251,7 @@ func left_inset() -> int:
 	# FM Mobile style: the content block is centred with the same margin both sides, wide enough to clear the camera
 	var edge = notch_l if rail_wide() else (int(hole_x.y) if hole_x.y > 0 else 0)
 	# two thirds of the strip: the camera itself is narrower than the strip Android reports, and panels pad their text
-	return int(edge * 0.66) if edge > 0 else 0
+	return int(edge * 0.45) if edge > 0 else 0
 
 
 func _dev_hole():
@@ -495,9 +495,7 @@ func _fit(text: String, size: int, font: String, maxw: float) -> Label:
 	var l = UI.lbl(text, size, UI.TEXT, font)
 	var w = UI.fonts[font].get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 6
 	l.custom_minimum_size = Vector2(min(w, maxw), 0)
-	l.clip_text = true
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	return l
+	return UI.fit(l, 0.6)
 
 
 func _build_top():
@@ -600,7 +598,7 @@ func _build_top():
 				cb.modulate = Color.WHITE
 				if pressing:
 					pressing = false
-					_continue(false))
+					_continue(cont_state().get("season", false)))
 	cb.mouse_exited.connect(func():
 		pressing = false
 		cb.modulate = Color.WHITE)
@@ -631,7 +629,7 @@ func _build_top():
 	h.add_child(hh)
 
 
-const NEXT_WORD = {"Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}
+const NEXT_WORD = {"Sim to season start": "SIM", "Continue": "NEXT", "Match day": "PLAY", "Auction": "AUCTION", "Season review": "REVIEW", "Find a job": "JOBS"}
 
 
 class IndexTab extends Control:
@@ -640,38 +638,46 @@ class IndexTab extends Control:
 	var col := Color.WHITE
 	var on := false
 	var dot := false
+	var count := 0          # what needs you behind this tab (shown as a number, not a bare dot)
 	var inset := 0          # room left of the tab for a camera cut-out
 
 	func _draw():
 		var sb = StyleBoxFlat.new()
-		sb.bg_color = col if on else col.darkened(0.22)
+		# calm tabs: card colours, the open one lifted and marked with the accent
+		sb.bg_color = UI.CARD if on else UI.CARD2
 		sb.corner_radius_top_left = 14
 		sb.corner_radius_bottom_left = 14
 		sb.corner_detail = 8
 		sb.anti_aliasing = true
-		var x0 = float(inset)
-		var r = Rect2(x0 + (0 if on else 10), 0, size.x - x0 - (0 if on else 10), size.y)
+		# the tab runs off the left edge of the glass (behind any camera cut-out): no dead band; the label sits in
+		# the part past the cut-out
+		var r = Rect2(-20.0 + (0.0 if on else 10.0), 0, size.x + 20.0 - (0.0 if on else 10.0), size.y)
 		draw_style_box(sb, r)
 		if on:
-			draw_rect(Rect2(size.x - 3, 0, 3, size.y), UI.TEXT.darkened(0.1) if UI.light else Color.BLACK)
+			draw_rect(Rect2(size.x - 4, 0, 4, size.y), UI.accent)
 		var f = UI.fonts["xbold"]
 		var fs = 21 if on else 18
 		var tw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_set_transform(Vector2(r.position.x + r.size.x / 2 - fs * 0.36, size.y / 2 + tw / 2), -PI / 2)
-		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1d2a3a") if on else Color("1d2a3a", 0.62))
+		var vis_l = max(float(inset), r.position.x)
+		draw_set_transform(Vector2((vis_l + size.x) / 2 + fs * 0.36, size.y / 2 + tw / 2), -PI / 2)
+		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.TEXT if on else UI.MUTED)
 		draw_set_transform(Vector2.ZERO, 0)
-		if dot:
-			draw_circle(Vector2(r.position.x + r.size.x / 2, 14), 6, UI.BALL)
+		if count > 0:
+			var cx = (vis_l + size.x) / 2
+			draw_circle(Vector2(cx, 18), 12, UI.BALL)
+			var t = str(min(count, 9))
+			var tw2 = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			draw_string(f, Vector2(cx - tw2 / 2, 24), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
 func _build_dock():
 	# the index tabs down the right edge
 	_clear(dock)
 	dock_tabs = {}
-	var cut = left_inset()
+	var cut = int(notch_l * 0.6)        # Sudhi: a little text under the camera is fine, a dead band is not
 	dock.custom_minimum_size = Vector2(DOCK_W + cut, 0)
 	var bgr = ColorRect.new()
-	bgr.color = UI.RAIL
+	bgr.color = UI.BG if UI.light else UI.RAIL
 	bgr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bgr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_child(bgr)
@@ -687,7 +693,7 @@ func _build_dock():
 		tb.col = Color(UI.TAB_COLS[key])
 		tb.on = key == cur
 		tb.inset = cut
-		tb.dot = key == "club" and G.unread() > 0 and not tb.on
+		tb.count = G.unread() if key == "club" and not tb.on else 0
 		tb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UI.tap(tb, func(): _dock_tap(key), true)
 		v.add_child(tb)
@@ -715,6 +721,9 @@ func cont_state() -> Dictionary:
 	var f = G.next_user_fixture()
 	if f != null and f.day == s.day:
 		return {"label": "Match day", "sub": "v %s (%s)" % [s.clubs[f.a if f.h == s.user.club else f.h].short, "H" if f.h == s.user.club else "A"], "icon": "play"}
+	# auction over, season not yet begun: one press runs to the first match (it still stops for anything urgent)
+	if f != null and G.ul().auction_done and f.day - s.day > 3 and not G.club_fixtures(s.user.club).any(func(x): return x.played):
+		return {"label": "Sim to season start", "sub": "to the season, " + G.short_date(f.day), "icon": "fast-forward", "season": true}
 	var sub = ""
 	if f != null and f.day - s.day <= 30:
 		var d = f.day - s.day
@@ -807,7 +816,8 @@ func _go(mode: String, target := 0):
 	if s.auction != null and s.auction.lg == G.uc().lg:
 		root("auction")
 		return
-	if days > 1 and stack.size() > 0 and stack[0].sname != "home":
+	if (days > 1 or G.user_fixture_today() != null) and stack.size() > 0 and stack[0].sname != "home":
+		# a jump, or landing on match day, always shows Home (the match card, its date and venue) first
 		root("home")
 	elif stack.size() > 0:
 		stack[-1].refresh()
@@ -867,8 +877,8 @@ func _rows(key: String) -> Array:
 			if p.inj > 0: inj += 1
 			if p.years <= 1: ending += 1
 		var f = G.next_user_fixture()
-		a.append(_row("shirt", "Squad", "%d players · %s in the purse" % [c.players.size(), G.money(c.purse)], func(): root("squad", {"tab": 0})))
 		a.append(_row("layout-grid", "Playing XI", "Eleven, batting order, reserves", func(): root("squad", {"tab": 1})))
+		a.append(_row("shirt", "Squad", "%d / %d players · %s in the purse" % [c.players.size(), G.SQUAD_MAX, G.money(c.purse)], func(): root("squad", {"tab": 0})))
 		a.append(_row("stethoscope", "Medical", "%d injured" % inj if inj > 0 else "All fit", func(): root("squad", {"tab": 4})))
 		a.append(_row("file-text", "Contracts", ("Mega auction next: keep up to 4" if G.next_mega() else "%d ending this season" % ending), func(): root("retain")))
 		a.append(_row("layout-list", "Batting plan", "Approach by phase", func(): root("squad", {"tab": 2})))

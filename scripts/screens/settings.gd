@@ -218,8 +218,13 @@ func _look(row: Control):
 	var v = pn[1]
 	right_v = v
 	row.add_child(pn[0])
-	_head(v, "Skin")
+	_head(v, "Theme")
 	var cur = UI.skin().id
+	v.add_child(UI.seg(["Dark", "Light"], 0 if not UI.skin().get("light", false) else 1, func(i):
+		_put("skin", "night" if i == 0 else "scorebook")
+		UI.main.reskin(), 20, 7))
+	v.add_child(UI.sp(0, 2))
+	_head(v, "More looks")
 	for k in UI.SKINS:
 		var on = k.id == cur
 		var r = UI.panel(Color(UI.accent, 0.16) if on else Color(1, 1, 1, 0.035), 10, 10, 5, Color(UI.accent, 0.55) if on else Color(0, 0, 0, 0))

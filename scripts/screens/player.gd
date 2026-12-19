@@ -36,7 +36,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var s = G.s
 	var rc = MN.role_col(p)
 	var card = UI.panel(Color(rc.darkened(0.55), 0.42), 22, 26, 14)
-	card.custom_minimum_size = Vector2(480, 0)
+	card.custom_minimum_size = Vector2(420, 0)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(8)
 	card.add_child(UI.scroll(v))
@@ -152,15 +152,20 @@ func _attributes(h: HBoxContainer, p: Dictionary):
 		var v = UI.vb(4)
 		col.add_child(UI.scroll(v))
 		h.add_child(col)
-		v.add_child(MN.tag(grp[0], UI.GOLD, 18))
+		var gt = MN.tag(grp[0], UI.GOLD, 18)
+		gt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.fit(gt, 0.6)
+		v.add_child(gt)
 		var tot = 0.0
 		for k in grp[1]:
 			tot += p.r[k]
 		var avg = tot / grp[1].size()
 		var ar = UI.hb(10)
 		ar.add_child(MN.big(("%d" if known else "~%d") % int(round(avg)), 50, W.band(avg)))
-		var al = UI.lbl("GROUP AVERAGE", 13, UI.DIM, "xbold")
+		var al = UI.lbl("AVERAGE", 13, UI.DIM, "xbold")
 		al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		al.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.fit(al, 0.6)
 		ar.add_child(al)
 		v.add_child(ar)
 		for k in grp[1]:
@@ -170,7 +175,7 @@ func _attributes(h: HBoxContainer, p: Dictionary):
 			var rr = CW.r_range(p, k)
 			row.add_child(MN.big(CW.r_text(p, k), 22, W.band((rr.x + rr.y) * 0.5)))
 			v.add_child(row)
-			v.add_child(MN.segbar(p, k, 120, 12, 20))
+			v.add_child(MN.segbar(p, k, 90, 12, 20))
 			v.add_child(UI.sp(0, 4))
 
 
