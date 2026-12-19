@@ -83,14 +83,8 @@ func _ready():
 		"disp": load("res://assets/fonts/BarlowCondensed-Bold.ttf"),
 		"xbold": load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf"),
 	}
-	# Indian, Pakistani, Bangladeshi and Sri Lankan scripts: Noto fonts behind every Barlow face
-	var fb = []
-	for n in ["NotoSansDevanagari", "NotoSansBengali", "NotoSansTamil", "NotoSansSinhala", "NotoNaskhArabic"]:
-		var nf = load("res://assets/fonts/noto/%s.ttf" % n)
-		if nf != null:
-			fb.append(nf)
-	for k in fonts:
-		fonts[k].fallbacks = fb
+	# Indian, Pakistani, Bangladeshi and Sri Lankan scripts: the Noto font of the chosen language goes behind every
+	# Barlow face (set_lang). Only that one: the tall scripts raise the line height of every label they sit behind.
 	base_fonts = fonts.duplicate()
 	var f = FileAccess.open("res://data/icons.json", FileAccess.READ)
 	if f != null:
@@ -477,8 +471,18 @@ func rtl() -> bool:
 	return lang == "ur"
 
 
+const SCRIPT_FONT = {"hi": "NotoSansDevanagari", "bn": "NotoSansBengali", "ta": "NotoSansTamil", "si": "NotoSansSinhala", "ur": "NotoNaskhArabic"}
+
+
+func script_font(code: String) -> Font:
+	return load("res://assets/fonts/noto/%s.ttf" % SCRIPT_FONT[code]) if SCRIPT_FONT.has(code) else null
+
+
 func set_lang(code: String):
 	lang = code
+	var sf = script_font(code)
+	for k in fonts:
+		fonts[k].fallbacks = [sf] if sf != null else []
 	tr_exact = {}
 	tr_tpl = {}
 	tr_pct = 100

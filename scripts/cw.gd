@@ -155,7 +155,7 @@ static func ledger_row(p: Dictionary, cb := Callable(), right: Array = [], hi :=
 	elif int(p.get("tired", 0)) > 0:
 		sub = "Tired  ·  " + sub
 		sc = UI.AMBER
-	nv.add_child(UI.lbl_fill(sub, 15, sc))
+	nv.add_child(UI.fit(UI.lbl_fill(sub, 15, sc), 0.7))
 	h.add_child(nv)
 	var rl = UI.lbl(W.role_label(p), 19, MN.role_ink(p), "xbold")
 	h.add_child(cell(rl, COL_ROLE, HORIZONTAL_ALIGNMENT_LEFT))

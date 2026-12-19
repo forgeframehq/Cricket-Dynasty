@@ -78,12 +78,12 @@ func _facilities():
 			t.texture = load("res://assets/fac/%s_%d.png" % [key, l])
 			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			t.custom_minimum_size = Vector2(96, 96)
+			t.custom_minimum_size = Vector2(72, 72)
 			t.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			ph.add_child(t)
 		elif key == "stadium" and G.stadium_art(c) != null:
-			var t2 = _art(G.stadium_art(c), 96)
-			t2.custom_minimum_size = Vector2(96, 96)
+			var t2 = _art(G.stadium_art(c), 72)
+			t2.custom_minimum_size = Vector2(72, 72)
 			t2.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			ph.add_child(t2)
 		var pv = UI.vb(3)
@@ -92,28 +92,28 @@ func _facilities():
 		if not key in FAC_ART and key != "stadium":
 			top.add_child(UI.gicon(G.FAC_ICON[key], 26, UI.accent))
 		top.add_child(UI.lbl_fill(G.FAC_NAME[key], 19, UI.TEXT, "semi"))
-		top.add_child(UI.lbl("Level %d of 5" % l, 15, UI.accent, "xbold"))
+		top.add_child(UI.lbl("Lv %d/5" % l, 15, UI.accent, "xbold"))
 		pv.add_child(top)
 		pv.add_child(UI.wrap("Now: " + G.fac_effect(key, l), 14, UI.MUTED))
 		if l < 5:
 			var nxt = G.fac_effect(key, l + 1)
 			if key == "stadium":
 				var gain = G.gate_estimate(c, G.CAPACITY[l]) - G.gate_estimate(c, G.CAPACITY[l - 1])
-				nxt = "%s seats (+%s), about +%s a home game." % [G._thousands(G.CAPACITY[l]), G._thousands(G.CAPACITY[l] - G.CAPACITY[l - 1]), G.money(gain)]
+				nxt = "%s seats, +%s a home game." % [G._thousands(G.CAPACITY[l]), G.money(gain)]
 			pv.add_child(UI.wrap("Level %d: %s" % [l + 1, nxt], 14, UI.TEXT))
-			pv.add_child(UI.lbl("Upkeep %s a season, %s after" % [G.money(G.upkeep(l)), G.money(G.upkeep(l + 1))], 13, UI.DIM))
+			pv.add_child(UI.wrap("Upkeep %s a season, then %s" % [G.money(G.upkeep(l)), G.money(G.upkeep(l + 1))], 13, UI.DIM))
 		if c.upgrade != null and c.upgrade.key == key:
 			pv.add_child(UI.lbl("Building… %d days left" % max(0, c.upgrade.done - G.s.day), 15, UI.AMBER))
 		elif l < 5:
 			var kk = key
-			pv.add_child(UI.btn("Upgrade %s · %d days" % [G.money(G.upgrade_cost(c, key)), G.upgrade_days(c, key)], func(): UI.confirm("Upgrade the %s?" % G.FAC_NAME[kk].to_lower(), "It costs %s from the bank and takes %d days. Level %d: %s" % [G.money(G.upgrade_cost(c, kk)), G.upgrade_days(c, kk), l + 1, G.fac_effect(kk, l + 1)], "Build it", func():
+			pv.add_child(UI.btn("%s · %d days" % [G.money(G.upgrade_cost(c, key)), G.upgrade_days(c, key)], func(): UI.confirm("Upgrade the %s?" % G.FAC_NAME[kk].to_lower(), "It costs %s from the bank and takes %d days. Level %d: %s" % [G.money(G.upgrade_cost(c, kk)), G.upgrade_days(c, kk), l + 1, G.fac_effect(kk, l + 1)], "Build it", func():
 				var err = G.start_upgrade(kk)
 				if err != "":
 					UI.toast(err, UI.RED)
 				else:
 					UI.sfx("build", -8.0)
 					UI.toast("Work has started", UI.GREEN)
-				refresh()), "secondary", "", 42))
+				refresh()), "secondary", "hammer", 42))
 		else:
 			pv.add_child(UI.lbl("Top level", 15, UI.GOLD))
 		ph.add_child(pv)

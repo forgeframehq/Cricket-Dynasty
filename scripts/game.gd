@@ -1594,11 +1594,21 @@ func fac_effect(key: String, l: int) -> String:
 	# exactly what a facility does at level l, in plain words and numbers (Sudhi: no dots, say what changes)
 	match key:
 		"stadium": return "%s seats." % _thousands(CAPACITY[l - 1])
-		"training": return "Players improve %d%% faster than with a basic training centre." % int(round(((0.11 + 0.02 * l) / 0.13 - 1.0) * 100))
-		"academy": return "%d graduate%s a year, starting around %d overall, potential up to about %d." % [1 + (1 if l >= 3 else 0), "" if l < 3 else "s", 44 + l * 3, min(92, 44 + l * 3 + 16 + l * 3)]
-		"medical": return "Injury risk %d%% lower than a basic medical centre; players recover %s fitness a day faster." % [int(round((1.0 - (1.15 - 0.06 * l) / 1.09) * 100)), "+%.1f" % ((l - 1) * 0.8)]
-		"analytics": return "A tactical edge of +%.2f in every match, and rating ranges narrow %d%% faster." % [(l - 1) * 0.15, (l - 1) * 6]
-		_: return "Sponsor offers %d%% bigger than with a basic commercial office." % int(round(((0.8 + 0.15 * l) / 0.95 - 1.0) * 100))
+		"training":
+			var tp = int(round(((0.11 + 0.02 * l) / 0.13 - 1.0) * 100))
+			return "Basic: young players grow at the normal rate." if tp <= 0 else "Players improve %d%% faster." % tp
+		"academy": return "%d graduate%s a year, around %d overall, up to about %d." % [1 + (1 if l >= 3 else 0), "" if l < 3 else "s", 44 + l * 3, min(92, 44 + l * 3 + 16 + l * 3)]
+		"medical":
+			if l <= 1:
+				return "Basic: normal injury risk and recovery."
+			return "%d%% fewer injuries; +%.1f fitness a day." % [int(round((1.0 - (1.15 - 0.06 * l) / 1.09) * 100)), (l - 1) * 0.8]
+		"analytics":
+			if l <= 1:
+				return "Basic: no match edge yet."
+			return "+%.2f match edge; ratings clear %d%% faster." % [(l - 1) * 0.15, (l - 1) * 6]
+		_:
+			var cp = int(round(((0.8 + 0.15 * l) / 0.95 - 1.0) * 100))
+			return "Basic: standard sponsor offers." if cp <= 0 else "Sponsor offers %d%% bigger." % cp
 
 
 func upkeep(l: int) -> int:

@@ -25,7 +25,8 @@ static func lang_sheet(done := Callable()):
 			h.add_child(UI.icon("globe", 24, UI.accent))
 			var nl = Label.new()
 			nl.text = l[1]
-			nl.add_theme_font_override("font", UI.fonts["semi"])
+			var sf = UI.script_font(l[0])
+			nl.add_theme_font_override("font", sf if sf != null else UI.fonts["semi"])
 			nl.add_theme_font_size_override("font_size", 26)
 			nl.add_theme_color_override("font_color", UI.TEXT)
 			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
