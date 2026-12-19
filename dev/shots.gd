@@ -54,6 +54,8 @@ func _view_box(n: Control, vp: Rect2) -> Array:
 		if p is ScrollContainer:
 			if p.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
 				return [null, "scroll"]
+			if p.size.x < 2:
+				return [null, "scroll"]      # a page not laid out yet (mid-swipe): nothing on it shows
 			return [p.get_global_rect(), "its scroll box"]
 		if p.clip_contents:
 			return [p.get_global_rect(), "its panel"]

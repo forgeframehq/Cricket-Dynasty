@@ -78,8 +78,10 @@ func _hero_panel(ground: Dictionary = {}) -> Array:
 
 func _head(v: VBoxContainer, tag: String, btn: Control = null):
 	var hh = UI.hb(10)
-	hh.add_child(MN.tag(tag, UI.GOLD, 18))
-	hh.add_child(UI.sp())
+	var tg = MN.tag(tag, UI.GOLD, 18)
+	tg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.fit(tg, 0.75, tag.split("  ·  ")[0].to_upper())
+	hh.add_child(tg)
 	if btn != null:
 		hh.add_child(btn)
 	v.add_child(hh)
@@ -295,8 +297,11 @@ func _tile(label: String, value: String, col: Color, sub: String, cb := Callable
 	var p = UI.panel(MN.PANEL, 14, 20, 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(-2)
-	v.add_child(UI.lbl(label.to_upper(), 15, UI.MUTED, "xbold"))
-	v.add_child(MN.big(value, 42, col))
+	v.add_child(UI.fit(UI.lbl(label.to_upper(), 15, UI.MUTED, "xbold"), 0.8))
+	# the big number shrinks rather than widen the row (big text on a small phone)
+	var bl = MN.big(value, 42, col)
+	bl.custom_minimum_size = Vector2(60, 0)
+	v.add_child(UI.fit(bl, 0.6))
 	v.add_child(UI.wrap(sub, 14, UI.MUTED))      # two lines rather than cut off
 	p.add_child(v)
 	if cb.is_valid():

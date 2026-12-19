@@ -14,7 +14,7 @@ func build():
 	var ow = str(c.get("owner", "win"))
 	# ---- the confidence gauge
 	var gp = UI.panel(MN.PANEL, 18, 26, 16)
-	gp.custom_minimum_size = Vector2(380, 0)
+	gp.custom_minimum_size = Vector2(380 if UI.ts() < 1.2 else 340, 0)
 	gp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var gv = UI.vb(8)
 	gp.add_child(UI.scroll(gv))
@@ -73,7 +73,7 @@ func build():
 		v.add_child(gpn)
 	# ---- you
 	var rp = UI.panel(MN.PANEL, 18, 26, 16)
-	rp.custom_minimum_size = Vector2(330, 0)
+	rp.custom_minimum_size = Vector2(330 if UI.ts() < 1.2 else 300, 0)
 	rp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var r = UI.vb(10)
 	rp.add_child(UI.scroll(r))

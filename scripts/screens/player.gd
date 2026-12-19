@@ -65,7 +65,7 @@ func _card(h: HBoxContainer, p: Dictionary):
 	var nb = UI.panel(Color(0, 0, 0, 0.5), 12, 16, 6)
 	var nh = UI.hb(14)
 	nh.add_child(UI.flag(p.nat, 52))
-	nh.add_child(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 36, UI.TEXT, "xbold"))
+	nh.add_child(UI.fit(UI.lbl_fill(("%s %s" % [p.fn, p.ln]).to_upper(), 36, UI.TEXT, "xbold"), 0.6, ("%s. %s" % [p.fn.left(1), p.ln]).to_upper()))
 	nb.add_child(nh)
 	v.add_child(nb)
 	var info = "%s  ·  Age %d" % [p.nat, G.age(p)]

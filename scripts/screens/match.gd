@@ -450,8 +450,9 @@ func _scorecard_page(v: VBoxContainer):
 			how = _how(hb)
 			how_s = _how(hb, true)
 		var live_b = pid == inn.striker or pid == inn.non
-		var hl = UI.lbl(how, 14, UI.GOLD if live_b and not cd.out else UI.DIM)
-		UI.fit(hl, 0.7, how_s)
+		# long dismissals use surnames only and may take two lines rather than be cut
+		var hl = UI.lbl(how_s if how_s != "" and how.length() > 18 else how, 14, UI.GOLD if live_b and not cd.out else UI.DIM)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var sr = "%.1f" % (cd.r * 100.0 / cd.b) if cd.b > 0 else "-"
 		_cells(bg, [_nm(pid) + (" *" if live_b and not cd.out else ""), hl, cd.r, cd.b, cd["4"], cd["6"], sr], bw, {0: UI.TEXT, 2: UI.GOLD if cd.r >= 50 else UI.TEXT}, 16)
 	var yet = []

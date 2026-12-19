@@ -162,7 +162,7 @@ func _squeeze_tabs(tabs: Control, mv: Control, sb: Control):
 		return
 	var h = mv.get_parent()
 	var too_wide = func():
-		var right_edge = get_viewport_rect().size.x * 0.97 - 16
+		var right_edge = get_viewport_rect().size.x * 0.97 - 40
 		return h.global_position.x + h.get_combined_minimum_size().x > right_edge
 	if too_wide.call():
 		for l in tabs.find_children("*", "Label", true, false):
