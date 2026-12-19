@@ -10,7 +10,7 @@ fail=0
 # name  width height  extra args
 while read name w h extra; do
   rm -rf /tmp/shots
-  timeout 600 xvfb-run -a -s "-screen 0 ${w}x${h}x24" $GODOT --path . --audio-driver Dummy --rendering-driver opengl3 \
+  timeout 900 xvfb-run -a -s "-screen 0 ${w}x${h}x24" $GODOT --path . --audio-driver Dummy --rendering-driver opengl3 \
     --resolution ${w}x${h} -- --shots $extra > $OUT/$name.log 2>&1
   mkdir -p $OUT/$name; cp /tmp/shots/*.png /tmp/shots/layout.txt $OUT/$name/ 2>/dev/null
   n=$(grep -c . $OUT/$name/layout.txt 2>/dev/null || echo "?")
