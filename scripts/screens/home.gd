@@ -1,4 +1,6 @@
 extends "res://scripts/screens/screen.gd"
+const FT = preload("res://scripts/fitness.gd")
+const ST = preload("res://scripts/staff.gd")
 # Home: the next match, the points table, the owner, the latest messages and who is in form.
 
 const CW = preload("res://scripts/cw.gd")
@@ -345,6 +347,27 @@ func _club_card() -> Control:
 		r.add_child(nl)
 		r.add_child(UI.lbl("Home" if x.h == c.id else "Away", 14, UI.MUTED, "xbold"))
 		v.add_child(r)
+	# one nudge when something needs the coach: tired players in the XI, then an empty staff job
+	var tired = c.get("xi", []).filter(func(pid): return FT.fresh(s.players[pid]) < FT.TIRED and s.players[pid].inj <= 0)
+	var empty = ST.ROLES.filter(func(rk): return c.get("staff", {}).get(rk, -1) == -1 or c.staff.get(rk) == null)
+	var nudge = ""
+	var go = ""
+	if not tired.is_empty():
+		var names = tired.slice(0, 2).map(func(pid): return G.pname(s.players[pid]))
+		nudge = "Tired in your XI: %s" % ", ".join(names) + (" +%d" % (tired.size() - 2) if tired.size() > 2 else "")
+		go = "squad"
+	elif not empty.is_empty():
+		nudge = "No %s: hire one" % ST.ROLE_NAMES[empty[0]].to_lower()
+		go = "staff"
+	if nudge != "":
+		var np = UI.panel(Color(UI.AMBER, 0.16), 8, 10, 3)
+		var nh = UI.hb(6)
+		nh.add_child(UI.icon("bed" if go == "squad" else "user-plus", 16, UI.AMBER))
+		nh.add_child(UI.lbl_fill(nudge, 15, UI.AMBER, "semi"))
+		np.add_child(nh)
+		var gg = go
+		UI.tap(np, func(): UI.main.root(gg, {"tab": 1} if gg == "squad" else {}), true)
+		v.add_child(np)
 	v.add_child(UI.divider())
 	var g = GridContainer.new()
 	g.columns = 2

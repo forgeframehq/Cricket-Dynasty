@@ -464,6 +464,11 @@ func _innings_done():
 
 # ---------------------------------------------------------------- one delivery
 
+func _tired(p: Dictionary) -> float:
+	# rating points lost to tiredness (fitness.gd keeps "fresh", 0-100)
+	return max(0.0, 62.0 - float(p.get("fresh", 100.0))) * 0.14
+
+
 func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> Array:
 	var ov = inn.balls / 6
 	var ph = phase(ov)
@@ -485,6 +490,8 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 	if (int(tbwl.get("style", -1)) == 1 and spin) or (int(tbwl.get("style", -1)) == 2 and not spin and bwl.style != ""):
 		B += 1.0
 	var fatigue = 0.0
+	S -= _tired(bat)
+	B -= _tired(bwl)
 	var d = (S - B) / 20.0
 	var x = float(intent) - 2.0
 	var tb = teams[inn.bat]

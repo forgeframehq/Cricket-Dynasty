@@ -522,6 +522,13 @@ const LG_INFO = {
 	"SCS": ["Mid-December to late January", "Summer nights in Australia's cities through Christmas and New Year."],
 	"NLT": ["Late July to the end of August", "Eight sides across England and Wales in the height of summer."],
 	"ICT": ["Mid-August to late September", "Island to island across the Caribbean, from Trinidad to Jamaica."],
+	"ITL": ["Late March to early May", "Eight franchises across Pakistan, from Lahore and Karachi to Peshawar and Quetta."],
+	"DLT": ["December to early January", "Six franchises in Dubai, Abu Dhabi and Sharjah, with the most overseas players."],
+	"RCT": ["Late December to late January", "Six franchises from Cape Town to Durban in the South African summer."],
+	"PTL": ["Late December to late January", "Five franchises across Bangladesh, from Dhaka to Sylhet."],
+	"LBT": ["Mid-June to mid-July", "Six franchises coast to coast across the United States."],
+	"SER": ["Mid-July to early August", "Five franchises across Sri Lanka, from Jaffna to Galle."],
+	"SAS": ["Mid-December to the end of January", "Six provincial sides across New Zealand through the summer."],
 }
 
 

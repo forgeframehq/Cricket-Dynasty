@@ -226,6 +226,16 @@ func run(m):
 		mt._set_page(pg)
 		await snap("match_page%d" % pg)
 	mt._set_page(0)
+	for dv in [[{"kind": "lbw", "given": false, "truth": true, "side": 0, "reviewed": true, "overturned": true}, "drs_out"],
+			[{"kind": "lbw", "given": true, "truth": false, "side": 0, "reviewed": true, "overturned": true}, "drs_notout"],
+			[{"kind": "caught behind", "given": true, "truth": true, "side": 0, "reviewed": true}, "drs_edge"]]:
+		var dw = load("res://scripts/widgets/drs.gd").new()
+		dw.setup(dv[0], 77)
+		main.add_child(dw)
+		dw.t = 6.0
+		dw.set_process(false)
+		await snap(dv[1])
+		dw.queue_free()
 	mt._go("inns")
 	while mt.running:
 		await main.get_tree().create_timer(0.3).timeout

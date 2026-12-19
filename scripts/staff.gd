@@ -192,7 +192,7 @@ static func scout_week():
 	if reg == "" or st <= 0.0:
 		return
 	var nats = REGIONS.get(reg, [])
-	var step = (0.03 + st * 0.02) * (1.0 + (G.coach("scout") - 5) * 0.08 + (0.2 if G.style() == 5 else 0.0))
+	var step = (0.03 + st * 0.02) * (1.0 + (G.coach("scout") - 5) * 0.08 + (0.2 if G.style() == 5 else 0.0) + (G.uc().fac.analytics - 1) * 0.06)
 	var cap = 0.7 + st * 0.06
 	for p in s.players.values():
 		if p.get("retired", false) or not p.nat in nats:

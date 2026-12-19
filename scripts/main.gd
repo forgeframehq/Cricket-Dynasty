@@ -45,7 +45,7 @@ const DOCK_ROWS = {
 	"squad": ["Squad", "Playing XI", "Batting plan", "Bowling plan", "Medical", "Contracts"],
 	"auction": ["Auction", "Auction Pool", "Player Search", "Scouting"],
 	"season": ["Fixtures", "Points Table", "Leaders", "*leagues"],
-	"club": ["Inbox", "Staff", "Finances", "Ground", "Academy"],
+	"club": ["Inbox", "Staff", "Finances", "Ground", "Academy", "Sponsors", "Tickets"],
 	"you": ["Owner", "Trophy Cabinet", "Jobs", "Save Game", "Settings", "Exit to Menu"],
 }
 const DOCK_OF = {"home": "home", "squad": "squad", "retain": "squad", "auction": "auction", "search": "auction", "player": "auction",
@@ -896,6 +896,9 @@ func _rows(key: String) -> Array:
 		a.append(_row("building", "Ground", "%s seats · facilities" % G._thousands(G.capacity(c)), func(): root("club")))
 		var grads = s.pool.filter(func(pid): return s.players[pid].get("academy", -1) == c.id).size()
 		a.append(_row("graduation-cap", "Academy", "%d graduate%s in the auction pool" % [grads, "" if grads == 1 else "s"], func(): root("club", {"tab": 1})))
+		var nsp = c.get("sponsors", {}).size()
+		a.append(_row("handshake", "Sponsors", "%d of 4 deals signed" % nsp, func(): root("club", {"tab": 2})))
+		a.append(_row("tags", "Tickets", "%s prices" % G.TICKET_NAMES[int(c.get("ticket", 2))], func(): root("club", {"tab": 3})))
 	elif key == "manager":
 		a.append(_row("user", "Owner", "%d%% confidence · %s" % [int(s.user.conf), s.user.goal.get("text", "No goal yet")], func(): root("owner")))
 		a.append(_row("trophy", "Trophy Cabinet", "%d won" % s.user.trophies.size(), func(): root("history")))

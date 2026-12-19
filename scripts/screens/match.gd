@@ -1,4 +1,5 @@
 extends "res://scripts/screens/screen.gd"
+const DRS = preload("res://scripts/widgets/drs.gd")
 # A match: the toss, then over by over. At each over break the user sets the plan (bowler, field and plan when
 # bowling; each batter's intent, running and the next batter when batting), then plays the next over ball by ball,
 # or sims ahead. Play stops on its own for wickets (when batting), reviews, phase changes and the innings break.
@@ -896,7 +897,7 @@ func _header():
 	if m.cur >= 1:
 		var first = m.inns[0]
 		var fc = G.s.clubs[m.teams[first.bat].cid]
-		h.add_child(MN.cond_chip("%s %s" % [fc.short, m.score_text(0).split(" ")[0]], UI.TEXT))
+		h.add_child(MN.cond_chip("Target %d" % (int(m.inns[0].runs) + 1), UI.TEXT))
 	body.add_child(UI.margin(h, 16, 8, 16, 2))
 
 
@@ -921,6 +922,8 @@ func _update_live(ev):
 	l_sub.text = sub
 	for c in l_over.get_children():
 		c.queue_free()
+	if not inn.over_balls.is_empty():
+		l_over.add_child(UI.lbl("This over", 15, UI.MUTED, "xbold"))
 	for b in inn.over_balls:
 		var col = UI.MUTED
 		var txt = str(b)
@@ -1333,11 +1336,23 @@ func _review_panel(r: VBoxContainer):
 	r.add_child(row)
 
 
+func _show_drs(ev: Dictionary):
+	# the broadcast ball-tracking for a review; play waits until it is closed
+	var w = DRS.new()
+	w.setup(ev.appeal, int(ev.get("inn", 0)) * 1000 + int(m.inns[m.cur].balls) + int(ev.get("bat", 0)) * 7)
+	UI.main.add_child(w)
+	UI.sfx("message", -10.0)
+	await w.finished
+
+
 func _answer_review(yes: bool):
 	var ev = m.pending.ev
 	m.resolve_review(yes)
 	var ap = ev.appeal
 	if yes:
+		await _show_drs(ev)
+		if not is_inside_tree():
+			return
 		UI.toast("Overturned!" if ap.get("overturned", false) else "Decision stands. Review lost.", UI.GREEN if ap.get("overturned", false) else UI.RED)
 	stop_note = ""
 	if m.done:
@@ -1381,7 +1396,12 @@ func _run():
 				UI.sfx("message", -8.0)
 				refresh()
 				return
+			var pev = m.pending.ev
 			m.resolve_review(m._ai_review(m.pending))
+			if pev.get("appeal", {}).get("reviewed", false) and mode != "inns":
+				await _show_drs(pev)
+				if not is_inside_tree():
+					return
 			continue
 		var inn = m.inns[m.cur]
 		if m.cur != start_cur:
@@ -1409,6 +1429,10 @@ func _run():
 		if ev.is_empty():
 			continue
 		_update_live(ev)
+		if ev.get("appeal", {}).get("reviewed", false) and mode != "inns":
+			await _show_drs(ev)
+			if not is_inside_tree() or not running:
+				return
 		var fast = mode != "over"
 		if ev.get("wkt") != null:
 			UI.sfx("groan" if _batting() else "cheer", -12.0)

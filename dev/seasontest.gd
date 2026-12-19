@@ -108,6 +108,13 @@ func _report_season():
 			line.append("%s %d (%+.2f)" % [s.clubs[cid].short, t.pts, SN.nrr(t)])
 		var ch = lg.champions[-1] if not lg.champions.is_empty() else null
 		print("%s: %s | champion %s" % [lg.short, ", ".join(line), s.clubs[ch[1]].name if ch else "-"])
+	for wp in s.get("wcc_past", []):
+		print("  WCC %d: %s bt %s (host %s)" % [wp[0], s.clubs[wp[1]].name, s.clubs[wp[2]].name, wp[3]])
+	if s.get("wcc") != null:
+		var ws = []
+		for gi in 4:
+			ws.append(",".join(s.wcc.groups[gi].map(func(c): return s.clubs[c].short)))
+		print("  WCC groups: ", " | ".join(ws), "  shift ", s.get("wcc_shift", {}))
 	var aw = s.awards
 	for a in aw:
 		print("  %s: top bat %s %d runs, top bowl %s %d wkts, MVP %s" % [s.leagues[a.lg].short, G.pname(s.players[a.bat]), a.runs, G.pname(s.players[a.bowl]), a.wkts, G.pname(s.players[a.mvp])])

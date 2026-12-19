@@ -32,8 +32,8 @@ const NATS = {
 	"Nepal": [1, ["Sandeep", "Kushal", "Rohit", "Aasif", "Dipendra", "Sompal"], ["Thapa", "Gurung", "Rai", "Shrestha", "Magar", "Tamang"]],
 	"Netherlands": [1, ["Bas", "Teun", "Max", "Sybrand", "Logan", "Fred"], ["de Groot", "van der Berg", "Visser", "Bakker", "Jansen", "Mulder"]],
 	"Scotland": [1, ["Calum", "Ewan", "Hamish", "Fraser", "Gregor", "Struan"], ["McLeod", "Cameron", "Fraser", "Mackintosh", "Sinclair", "Munro"]],
-	"USA": [1, ["Aaron", "Corey", "Nitish", "Saurabh", "Monank", "Steven"], ["Jahangir", "Patel", "Anderson", "Kenjige", "Gous", "Taylor"]],
-	"UAE": [1, ["Muhammad", "Aayan", "Vriitya", "Basil", "Junaid", "Alishan"], ["Waseem", "Hameed", "Aravind", "Siddique", "Sharafu", "Zahoor"]],
+	"USA": [1, ["Aaron", "Corey", "Nitish", "Saurabh", "Monank", "Steven", "Milind", "Harmeet", "Jaskaran", "Shayan", "Ali", "Rusty", "Andries", "Nosthush", "Smit", "Juanoy", "Elijah", "Marcus"], ["Jahangir", "Patel", "Anderson", "Kenjige", "Gous", "Taylor", "Kumar", "Singh", "Malhi", "Jaffar", "Theron", "Pradeep", "Mohammed", "Brooks", "Ramsay", "Dalal", "Carter", "Lewis"]],
+	"UAE": [1, ["Muhammad", "Aayan", "Vriitya", "Basil", "Junaid", "Alishan", "Rohan", "Asif", "Dhruv", "Karthik", "Zuhaib", "Haider", "Rahul", "Simranjeet", "Ethan", "Hazrat"], ["Waseem", "Hameed", "Aravind", "Siddique", "Sharafu", "Zahoor", "Mustafa", "Khan", "Parashar", "Meiyappan", "Zubair", "Ali", "Chopra", "Kanwar", "D'Souza", "Bilal"]],
 }
 
 # full names of well-known real cricketers that a generated player must never carry
@@ -66,6 +66,20 @@ const LEAGUES = [
 		"cities": ["Manchester", "London", "Birmingham", "Leeds", "Bristol", "Nottingham", "Southampton", "Cardiff", "Newcastle", "Liverpool"]},
 	{"name": "Island Carnival T20", "short": "ICT", "country": "West Indies", "tier": 1, "purse": 3500000, "overseas_xi": 4, "overseas_squad": 6,
 		"cities": ["Kingston", "Bridgetown", "Port of Spain", "Georgetown", "St John's", "Castries", "Basseterre", "Roseau", "Montego Bay", "San Fernando"]},
+	{"name": "Indus T20 League", "short": "ITL", "country": "Pakistan", "tier": 2, "purse": 4500000, "overseas_xi": 4, "overseas_squad": 8,
+		"cities": ["Lahore", "Karachi", "Islamabad", "Peshawar", "Multan", "Quetta", "Hyderabad", "Sialkot"]},
+	{"name": "Desert Lights T20", "short": "DLT", "country": "UAE", "tier": 2, "purse": 3000000, "overseas_xi": 7, "overseas_squad": 15,
+		"cities": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Al Ain", "Ras Al Khaimah"]},
+	{"name": "Rainbow Coast T20", "short": "RCT", "country": "South Africa", "tier": 2, "purse": 3500000, "overseas_xi": 4, "overseas_squad": 7,
+		"cities": ["Cape Town", "Johannesburg", "Durban", "Pretoria", "Paarl", "Gqeberha"]},
+	{"name": "Padma T20 League", "short": "PTL", "country": "Bangladesh", "tier": 1, "purse": 2000000, "overseas_xi": 4, "overseas_squad": 8,
+		"cities": ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Rangpur", "Khulna"]},
+	{"name": "Liberty T20", "short": "LBT", "country": "USA", "tier": 2, "purse": 4000000, "overseas_xi": 6, "overseas_squad": 9,
+		"cities": ["New York", "Los Angeles", "Dallas", "San Francisco", "Seattle", "Washington"]},
+	{"name": "Serendib T20 League", "short": "SER", "country": "Sri Lanka", "tier": 1, "purse": 1500000, "overseas_xi": 4, "overseas_squad": 6,
+		"cities": ["Colombo", "Kandy", "Galle", "Jaffna", "Dambulla", "Hambantota"]},
+	{"name": "Southern Alps Slam", "short": "SAS", "country": "New Zealand", "tier": 1, "purse": 1200000, "overseas_xi": 2, "overseas_squad": 2,
+		"cities": ["Auckland", "Christchurch", "Napier", "Hamilton", "Dunedin", "Wellington"]},
 ]
 
 const COLOURS = ["e63946", "1d4ed8", "f59e0b", "10b981", "7c3aed", "ec4899", "0ea5e9", "f97316", "84cc16", "14b8a6", "eab308", "6366f1",
@@ -85,6 +99,14 @@ const STADIUMS = {
 	"GLI": "Saurashtra Ground", "VBR": "Southbank Oval", "QBU": "Gabba Hill Ground", "WWA": "WACA Road Ground",
 	"OVI": "Vauxhall Ground", "NSC": "Kirkstall Lane", "MOR": "Irwell Park", "JTW": "Sabina Gardens", "RST": "Queen's Savannah",
 	"AHB": "Stanford Park", "SLZ": "Pigeon Island Ground",
+	"LHQ": "Gaddafi Road Stadium", "PSZ": "Arbab Niaz Ground", "ISU": "Margalla Cricket Ground", "HYK": "Niaz Park", "KRK": "Clifton National Stadium",
+	"MLS": "Multan Fort Stadium", "QTG": "Bugti Hills Ground", "SKB": "Jinnah Park Sialkot",
+	"DSV": "Desert Dunes Stadium", "EMT": "Corniche Oval", "DXC": "Dubai Sports City Ground", "GGT": "Sharjah Old Ground", "ADC": "Zayed Gardens", "SHR": "Sharjah Central Ground",
+	"ECS": "St George's Bay Park", "CTT": "Newlands Road Ground", "PRL": "Boland Vineyards Park", "JOB": "Wanderers Hill", "PTA": "Centurion Fields", "DUR": "Kingsmead Bay",
+	"RJW": "Padma Riverside Stadium", "CTG": "Port City Stadium", "RGR": "Rangpur Divisional Ground", "DHK": "Mirpur National Stadium", "SYT": "Tea Hills Stadium",
+	"WAS": "Potomac Park", "NYT": "Long Island Grounds", "TXL": "Grand Prairie Park", "SFG": "Bay Fields Oval", "LAC": "Pacific Coast Park", "SEA": "Puget Sound Oval",
+	"JFL": "Northern Peninsula Ground", "GLG": "Fort Ramparts Ground", "KDY": "Hill Capital Stadium", "CBK": "Premadasa Road Stadium", "DMB": "Rock Fortress Stadium",
+	"NBV": "Seddon Park Road", "CNK": "Hagley Gardens", "AKA": "Eden Terrace", "WLF": "Basin Harbour Ground", "CTS": "McLean Fields", "OTV": "University Oval Road",
 }
 
 
@@ -174,6 +196,62 @@ const FRANCHISES = {
 		{"key": "BSS", "city": "Basseterre", "place": "St Kitts & Nevis", "nick": "Defenders", "c1": "b91c1c", "c2": "0f172a", "str": 74, "pre": 70, "founded": 2015},
 		{"key": "RSR", "city": "Roseau", "place": "Dominica", "nick": "Rangers", "c1": "0d9488", "c2": "fbbf24", "str": 64, "pre": 55, "founded": 2027},
 	],
+	"ITL": [
+		{"key": "LHQ", "city": "Lahore", "nick": "Dervishes", "c1": "16a34a", "c2": "dc2626", "str": 88, "pre": 90, "founded": 2016},
+		{"key": "PSZ", "city": "Peshawar", "nick": "Jawans", "c1": "facc15", "c2": "111827", "str": 88, "pre": 86, "founded": 2016},
+		{"key": "ISU", "city": "Islamabad", "nick": "Union", "c1": "e11d48", "c2": "111827", "str": 84, "pre": 92, "founded": 2016},
+		{"key": "HYK", "city": "Hyderabad", "nick": "Knights", "c1": "0ea5e9", "c2": "0f172a", "str": 82, "pre": 60, "founded": 2026},
+		{"key": "KRK", "city": "Karachi", "nick": "Monarchs", "c1": "1d4ed8", "c2": "ef4444", "str": 78, "pre": 80, "founded": 2016},
+		{"key": "MLS", "city": "Multan", "nick": "Nawabs", "c1": "0f766e", "c2": "f59e0b", "str": 76, "pre": 78, "founded": 2018},
+		{"key": "QTG", "city": "Quetta", "nick": "Centurions", "c1": "7c3aed", "c2": "facc15", "str": 74, "pre": 76, "founded": 2016},
+		{"key": "SKB", "city": "Sialkot", "nick": "Blades", "c1": "ea580c", "c2": "1e293b", "str": 72, "pre": 55, "founded": 2026},
+	],
+	"DLT": [
+		{"key": "DSV", "city": "Dubai", "place": "Desert", "nick": "Cobras", "c1": "dc2626", "c2": "111827", "str": 88, "pre": 82, "founded": 2023},
+		{"key": "EMT", "city": "Abu Dhabi", "place": "Emirates", "nick": "Tridents", "c1": "1d4ed8", "c2": "c9a227", "str": 88, "pre": 84, "founded": 2023},
+		{"key": "DXC", "city": "Dubai", "nick": "Emperors", "c1": "1e3a8a", "c2": "ef4444", "str": 84, "pre": 78, "founded": 2023},
+		{"key": "GGT", "city": "Sharjah", "place": "Gulf", "nick": "Titans", "c1": "f97316", "c2": "0f172a", "str": 80, "pre": 78, "founded": 2023},
+		{"key": "ADC", "city": "Abu Dhabi", "nick": "Crusaders", "c1": "3a225d", "c2": "c8a34a", "str": 78, "pre": 72, "founded": 2023},
+		{"key": "SHR", "city": "Sharjah", "nick": "Raiders", "c1": "be123c", "c2": "fbbf24", "str": 76, "pre": 66, "founded": 2023},
+	],
+	"RCT": [
+		{"key": "ECS", "city": "Gqeberha", "place": "Eastern Cape", "nick": "Suns", "c1": "f26522", "c2": "111827", "str": 88, "pre": 95, "founded": 2023},
+		{"key": "CTT", "city": "Cape Town", "nick": "Tridents", "c1": "1d4ed8", "c2": "c9a227", "str": 86, "pre": 85, "founded": 2023},
+		{"key": "PRL", "city": "Paarl", "nick": "Maharajas", "c1": "db2777", "c2": "1e3a8a", "str": 84, "pre": 78, "founded": 2023},
+		{"key": "JOB", "city": "Johannesburg", "place": "Joburg", "nick": "Super Lions", "c1": "facc15", "c2": "1e3a8a", "str": 84, "pre": 82, "founded": 2023},
+		{"key": "PTA", "city": "Pretoria", "nick": "Emperors", "c1": "1e40af", "c2": "dc2626", "str": 82, "pre": 78, "founded": 2023},
+		{"key": "DUR", "city": "Durban", "nick": "Super Titans", "c1": "0e7490", "c2": "f59e0b", "str": 80, "pre": 74, "founded": 2023},
+	],
+	"PTL": [
+		{"key": "RJW", "city": "Rajshahi", "nick": "Braves", "c1": "1e3a8a", "c2": "f59e0b", "str": 86, "pre": 74, "founded": 2012},
+		{"key": "CTG", "city": "Chattogram", "nick": "Crowns", "c1": "0f766e", "c2": "facc15", "str": 84, "pre": 76, "founded": 2012},
+		{"key": "RGR", "city": "Rangpur", "nick": "Horsemen", "c1": "dc2626", "c2": "0f172a", "str": 84, "pre": 80, "founded": 2012},
+		{"key": "DHK", "city": "Dhaka", "nick": "Emperors", "c1": "1d4ed8", "c2": "ef4444", "str": 80, "pre": 84, "founded": 2012},
+		{"key": "SYT", "city": "Sylhet", "nick": "Giants", "c1": "7c3aed", "c2": "f97316", "str": 76, "pre": 70, "founded": 2012},
+	],
+	"LBT": [
+		{"key": "WAS", "city": "Washington", "nick": "Liberty", "c1": "dc2626", "c2": "1e3a8a", "str": 86, "pre": 80, "founded": 2023},
+		{"key": "NYT", "city": "New York", "nick": "Tridents", "c1": "1d4ed8", "c2": "c9a227", "str": 86, "pre": 88, "founded": 2023},
+		{"key": "TXL", "city": "Dallas", "place": "Texas", "nick": "Super Lions", "c1": "facc15", "c2": "1e3a8a", "str": 84, "pre": 80, "founded": 2023},
+		{"key": "SFG", "city": "San Francisco", "nick": "Griffins", "c1": "7c3aed", "c2": "f59e0b", "str": 84, "pre": 74, "founded": 2023},
+		{"key": "LAC", "city": "Los Angeles", "nick": "Crusaders", "c1": "3a225d", "c2": "c8a34a", "str": 82, "pre": 76, "founded": 2023},
+		{"key": "SEA", "city": "Seattle", "nick": "Tide", "c1": "0d9488", "c2": "0f172a", "str": 76, "pre": 72, "founded": 2023},
+	],
+	"SER": [
+		{"key": "JFL", "city": "Jaffna", "nick": "Lions", "c1": "7c3aed", "c2": "facc15", "str": 86, "pre": 95, "founded": 2020},
+		{"key": "GLG", "city": "Galle", "nick": "Cavaliers", "c1": "0ea5e9", "c2": "111827", "str": 84, "pre": 78, "founded": 2020},
+		{"key": "KDY", "city": "Kandy", "nick": "Tuskers", "c1": "be123c", "c2": "fbbf24", "str": 80, "pre": 76, "founded": 2020},
+		{"key": "CBK", "city": "Colombo", "nick": "Kings", "c1": "1d4ed8", "c2": "f59e0b", "str": 80, "pre": 74, "founded": 2020},
+		{"key": "DMB", "city": "Dambulla", "nick": "Thunders", "c1": "ea580c", "c2": "0f172a", "str": 78, "pre": 70, "founded": 2020},
+	],
+	"SAS": [
+		{"key": "NBV", "city": "Hamilton", "place": "Northern", "nick": "Valour", "c1": "111827", "c2": "facc15", "str": 86, "pre": 86, "founded": 1990},
+		{"key": "CNK", "city": "Christchurch", "place": "Canterbury", "nick": "Crowns", "c1": "dc2626", "c2": "111827", "str": 84, "pre": 84, "founded": 1990},
+		{"key": "AKA", "city": "Auckland", "nick": "Admirals", "c1": "1d4ed8", "c2": "f59e0b", "str": 82, "pre": 84, "founded": 1990},
+		{"key": "WLF", "city": "Wellington", "nick": "Embers", "c1": "f97316", "c2": "111827", "str": 80, "pre": 82, "founded": 1990},
+		{"key": "CTS", "city": "Napier", "place": "Central", "nick": "Antlers", "c1": "16a34a", "c2": "facc15", "str": 80, "pre": 80, "founded": 1990},
+		{"key": "OTV", "city": "Dunedin", "place": "Otago", "nick": "Sparks", "c1": "ea580c", "c2": "1e3a8a", "str": 76, "pre": 74, "founded": 1990},
+	],
 }
 
 # Past finals before the game starts, as [year, winner key, runner-up key]. "A|B": the first of these in the league
@@ -193,6 +271,16 @@ const PAST_FINALS = {
 	"ICT": [[2013, "JTW|KGL", "GTA"], [2014, "BGP", "GTA"], [2015, "RST|POS", "BGP"], [2016, "JTW|KGL", "GTA"], [2017, "POS", "BSS"],
 		[2018, "POS", "GTA"], [2019, "BGP", "GTA"], [2020, "POS", "SLZ|CTP"], [2021, "BSS", "CTP"], [2022, "JTW|KGL", "BGP"],
 		[2023, "GTA", "POS"], [2024, "CTP", "GTA"], [2025, "POS", "GTA"], [2026, "SJF", "KGL"]],
+	# new leagues (researched 2026): Indus = PSL, Desert = ILT20, Rainbow = SA20, Padma = BPL, Liberty = MLC,
+	# Serendib = LPL, Southern Alps = Super Smash. Summer leagues: year of the final
+	"ITL": [[2016, "ISU", "QTG"], [2017, "PSZ", "QTG"], [2018, "ISU", "PSZ"], [2019, "QTG", "PSZ"], [2020, "KRK", "LHQ"],
+		[2021, "MLS", "PSZ"], [2022, "LHQ", "MLS"], [2023, "LHQ", "MLS"], [2024, "ISU", "MLS"], [2025, "LHQ", "QTG"], [2026, "PSZ", "HYK"]],
+	"DLT": [[2023, "GGT", "DSV"], [2024, "EMT", "DXC"], [2025, "DXC", "DSV"], [2026, "DSV", "EMT"]],
+	"RCT": [[2023, "ECS", "PTA"], [2024, "ECS", "DUR"], [2025, "CTT", "ECS"], [2026, "ECS", "PTA"]],
+	"PTL": [[2017, "RGR", "DHK"], [2026, "RJW", "CTG"]],
+	"LBT": [[2023, "NYT", "SEA"], [2024, "WAS", "SFG"], [2025, "NYT", "WAS"], [2026, "LAC", "WAS"]],
+	"SER": [[2020, "JFL", "GLG"], [2021, "JFL", "GLG"], [2022, "JFL", "CBK"], [2023, "KDY", "DMB"], [2024, "JFL", "CBK"], [2026, "GLG", "JFL"]],
+	"SAS": [[2022, "NBV", "WLF"], [2023, "NBV", "AKA"], [2026, "NBV", "CNK"]],
 }
 
 # Classic franchises (Sudhi, 2026-12-18): sides that no longer play, in the same naming style. At the start of a

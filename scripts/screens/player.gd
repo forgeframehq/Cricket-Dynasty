@@ -1,4 +1,5 @@
 extends "res://scripts/screens/screen.gd"
+const FT = preload("res://scripts/fitness.gd")
 # One player. Page 1: twenty attributes on a 1-20 scale in four groups (ranges until your scouts know him).
 # Page 2: form, fitness, contract, value, traits, international duty. Page 3: stats by season.
 
@@ -18,10 +19,13 @@ func build():
 		body.add_child(UI.topbar("Player"))
 		return
 	page = int(args.get("page", page))
-	var tabs = UI.seg(["Attributes", "Profile", "Stats"], page, func(i):
+	var mine = p.club == s.user.club
+	var tabs = UI.seg(["Attributes", "Profile", "Stats", "Training"] if mine else ["Attributes", "Profile", "Stats"], page, func(i):
 		args["page"] = i
 		refresh(), 17, 7)
-	tabs.custom_minimum_size = Vector2(420, 0)
+	tabs.custom_minimum_size = Vector2(560 if mine else 420, 0)
+	if page == 3 and not mine:
+		page = 0
 	body.add_child(UI.topbar("%s %s" % [p.fn, p.ln], true, tabs))
 	var h = panes()
 	_card(h, p)
@@ -29,6 +33,7 @@ func build():
 		0: _attributes(h, p)
 		1: _profile(h, p)
 		2: _stats(h, p)
+		3: _training(h, p)
 
 
 func _card(h: HBoxContainer, p: Dictionary):
@@ -201,12 +206,16 @@ func _profile(h: HBoxContainer, p: Dictionary):
 	v.add_child(MN.tag("Condition", UI.GOLD, 18))
 	_cond_row(v, "Form", p.form)
 	_cond_row(v, "Confidence", p.conf)
-	var fit = (100.0 if int(p.get("tired", 0)) <= 0 else 55.0) if p.inj <= 0 else 20.0
+	var fit = FT.fresh(p) if p.inj <= 0 else 20.0
 	var note = ""
 	if p.inj > 0:
 		note = "Injured, out %d more days" % p.inj
 	elif int(p.get("tired", 0)) > 0:
 		note = "Tired for %d more days" % p.tired
+	elif fit < FT.EXHAUSTED:
+		note = "Exhausted: rest him"
+	elif fit < FT.TIRED:
+		note = "Tired"
 	_cond_row(v, "Fitness", fit, note)
 	v.add_child(MN.tag("Contract", UI.GOLD, 18))
 	var fr = UI.hb(8)
@@ -274,3 +283,74 @@ func _stats(h: HBoxContainer, p: Dictionary):
 				continue
 			var avg2 = "%.1f" % (float(st.rc) / st.wk) if st.wk > 0 else "-"
 			bp[1].add_child(UI.trow([str(y), "%d" % (st.bb / 6), str(st.wk), "%d/%d" % [st.best[0], st.best[1]], avg2, "%.2f" % (st.rc * 6.0 / st.bb)], ww))
+
+
+func _training(h: HBoxContainer, p: Dictionary):
+	# one focus per player (real cricket skills), the intensity, progress to the next point, and rest
+	var t = FT.train(p)
+	var lp = UI.panel(MN.PANEL, 16, 20, 14)
+	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var v = UI.vb(6)
+	lp.add_child(v)
+	h.add_child(lp)
+	v.add_child(MN.tag("Training focus", UI.GOLD, 18))
+	for grp in [["Batting", "bat"], ["Bowling", "bowl"], ["Fielding and fitness", "field"]]:
+		v.add_child(UI.caps(grp[0], 14, UI.MUTED))
+		var g = GridContainer.new()
+		g.columns = 4
+		g.add_theme_constant_override("h_separation", 6)
+		g.add_theme_constant_override("v_separation", 6)
+		for k in FT.FOCUS:
+			var who = FT.FOCUS[k][2]
+			if not (who == grp[1] or (grp[1] == "field" and who == "any")):
+				continue
+			if k == "keeping" and p.role != "WK":
+				continue
+			if who == "bowl" and p.style == "":
+				continue
+			var on = k == t.focus
+			var b = UI.panel(UI.accent if on else Color(1, 1, 1, 0.05), 8, 8, 6, Color(UI.accent, 0.7) if on else UI.LINE)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var bl = UI.lbl(FT.focus_name(p, k), 16, UI.on_color(UI.accent) if on else UI.TEXT, "semi")
+			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			UI.fit(bl, 0.65)
+			b.add_child(bl)
+			var kk = k
+			UI.tap(b, func():
+				t.focus = kk
+				t.prog = 0.0
+				refresh(), true)
+			g.add_child(b)
+		v.add_child(g)
+	var rp = UI.panel(MN.PANEL, 16, 20, 14)
+	rp.custom_minimum_size = Vector2(380, 0)
+	rp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var r = UI.vb(8)
+	rp.add_child(r)
+	h.add_child(rp)
+	r.add_child(MN.tag("Intensity", UI.GOLD, 18))
+	r.add_child(UI.seg(FT.INTENSITY, int(t.int), func(i):
+		t.int = i
+		refresh(), 16, 6))
+	r.add_child(UI.wrap(FT.INT_NOTE[int(t.int)], 15, UI.DIM))
+	r.add_child(UI.sp(0, 4))
+	var keys = FT.FOCUS[t.focus][1]
+	var cur = []
+	for k in keys:
+		cur.append("%s %d" % [W.R_NAMES[k], int(round(p.r[k]))])
+	r.add_child(UI.kv("Working on", ", ".join(cur), UI.TEXT, 16))
+	r.add_child(UI.kv("Next point", "%d%%" % int(float(t.get("prog", 0.0)) * 100), UI.GOLD, 16))
+	r.add_child(UI.bar(float(t.get("prog", 0.0)), UI.GOLD, 12))
+	r.add_child(UI.sp(0, 4))
+	var fv = FT.fresh(p)
+	r.add_child(UI.kv("Fitness", "%d%%" % int(fv), FT.colour(fv), 16))
+	r.add_child(UI.bar(fv / 100.0, FT.colour(fv), 12))
+	var gap = Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.add_child(gap)
+	var resting = p.get("rest", false)
+	r.add_child(UI.btn("Resting: tap to end" if resting else "Rest him", func():
+		p["rest"] = not resting
+		refresh(), "secondary" if resting else "primary", "bed", 52))
+	r.add_child(UI.wrap("Coaches, the training centre and young age speed up progress. A rested player recovers faster and the auto-pick leaves him out.", 14, UI.DIM))

@@ -8,6 +8,9 @@ const SN = preload("res://scripts/season.gd")
 const AU = preload("res://scripts/auction.gd")
 const NM = preload("res://scripts/names.gd")
 const ST = preload("res://scripts/staff.gd")
+const FT = preload("res://scripts/fitness.gd")
+const WC = preload("res://scripts/wcc.gd")
+const SP = preload("res://scripts/sponsors.gd")
 
 const SAVE_V = 3          # saves from older test builds (lower numbers) are not loaded
 var load_err := ""
@@ -44,6 +47,10 @@ const DIFF_NOTE = ["A patient owner and a small edge on the field. For enjoying 
 
 
 # ---------------------------------------------------------------- Extras (one-time buys; no ads, the full career is free)
+const TICKET_NAMES = ["Very cheap", "Cheap", "Normal", "Dear", "Premium"]
+const TICKET_MULT = [0.55, 0.78, 1.0, 1.3, 1.65]
+const TICKET_FILL = [0.18, 0.09, 0.0, -0.1, -0.22]
+const TICKET_FANS = [0.6, 0.3, 0.0, -0.3, -0.7]
 const WHEELER = 0.10          # Wheeler Dealer: a tenth more purse at every auction
 const BOOSTS = {"boost_s": 0.05, "boost_l": 0.15}    # one-off purse boosts, share of the league purse
 
@@ -57,6 +64,18 @@ func coach(k: String) -> int:
 	if s == null:
 		return 5
 	return int(s.user.get("skills", {}).get(k, 5))
+
+
+# World Club Championship places per league (Sudhi, 2026-12-19): two for India, Australia, England and South Africa,
+# one for the others; a league's results there move it up or down (s.wcc_coef, earned, never shown as a tier)
+const WCC_TWO = ["India", "Australia", "England", "South Africa"]
+
+
+func wcc_spots(lg: Dictionary) -> int:
+	var base = 2 if lg.get("country", "") in WCC_TWO else 1
+	if s != null:
+		base += int(s.get("wcc_shift", {}).get(lg.get("short", ""), 0))
+	return clampi(base, 1, 3)
 
 
 func style() -> int:
@@ -318,6 +337,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	for c in s.clubs:
 		ST.fill(c, 2.5 if c.id == club_id else 3.5)
 	s.user.scout_region = ST.region_of(s.leagues[s.clubs[club_id].lg].country)
+	SP.refresh_offers(s.clubs[club_id], s.leagues[s.clubs[club_id].lg])
 	SN.make_fixtures(year)
 	make_intl(year)
 	for lg in s.leagues:
@@ -544,6 +564,9 @@ func _sel_score(p: Dictionary) -> float:
 	o += (float(p.form) - 50.0) * 0.06
 	if int(p.get("tired", 0)) > 0:
 		o -= 3.0
+	o -= max(0.0, 50.0 - FT.fresh(p)) * 0.35     # the AI rests exhausted players
+	if p.get("rest", false):
+		o -= 30.0
 	return o
 
 
@@ -633,7 +656,7 @@ func team_for_match(cid: int, user: bool) -> Dictionary:
 		if c.has("tac"):
 			t["tac"] = c.tac.duplicate(true)
 		# the coach's tactics skill and the difficulty give a small edge; motivation lifts the side late on
-		t["edge"] = (coach("tactics") - 5) * 0.3 + [1.2, 0.0, -1.0][diff()]
+		t["edge"] = (coach("tactics") - 5) * 0.3 + [1.2, 0.0, -1.0][diff()] + (c.fac.analytics - 1) * 0.15
 		t["clutch"] = (coach("motiv") - 5) * 0.4
 		t["style"] = style()
 		return t
@@ -688,7 +711,9 @@ func apply_match(f: Dictionary, m):
 	_last_five(m)
 	_after_match_people(f, m)
 	_gate(f)
-	if f.stage != "":
+	if f.get("wcc", false):
+		WC.after(f, m)
+	elif f.stage != "":
 		SN.after_playoff(f)
 	var u = s.user.club
 	if f.h == u or f.a == u:
@@ -814,7 +839,8 @@ func _after_match_people(f: Dictionary, m):
 			p.form = clampf(p.form * 0.8 + (50.0 + clampf(d, -25.0, 25.0) * 1.6) * 0.2, 5.0, 95.0)
 			var med = s.clubs[s.players[pid].club].fac.medical if p.club >= 0 else 1
 			var physio = ST.stars(s.clubs[p.club], "physio") if p.club >= 0 else 0.0
-			var tired = 1.25 if p.get("tired", 0) > 0 else 1.0
+			FT.after_match(p, m, p.club != f.h)
+			var tired = (1.25 if p.get("tired", 0) > 0 else 1.0) * FT.injury_mult(p)
 			if rng.randf() < 0.012 * (1.15 - med * 0.06) * (1.1 - physio * 0.07) * tired:
 				var days = int(rng.randi_range(3, 26) * (1.0 - physio * 0.06))
 				p.inj = days
@@ -827,9 +853,13 @@ func _gate(f: Dictionary):
 	var c = s.clubs[f.h]
 	var lg = s.leagues[c.lg]
 	var cap = capacity(c)
-	var fill = clampf(0.55 + c.fans / 200.0 + (0.15 if f.stage != "" else 0.0), 0.3, 1.0)
+	var tk = int(c.get("ticket", 2))
+	var fill = clampf(0.55 + c.fans / 200.0 + (0.15 if f.stage != "" else 0.0) + TICKET_FILL[tk], 0.25, 1.0)
 	var price = [0, 14, 30, 26][lg.tier]
 	if lg.tier == 2 and lg.country == "England": price = 34
+	price *= TICKET_MULT[tk]
+	# cheap seats win the fans over; dear ones wear them down
+	c.fans = clampf(c.fans + TICKET_FANS[tk], 5.0, 100.0)
 	var gate = int(cap * fill * price)
 	c.balance += gate
 	_fin(c, "income", "Gate receipts", gate)
@@ -1077,6 +1107,7 @@ func advance_day():
 
 
 func _daily():
+	FT.daily(s, s.user.club, rng, msg)
 	for p in s.players.values():
 		if p.inj > 0:
 			p.inj -= 1
@@ -1114,6 +1145,8 @@ func _daily():
 			_season_start(lg)
 		if s.day >= SN.cal_day(lg, "review") and int(lg.get("reviewed", 0)) != s.year and SN.league_over(lg):
 			_season_end(lg)
+	if d.month == WC.DRAW[0] and d.day == WC.DRAW[1] and WC.current() == null:
+		WC.draw()
 	if d.month == 10 and d.day == 1:
 		_academy()
 	if d.month == 10 and d.day == 20:
@@ -1142,7 +1175,7 @@ func next_event_day() -> int:
 	var y = s.year
 	cands.append(SN.cal_day(lg, "start") - 21)
 	cands.append(SN.cal_day(lg, "review"))
-	for md in [[10, 1], [10, 20], [SN.NEW_YEAR[0], 1], SN.NEW_YEAR]:
+	for md in [WC.DRAW, [10, 1], [10, 20], [SN.NEW_YEAR[0], 1], SN.NEW_YEAR]:
 		for yy in [y - 1, y, y + 1]:
 			var dd = ymd(yy, md[0], md[1])
 			if dd > s.day:
@@ -1160,7 +1193,9 @@ func _season_start(league: Dictionary):
 		var c = s.clubs[cid]
 		var lg = league
 		var tv = [0, 2000000, 4500000, 10000000][lg.tier]
-		var sp = int((400000 + c.rep * 30000) * (0.8 + c.fac.commercial * 0.15) * [0, 0.4, 0.8, 1.6][lg.tier])
+		var sp = int(SP.season_value(c, lg))
+		if cid == s.user.club and not s.has("catchup") and not s.user.sacked:
+			sp = SP.season_pay(c, lg)        # the user's own sponsor deals
 		c.balance += tv + sp
 		_fin(c, "income", "Broadcast share", tv)
 		_fin(c, "income", "Sponsors", sp)
@@ -1195,6 +1230,11 @@ func _season_end(league: Dictionary):
 	var lg = ul()
 	var awards = [league.awards]
 	s.awards = awards
+	var champ = SN.finish(c.id) == 1
+	var sb = SP.season_end(c, lg, SN.position(c.id), champ)
+	if sb > 0:
+		c.balance += sb
+		_fin(c, "income", "Sponsor bonuses", sb)
 	# owner verdict: each goal moves confidence; at zero you are out
 	var fin = SN.finish(c.id)
 	var met = SN.goal_met(c.id)
@@ -1202,6 +1242,8 @@ func _season_end(league: Dictionary):
 	for x in u.get("goals", []):
 		var st = SN.goal_status(x)[0]
 		delta += [-18.0 * [0.65, 1.0, 1.3][diff()], 12.0, 18.0, 12.0][st]
+	if u.goal.get("key", "") == "wcc" and met >= 1:
+		delta += 8.0          # reaching the World Club Championship is the big one for the strongest sides
 	u.conf = clampf(u.conf + delta, 0, 100)
 	conf_log("Goals")
 	var verdict = ["missed", "met", "beaten"][met]
@@ -1479,6 +1521,29 @@ const FAC_ICON = {"stadium": "building", "training": "dumbbell", "academy": "gra
 const CAPACITY = [12000, 20000, 32000, 45000, 60000]
 
 
+# Stadium paintings (Sudhi's ChatGPT sheets, cut by dev/cut_stadium.py into assets/stadiums/s<N>_<level>.jpg):
+# 1-5 Indian grounds, 6-9 Australian, 10-12 England and Wales, 13-15 Caribbean. A franchise gets one of its region's
+# set; while a region has none yet, any painted stadium stands in.
+const STADIUM_SETS = {"India": [1, 2, 3, 4, 5], "Pakistan": [1, 2, 3, 4, 5], "Bangladesh": [1, 2, 3, 4, 5], "Sri Lanka": [1, 2, 3, 4, 5],
+	"UAE": [1, 2, 3, 4, 5], "Australia": [6, 7, 8, 9], "New Zealand": [6, 7, 8, 9], "South Africa": [6, 7, 8, 9],
+	"England": [10, 11, 12], "West Indies": [13, 14, 15], "USA": [13, 14, 15]}
+
+
+func stadium_art(c: Dictionary, level := -1) -> Texture2D:
+	var l = clampi(int(c.fac.stadium) if level < 0 else level, 1, 5)
+	var lg = s.leagues[c.lg] if s != null else {"country": "India"}
+	var set = STADIUM_SETS.get(str(lg.get("country", "")), [1])
+	var have = set.filter(func(n): return ResourceLoader.exists("res://assets/stadiums/s%d_1.jpg" % n))
+	if have.is_empty():
+		for n in range(1, 16):
+			if ResourceLoader.exists("res://assets/stadiums/s%d_1.jpg" % n):
+				have.append(n)
+	if have.is_empty():
+		return null
+	var n = have[int(c.id) % have.size()]
+	return load("res://assets/stadiums/s%d_%d.jpg" % [n, l])
+
+
 func capacity(c: Dictionary) -> int:
 	return CAPACITY[clampi(c.fac.stadium, 1, 5) - 1]
 
@@ -1509,13 +1574,28 @@ func start_upgrade(key: String) -> String:
 
 
 func fac_effect(key: String, l: int) -> String:
+	# exactly what a facility does at level l, in plain words and numbers (Sudhi: no dots, say what changes)
 	match key:
-		"stadium": return "Capacity %s." % _thousands(CAPACITY[l - 1])
-		"training": return "Players develop faster."
-		"academy": return "Better young players from the academy each October."
-		"medical": return "Fewer injuries."
-		"analytics": return "Match-up warnings at the over break."
-		_: return "More sponsor money each season."
+		"stadium": return "%s seats." % _thousands(CAPACITY[l - 1])
+		"training": return "Players improve %d%% faster than with a basic training centre." % int(round(((0.11 + 0.02 * l) / 0.13 - 1.0) * 100))
+		"academy": return "%d graduate%s a year, starting around %d overall, potential up to about %d." % [1 + (1 if l >= 3 else 0), "" if l < 3 else "s", 44 + l * 3, min(92, 44 + l * 3 + 16 + l * 3)]
+		"medical": return "Injury risk %d%% lower than a basic medical centre; players recover %s fitness a day faster." % [int(round((1.0 - (1.15 - 0.06 * l) / 1.09) * 100)), "+%.1f" % ((l - 1) * 0.8)]
+		"analytics": return "A tactical edge of +%.2f in every match, and rating ranges narrow %d%% faster." % [(l - 1) * 0.15, (l - 1) * 6]
+		_: return "Sponsor offers %d%% bigger than with a basic commercial office." % int(round(((0.8 + 0.15 * l) / 0.95 - 1.0) * 100))
+
+
+func upkeep(l: int) -> int:
+	return l * l * 40000
+
+
+func gate_estimate(c: Dictionary, cap: int) -> int:
+	# a normal home game's gate money with this many seats
+	var lg = s.leagues[c.lg]
+	var tk = int(c.get("ticket", 2))
+	var fill = clampf(0.55 + c.fans / 200.0 + TICKET_FILL[tk], 0.25, 1.0)
+	var price = [0, 14, 30, 26][lg.tier] * TICKET_MULT[tk]
+	if lg.tier == 2 and lg.country == "England": price = 34 * TICKET_MULT[tk]
+	return int(cap * fill * price)
 
 
 func _thousands(n: int) -> String:

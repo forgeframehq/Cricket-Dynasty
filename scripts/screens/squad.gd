@@ -1,4 +1,5 @@
 extends "res://scripts/screens/screen.gd"
+const FITBAR = preload("res://scripts/widgets/fitbar.gd")
 # Squad: the whole squad by role, the playing XI (batting order, keeper, reserves), and the medical room.
 
 const CW = preload("res://scripts/cw.gd")
@@ -45,7 +46,7 @@ func _squad():
 		sort_k = i
 		refresh(), 15, 4))
 	v.add_child(top)
-	v.add_child(CW.ledger_head([["", 74, HORIZONTAL_ALIGNMENT_CENTER], ["Salary", 100], ["Contract", 84]]))
+	v.add_child(CW.ledger_head([["", 74, HORIZONTAL_ALIGNMENT_CENTER], ["Fitness", 76, HORIZONTAL_ALIGNMENT_CENTER], ["Salary", 100], ["Contract", 84]]))
 	var ps = c.players.map(func(pid): return s.players[pid])
 	match sort_k:
 		0: ps.sort_custom(func(a, b):
@@ -57,7 +58,7 @@ func _squad():
 		3: ps.sort_custom(func(a, b): return a.price > b.price)
 	for p in ps:
 		var inxi = UI.chip("In XI", Color(UI.GREEN, 0.16), UI.GREEN, 13) if p.id in c.get("xi", []) else Control.new()
-		var extra = [[inxi, 74, HORIZONTAL_ALIGNMENT_CENTER], [G.money(p.price), 100], ["%d yr%s" % [p.years, "" if p.years == 1 else "s"], 84]]
+		var extra = [[inxi, 74, HORIZONTAL_ALIGNMENT_CENTER], [FITBAR.new().setup(p, 60), 76, HORIZONTAL_ALIGNMENT_CENTER], [G.money(p.price), 100], ["%d yr%s" % [p.years, "" if p.years == 1 else "s"], 84]]
 		var id = p.id
 		v.add_child(CW.prow(p, func(): CW.open_player(id), extra))
 	# limits and balance of the squad
@@ -208,6 +209,7 @@ func _line(p: Dictionary, rh: float, num: String, keeper: bool, on: bool, cb: Ca
 	h.add_child(CW.cell(UI.lbl(W.role_label(p), 16, MN.role_ink(p), "xbold"), 50, HORIZONTAL_ALIGNMENT_LEFT))
 	if num != "":
 		h.add_child(CW.cell(UI.chip("Keeper", Color(UI.GOLD, 0.18), UI.GOLD, 12) if keeper else Control.new(), 64, HORIZONTAL_ALIGNMENT_CENTER))
+	h.add_child(CW.cell(FITBAR.new().setup(p, 46 if num == "" else 56), 60 if num != "" else 50, HORIZONTAL_ALIGNMENT_CENTER))
 	h.add_child(CW.cell(CW.ovr_chip(p, 16), 54, HORIZONTAL_ALIGNMENT_CENTER))
 	r.add_child(h)
 	UI.tap(r, cb)

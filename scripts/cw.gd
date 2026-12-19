@@ -65,6 +65,8 @@ static func role_chip(p: Dictionary, size := 14) -> Control:
 const COL_ROLE = 64
 const COL_BAR = 104
 const COL_RATING = 92
+const COL_FIT = 76
+const FITBAR = preload("res://scripts/widgets/fitbar.gd")
 const BARS_FROM = 900          # rows narrower than this leave the three bars out (head and rows alike)
 
 

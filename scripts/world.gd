@@ -306,7 +306,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		_past_finals(w, lg, L.short, year)
 		w.leagues.append(lg)
 	# unsigned players for the auctions: enough to fill every squad, with some left over
-	for i in 420:
+	for i in maxi(420, w.clubs.size() * 12):
 		var role = SQUAD_PLAN[r.randi() % SQUAD_PLAN.size()]
 		var nat = NM.pick_nat(r)
 		var q = r.randfn(59, 9)

@@ -22,6 +22,13 @@ const CAL = {
 	"SCS": {"auction": [11, 24, -1], "start": [12, 14, -1], "gap": 2, "po": [[1, 13, 0], [1, 14, 0], [1, 17, 0], [1, 22, 0]], "review": [1, 27, 0]},
 	"NLT": {"auction": [3, 12, 0], "start": [7, 30, 0], "gap": 2, "po": [[8, 27, 0], [8, 28, 0], [8, 30, 0], [8, 31, 0]], "review": [9, 4, 0]},
 	"ICT": {"auction": [5, 20, 0], "start": [8, 16, 0], "gap": 2, "po": [[9, 14, 0], [9, 15, 0], [9, 18, 0], [9, 21, 0]], "review": [9, 25, 0]},
+	"ITL": {"auction": [1, 12, 0], "start": [3, 26, 0], "gap": 3, "po": [[5, 6, 0], [5, 7, 0], [5, 9, 0], [5, 11, 0]], "review": [5, 15, 0]},
+	"DLT": {"auction": [11, 20, -1], "start": [12, 2, -1], "gap": 3, "po": [[12, 31, -1], [1, 1, 0], [1, 3, 0], [1, 5, 0]], "review": [1, 9, 0]},
+	"RCT": {"auction": [11, 22, -1], "start": [12, 26, -1], "gap": 2, "po": [[1, 17, 0], [1, 18, 0], [1, 21, 0], [1, 25, 0]], "review": [1, 29, 0]},
+	"PTL": {"auction": [11, 30, -1], "start": [12, 27, -1], "gap": 2, "po": [[1, 17, 0], [1, 18, 0], [1, 20, 0], [1, 23, 0]], "review": [1, 27, 0]},
+	"LBT": {"auction": [3, 1, 0], "start": [6, 12, 0], "gap": 3, "po": [[7, 11, 0], [7, 12, 0], [7, 14, 0], [7, 17, 0]], "review": [7, 21, 0]},
+	"SER": {"auction": [5, 10, 0], "start": [7, 10, 0], "gap": 2, "po": [[7, 31, 0], [8, 1, 0], [8, 3, 0], [8, 6, 0]], "review": [8, 10, 0]},
+	"SAS": {"auction": [11, 28, -1], "start": [12, 13, -1], "gap": 4, "po": [[1, 24, 0], [1, 25, 0], [1, 28, 0], [1, 31, 0]], "review": [2, 4, 0]},
 }
 const NEW_YEAR = [11, 15]          # the season year Y begins on this date of Y-1
 const START_DAY = [12, 9]          # a new career begins on this date of Y-1: a week before the Indian auction
@@ -55,11 +62,16 @@ static func make_fixtures(year: int):
 		var rounds = []
 		# circle method: n-1 rounds, then the same again with home and away swapped
 		var arr = teams.duplicate()
+		if n % 2 == 1:
+			arr.append(-1)          # a bye: odd-sized leagues (five sides) rest one side each round
+			n += 1
 		for rd in n - 1:
 			var pairs = []
 			for i in n / 2:
 				var a = arr[i]
 				var b = arr[n - 1 - i]
+				if a < 0 or b < 0:
+					continue
 				pairs.append([a, b] if (rd + i) % 2 == 0 else [b, a])
 			rounds.append(pairs)
 			var last = arr.pop_back()
@@ -263,6 +275,18 @@ static func set_goal():
 	var g = GOALS[gi].duplicate()
 	if g[0] == "top7":
 		g[2] = lg.clubs.size() - 1        # off the bottom in a league of any size
+	# goals scale with the squad (Sudhi, 2026-12-19): the strongest sides are asked to reach the World Club
+	# Championship, the weakest only to beat last season
+	if g[0] == "final":
+		var spots = G.wcc_spots(lg)
+		g = ["wcc", "Qualify for the World Club Championship", spots]
+	if gi == 4:
+		var last = -1
+		for hst in s.history:
+			if int(hst.get("club", -1)) == c.id and int(hst.year) == s.year - 1:
+				last = int(hst.finish)
+		if last > 1:
+			g = ["beat", "Beat last season's finish (%s)" % ordinal(last), last - 1]
 	s.user.goal = {"key": g[0], "text": g[1], "need": g[2], "rank": rk, "year": s.year}
 	var goals = [{"kind": "finish", "text": g[1], "need": g[2]}]
 	match ow:
