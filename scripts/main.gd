@@ -189,7 +189,7 @@ func _play_intro() -> bool:
 	var vp: VideoStreamPlayer = null
 	if ResourceLoader.exists("res://assets/intro.ogv"):
 		vp = VideoStreamPlayer.new()
-		vp.stream = load("res://assets/intro.ogv")
+		vp.stream = _intro_stream()
 		vp.expand = true
 		vp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -236,15 +236,20 @@ func _play_intro() -> bool:
 		gl.modulate.a = 1.0
 		UI.intro_song("no_saints")
 		if vp != null:
-			vp.finished.connect(func(): intro_hold.call())
+			# the logo comes when the film has really reached its end (a phone that stopped early is sent on to the
+			# logo by the watchdog below, never cut short by a stray "finished")
+			vp.finished.connect(func():
+				if not is_instance_valid(vp) or vp.stream_position >= 9.0:
+					intro_hold.call()
+				else:
+					vp.play()
+					vp.stream_position = intro_pos)
 			vp.play()
-			# safety nets: a phone that can't play the film goes to the logo at once; the film is 10 s long
-			get_tree().create_timer(0.8).timeout.connect(func():
-				if intro_stage == 1 and is_instance_valid(vp) and not vp.is_playing():
-					intro_hold.call())
-			get_tree().create_timer(11.5).timeout.connect(func():
+			# safety nets: the watchdog (film stuck for 2 s) and a 14 s limit send it on to the logo
+			get_tree().create_timer(14.0).timeout.connect(func():
 				if intro_stage == 1:
 					intro_hold.call())
+			_intro_watch(vp)
 		else:
 			intro_hold.call()
 	intro_film = start_film
@@ -260,6 +265,53 @@ func _play_intro() -> bool:
 	tw.tween_callback(func(): start_film.call())
 	intro_tw = tw
 	return true
+
+
+func _intro_stream() -> VideoStream:
+	# Android reads files inside the APK through a slow, compressed stream; the film plays from a plain copy in
+	# user:// instead (made once, refreshed when the film changes size)
+	var src = "res://assets/intro.ogv"
+	var dst = "user://intro.ogv"
+	var f = FileAccess.open(src, FileAccess.READ)
+	if f != null:
+		var n = f.get_length()
+		var have = FileAccess.open(dst, FileAccess.READ)
+		var same = have != null and have.get_length() == n
+		if have != null:
+			have.close()
+		if not same:
+			var buf = f.get_buffer(n)
+			var w = FileAccess.open(dst, FileAccess.WRITE)
+			if w != null:
+				w.store_buffer(buf)
+				w.close()
+		f.close()
+		if FileAccess.file_exists(dst):
+			var vs = VideoStreamTheora.new()
+			vs.file = dst
+			return vs
+	return load(src)
+
+
+var intro_pos := 0.0
+
+
+func _intro_watch(vp: VideoStreamPlayer):
+	# remembers how far the film got; if it stops moving for 2 s mid-film, the logo comes
+	var still = 0.0
+	while intro_stage == 1 and is_instance_valid(vp):
+		await get_tree().create_timer(0.25).timeout
+		if not is_instance_valid(vp) or intro_stage != 1:
+			return
+		var pos = vp.stream_position
+		if pos > intro_pos + 0.01:
+			intro_pos = pos
+			still = 0.0
+		else:
+			still += 0.25
+			if still >= 2.0:
+				intro_hold.call()
+				return
 
 
 func _intro_tap():
