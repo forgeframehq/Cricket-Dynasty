@@ -73,6 +73,13 @@ func _audio(row: Control):
 	var v = pn[1]
 	left_v = v
 	row.add_child(pn[0])
+	if not UI.songs().is_empty():
+		_head(v, "Music")
+		v.add_child(UI.seg(["On", "Off"], 0 if G.settings.get("music", true) else 1, func(i):
+			_put("music", i == 0)
+			UI.music(i == 0)
+			refresh(), 20, 7))
+		v.add_child(UI.sp(0, 2))
 	_head(v, "Volume")
 	if not UI.songs().is_empty():
 		_vol(v, "Music", "vol_music")

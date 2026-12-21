@@ -166,10 +166,38 @@ func _play_intro() -> bool:
 			_end_intro())
 	add_child(o)
 	intro_node = o
+	# then the game's own logo (Sudhi, 2026-12-21), on the night-stadium painting
+	var gl = Control.new()
+	gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gl.modulate.a = 0.0
+	if ResourceLoader.exists("res://assets/title_bg.jpg"):
+		var bgi = TextureRect.new()
+		bgi.texture = load("res://assets/title_bg.jpg")
+		bgi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bgi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bgi.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bgi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bgi.modulate = Color(0.45, 0.45, 0.5)
+		gl.add_child(bgi)
+	if ResourceLoader.exists("res://assets/logo.png"):
+		var lgo = TextureRect.new()
+		lgo.texture = load("res://assets/logo.png")
+		lgo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lgo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lgo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lgo.offset_top = 70
+		lgo.offset_bottom = -70
+		lgo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gl.add_child(lgo)
+	o.add_child(gl)
 	var tw = o.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.5)
-	tw.tween_interval(1.6)
+	tw.tween_interval(1.4)
 	tw.tween_property(card, "modulate:a", 0.0, 0.4)
+	tw.tween_property(gl, "modulate:a", 1.0, 0.5)
+	tw.tween_interval(1.6)
+	tw.tween_property(gl, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(_end_intro)
 	return true
 
@@ -497,6 +525,10 @@ func reskin():
 
 
 func _update_chrome():
+	# no music over a match: crowd sounds only (the song pauses and comes back after)
+	var in_match = stack.size() > 0 and stack[-1].sname == "match"
+	if in_match != UI.ducked:
+		UI.music_duck(in_match)
 	UI.apply_accent()
 	bg.queue_redraw()
 	var on = uses_chrome()

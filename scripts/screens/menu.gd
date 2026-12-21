@@ -97,7 +97,6 @@ func build():
 	v.add_child(_item("Settings", "settings", "Sound, colours, skins", func(): UI.main.open("settings")))
 	v.add_child(UI.sp(0, 6))
 	v.add_child(UI.lbl("v%s · test build" % ProjectSettings.get_setting("application/config/version", ""), 16, UI.DIM))
-	_soundtrack(holder)
 	_side(holder)
 	if not G.settings.has("lang"):
 		_first_launch.call_deferred()
@@ -128,8 +127,9 @@ func _side(holder: Control):
 	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	col.offset_right = -28
 	col.offset_bottom = -18
-	col.custom_minimum_size = Vector2(360, 0)
+	col.custom_minimum_size = Vector2(400, 0)
 	holder.add_child(col)
+	_soundtrack(col)
 	col.add_child(_item("Extras", "shopping-cart", "Editor, Wheeler Dealer, looks", func(): UI.main.open("extras")))
 	col.add_child(_item("How to play", "book-open", "The game in two minutes", func(): UI.main.open("howto")))
 
@@ -142,18 +142,13 @@ func _first_launch():
 		PREFS.cur_sheet(func(): refresh()))
 
 
-func _soundtrack(holder: Control):
-	# the song list, bottom right: what is playing, previous / pause / next, tap any song to play it
+func _soundtrack(col: Control):
+	# the music picker (Football Dynasty style): what is playing, mute, previous / pause / next, tap any song to play it
 	if UI.songs().is_empty():
 		return
 	var p = UI.panel(Color(0.03, 0.02, 0.07, 0.82), 16, 14, 10, Color(1, 1, 1, 0.12))
-	p.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.offset_right = -24
-	p.offset_bottom = -16
-	p.custom_minimum_size = Vector2(330, 0)
-	holder.add_child(p)
+	p.size_flags_vertical = Control.SIZE_SHRINK_END
+	col.add_child(p)
 	song_box = UI.vb(3)
 	p.add_child(song_box)
 	_fill_songs()
@@ -169,31 +164,55 @@ func _fill_songs():
 		c.queue_free()
 	var tr = UI.songs()
 	var now = UI.now_playing()
+	var muted = not G.settings.get("music", true)
 	var h = UI.hb(6)
 	var tv = UI.vb(-4)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tv.add_child(UI.caps("Soundtrack", 15, UI.GOLD))
-	tv.add_child(UI.lbl_fill(tr[now].title if now >= 0 else "Music off", 22, UI.TEXT, "disp"))
+	tv.add_child(UI.caps("Music", 15, UI.GOLD))
+	tv.add_child(UI.lbl_fill("Muted" if muted else (tr[now].title if now >= 0 else "Paused"), 22, UI.TEXT, "disp"))
 	h.add_child(tv)
-	for it in [["chevron-left", func(): UI.music_step(-1)], ["pause" if now >= 0 else "play", _play_pause], ["chevron-right", func(): UI.music_step(1)]]:
-		var b = UI.panel(Color(1, 1, 1, 0.08), 10, 9, 7)
+	var btns = [["volume-x" if muted else "volume-2", _mute]]
+	if not muted:
+		btns += [["chevron-left", func(): UI.music_step(-1)], ["pause" if now >= 0 else "play", _play_pause], ["chevron-right", func(): UI.music_step(1)]]
+	for it in btns:
+		var b = UI.panel(Color(UI.RED, 0.25) if it[0] == "volume-x" else Color(1, 1, 1, 0.08), 10, 9, 7)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_child(UI.icon(it[0], 20, UI.TEXT))
+		b.add_child(UI.icon(it[0], 22, UI.TEXT))
 		UI.tap(b, it[1], true)
 		h.add_child(b)
 	song_box.add_child(h)
-	song_box.add_child(UI.sp(0, 2))
+	if muted:
+		return
+	# two columns of songs keep the picker short on a phone
+	var g = GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 2)
 	for i in tr.size():
 		var playing = i == now
 		var r = UI.panel(Color(UI.accent, 0.22) if playing else Color(0, 0, 0, 0), 8, 8, 3)
-		var rh = UI.hb(8)
-		rh.add_child(UI.lbl("%d" % (i + 1), 16, UI.accent if playing else UI.DIM, "disp"))
-		rh.add_child(UI.lbl_fill(tr[i].title, 18, UI.TEXT if playing else (UI.MUTED if UI.song_on(tr[i].id) else UI.DIM), "semi" if playing else "body"))
-		rh.add_child(UI.lbl(tr[i].len, 15, UI.DIM, "cond"))
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rh = UI.hb(6)
+		rh.add_child(UI.lbl("%d" % (i + 1), 15, UI.accent if playing else UI.DIM, "disp"))
+		var tl = UI.lbl_fill(tr[i].title, 16, UI.TEXT if playing else (UI.MUTED if UI.song_on(tr[i].id) else UI.DIM), "semi" if playing else "body")
+		UI.fit(tl, 0.7)
+		rh.add_child(tl)
 		r.add_child(rh)
 		var idx = i
 		UI.tap(r, func(): UI.music_play(idx), true)
-		song_box.add_child(r)
+		g.add_child(r)
+	song_box.add_child(g)
+
+
+func _mute():
+	# the same switch as Settings > Music
+	var on = not G.settings.get("music", true)
+	G.settings["music"] = on
+	G.save_settings()
+	UI.music(on)
+	if on and UI.now_playing() < 0:
+		UI.music_play(UI.music_i)
+	UI.song_changed.emit()
 
 
 func _play_pause():

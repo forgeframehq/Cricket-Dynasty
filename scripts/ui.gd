@@ -94,15 +94,16 @@ func _ready():
 
 signal song_changed
 
-# The soundtrack. Each entry is [file name in assets/music, title, length].
+# The soundtrack (Sudhi's Suno songs, paid plan; OGG ~64 kbps). Each entry is [file in assets/music, title, length, language].
 const SONGS = [
-	["golden_hour", "Golden Hour", "4:37"],
-	["fever_dream", "Fever Dream", "4:22"],
-	["hands_up_tonight", "Hands Up Tonight", "4:04"],
-	["running_in_colour", "Running in Colour", "3:48"],
-	["after_the_lights", "After the Lights", "4:46"],
-	["we_own_the_night", "We Own the Night", "4:40"],
-	["no_saints", "No Saints", "4:47"],
+	["koi_nahi_aayega", "Koi Nahi Aayega", "3:28", "Hindi"],
+	["rong_dour", "Rong Dour", "3:06", "Bengali"],
+	["raat_hamari_hai", "Raat Hamari Hai", "3:02", "Urdu"],
+	["no_saints", "No Saints", "4:52", ""],
+	["golden_hour", "Golden Hour", "4:37", ""],
+	["fever_dream", "Fever Dream", "4:22", ""],
+	["hands_up_tonight", "Hands Up Tonight", "4:04", ""],
+	["we_own_the_night", "We Own the Night", "4:40", ""],
 ]
 var music_pl: AudioStreamPlayer = null
 var music_i := 0
@@ -203,11 +204,11 @@ func songs() -> Array:
 		return song_cache
 	song_cached = true
 	for sg in SONGS:
-		var path = "res://assets/music/%s.mp3" % sg[0]
+		var path = "res://assets/music/%s.ogg" % sg[0]
 		if ResourceLoader.exists(path):
-			song_cache.append({"id": sg[0], "title": sg[1], "len": sg[2], "path": path})
+			song_cache.append({"id": sg[0], "title": sg[1], "len": sg[2], "lang": sg[3], "path": path})
 	for i in range(1, 13):
-		var p2 = "res://assets/music/track_%d.mp3" % i
+		var p2 = "res://assets/music/track_%d.ogg" % i
 		if ResourceLoader.exists(p2):
 			song_cache.append({"id": "track_%d" % i, "title": "Track %d" % i, "len": "", "path": p2})
 	return song_cache
