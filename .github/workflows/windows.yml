@@ -1,0 +1,124 @@
+name: Build Windows PC
+
+on:
+  # manual, like the APK build
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_BASE: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+
+jobs:
+  # Fit test at desktop shapes (1080p, 768p laptop, 1440p ultrawide, 16:10 with big text) and the PC screen sizes.
+  # Anything cut off or pushed past its panel fails it, and then no PC build is made.
+  fit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shape: [pc_1080p, pc_1080p_80, pc_768p, pc_1440p_uw, pc_16x10_xl]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-v1
+
+      - name: Download Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin && cd ~/godot-bin
+          curl -fsSL -o godot.zip "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+
+      - name: Install xvfb and Mesa
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 >/dev/null
+          chmod +x ~/godot-bin/godot
+
+      - name: Import project
+        run: timeout 600 ~/godot-bin/godot --headless --path . --import || true
+
+      - name: Screenshot walk and layout audit
+        env:
+          GODOT: /home/runner/godot-bin/godot
+          OUT: /tmp/layout
+          JOBS: 1
+        run: bash dev/layout_check.sh ${{ matrix.shape }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fit-${{ matrix.shape }}
+          path: /tmp/layout
+          retention-days: 7
+
+  windows:
+    needs: fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and Windows export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-windows-v1
+
+      - name: Download Godot and Windows export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-cache/templates
+          cd ~/godot-cache
+          curl -fsSL -o godot.zip "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "$GODOT_BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j templates.tpz 'templates/windows_release_x86_64.exe' 'templates/windows_debug_x86_64.exe' 'templates/version.txt' -d templates
+          rm templates.tpz
+
+      - name: Install Godot
+        run: |
+          chmod +x ~/godot-cache/godot
+          sudo ln -sf ~/godot-cache/godot /usr/local/bin/godot
+          TPL=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$TPL"
+          cp ~/godot-cache/templates/* "$TPL/"
+          godot --version
+
+      - name: Import project
+        run: timeout 600 godot --headless --path . --import || true
+
+      - name: Export Windows build
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/CricketBoss.exe
+          ls -la build/windows
+          test -s build/windows/CricketBoss.exe
+
+      - name: Zip it
+        run: |
+          cp tools/pc/README.txt build/windows/
+          cd build/windows && zip -q -r ../CricketBoss-Windows.zip . && cd ../..
+          ls -la build/CricketBoss-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CricketBoss-Windows
+          path: build/CricketBoss-Windows.zip
+
+      - name: Publish to the "pc-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pc-latest >/dev/null 2>&1 || gh release create pc-latest --title "Latest PC build" --notes "Test build for Windows 10/11 (64-bit). Download CricketBoss-Windows.zip, unzip it anywhere and run CricketBoss.exe."
+          gh release upload pc-latest build/CricketBoss-Windows.zip --clobber

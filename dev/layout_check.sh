@@ -2,7 +2,7 @@
 # Fit check: the screenshot walk at the common phone and tablet shapes, every screen audited. A shape fails on any
 # text cut off or smaller than 14 px or shortened with "…", any box pushed past the screen or its panel, anything in the 3% band along the
 # edges (rounded corners, curved glass) or under the camera, or any script error. Exit code 1 if anything fails.
-#   dev/layout_check.sh [shape names...]     (no names: all shapes, 3 at a time)
+#   dev/layout_check.sh [shape names...]     (no names: all shapes, 3 at a time; pc_* = the Windows build: desktop UI size)
 # Env: GODOT (binary), JOBS (parallel walks), OUT (results folder)
 GODOT=${GODOT:-/tmp/Godot_v4.7.2-stable_linux.x86_64}
 JOBS=${JOBS:-3}
@@ -23,6 +23,11 @@ tablet_4x3      2048 1536
 fold_open_5x4   2208 1768
 small_16x9_xl   1280 720 text=2
 phone_21x9_xl   2520 1080 notch=100 text=2
+pc_1080p        1920 1080 pc ui=1
+pc_1080p_80     1920 1080 pc ui=2
+pc_768p         1366 768 pc ui=1
+pc_1440p_uw     3440 1440 pc ui=1
+pc_16x10_xl     1680 1050 pc text=2
 "
 want="$*"
 mkdir -p $OUT

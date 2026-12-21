@@ -761,19 +761,40 @@ func tap(c: Control, cb: Callable, stop := false):
 	c.set_meta("tap", true)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP if stop else Control.MOUSE_FILTER_PASS
 	c.set_meta("tp", null)
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	c.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if stop and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			wheel_up(c, e)
+		elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				c.set_meta("tp", e.global_position)
 				c.modulate = Color(1, 1, 1, 0.65)
 			else:
-				var st = c.get_meta("tp")
+				var st = c.get_meta("tp") if c.has_meta("tp") else null
 				c.set_meta("tp", null)
 				c.modulate = Color.WHITE
 				if st != null and st.distance_to(e.global_position) < 22:
 					sfx("click", -16.0)
 					cb.call())
 	c.mouse_exited.connect(func(): c.modulate = Color.WHITE)
+	# a mouse on a PC: a light lift under the pointer
+	c.mouse_entered.connect(func():
+		if PC.pc and not (c.has_meta("tp") and c.get_meta("tp") != null):
+			c.modulate = Color(1.12, 1.12, 1.12))
+
+
+func wheel_up(c: Control, e: InputEventMouseButton):
+	# a button that stops the mouse still lets the wheel scroll the list it sits in
+	var p = c.get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			var step = 90.0 * max(e.factor, 1.0)
+			if p.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+				p.scroll_vertical += int(step if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -step)
+			else:
+				p.scroll_horizontal += int(step if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -step)
+			return
+		p = p.get_parent()
 
 
 # Sudhi's gold icon set (assets/icons, ChatGPT): used where an icon stands on its own (rail, menu rows); small

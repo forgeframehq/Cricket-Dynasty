@@ -69,6 +69,7 @@ var stack: Array = []
 var sheet_node: Control = null
 var menu_node: Control = null
 var menu_key := ""
+var next_btn: Control = null       # the gold NEXT button (Space/Enter and a pad's Start press it)
 var dev = null
 var t_title := ""
 var t_sub := ""
@@ -105,6 +106,10 @@ func _ready():
 	if UI.rtl():
 		layout_direction = Control.LAYOUT_DIRECTION_RTL
 	root("menu")
+	if "--padtest" in ua:
+		dev = load("res://dev/padtest.gd").new()
+		dev.run(self)
+		return
 	if "--trailer" in ua:
 		dev = load("res://dev/trailer.gd").new()
 		dev.run(self)
@@ -622,6 +627,9 @@ func _build_top():
 		ch.add_child(sb2)
 	cb.add_child(ch)
 	cb.mouse_filter = Control.MOUSE_FILTER_STOP
+	cb.set_meta("pad", true)
+	cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	next_btn = cb
 	cb.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
@@ -685,8 +693,9 @@ func _build_top():
 	_squeeze_top.call_deferred(h, m, steps)
 
 
-func _squeeze_top(h: Control, m: MarginContainer, steps: Array):
-	if not is_instance_valid(h):
+func _squeeze_top(h, m, steps: Array):
+	# untyped: the top bar may be rebuilt (and these freed) before the deferred call runs
+	if not is_instance_valid(h) or not is_instance_valid(m):
 		return
 	var avail = topbar.size.x - m.get_theme_constant("margin_left") - m.get_theme_constant("margin_right")
 	for st in steps:
@@ -788,6 +797,16 @@ func _dock_tap(key: String):
 		close_menu()
 	else:
 		open_menu(key)
+
+
+func press_next():
+	# keyboard / controller: the same as tapping the gold NEXT button
+	if next_btn == null or not is_instance_valid(next_btn) or not next_btn.is_visible_in_tree():
+		return
+	if sheet_node != null or menu_node != null or intro_node != null:
+		return
+	UI.sfx("click", -16.0)
+	_continue(cont_state().get("season", false))
 
 
 func cont_state() -> Dictionary:

@@ -230,6 +230,8 @@ func _look(row: Control):
 		_put("text", i)
 		UI.main.reskin(), 20, 7))
 	v.add_child(UI.sp(0, 2))
+	if PC.pc:
+		_pc(v)
 	_head(v, "More looks")
 	for k in UI.SKINS:
 		var on = k.id == cur
@@ -278,6 +280,34 @@ func _look(row: Control):
 		_put("tips_seen", [])
 		UI.toast("Tips will show again on each screen", UI.GREEN), "ghost", "", 42)
 	v.add_child(tb)
+
+
+func _pc(v: Control):
+	# PC only: window mode, how much the screen holds, and the keys
+	_head(v, "Window")
+	v.add_child(UI.seg(["Full screen", "Window"], 0 if PC.full() else 1, func(i):
+		PC.set_full(i == 0)
+		refresh(), 20, 7))
+	v.add_child(UI.sp(0, 2))
+	_head(v, "Screen size")
+	v.add_child(UI.seg(PC.UI_SIZES.map(func(x): return x[0]), PC.ui_size(), func(i):
+		PC.set_ui_size(i), 20, 7))
+	v.add_child(UI.sp(0, 2))
+	v.add_child(UI.btn("Keys and controller", func(): _keys(), "secondary", "layout-grid", 48))
+	v.add_child(UI.sp(0, 2))
+
+
+func _keys():
+	UI.sheet("Keys and controller", func(v):
+		for r in [["Esc", "Back"], ["Space or Enter", "NEXT (the gold button)"], ["Arrows or Tab", "Move the highlight"],
+				["Enter", "Press the highlighted button"], ["Page Up / Down", "Scroll"], ["F11 or Alt+Enter", "Full screen or window"],
+				["Controller", "D-pad or left stick moves, A presses, B goes back"], ["", "Start = NEXT, LB / RB = menu tabs, right stick scrolls"]]:
+			var h = UI.hb(12)
+			var k = UI.lbl(r[0], 18, UI.accent, "xbold")
+			k.custom_minimum_size = Vector2(190, 0)
+			h.add_child(k)
+			h.add_child(UI.lbl_fill(r[1], 18, UI.TEXT))
+			v.add_child(h))
 
 
 func _show_errors():
