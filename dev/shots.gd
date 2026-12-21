@@ -196,6 +196,16 @@ func run(m):
 	main.open("new_career", {"slot": 2})
 	var nc = top()
 	await snap("new_you")
+	# the year drop-down open (our own list: a drag scrolls, a clean tap picks)
+	var dds = nc.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("sel"))
+	if dds.size() >= 3:
+		for pr in [true, false]:
+			var ev = InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = pr
+			dds[2].gui_input.emit(ev)
+		await snap("new_year_pick")
+		UI.close_sheet()
 	nc.fn = "Sudhi"
 	nc.ln = "Test"
 	nc.step = 1

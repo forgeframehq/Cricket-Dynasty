@@ -166,17 +166,9 @@ func _age() -> int:
 	return a
 
 
-func _option(items: Array, sel: int, cb: Callable, minw := 0) -> OptionButton:
-	var ob = OptionButton.new()
-	for it in items:
-		ob.add_item(str(it))
-	ob.select(clampi(sel, 0, items.size() - 1))
-	ob.custom_minimum_size = Vector2(minw, 48)
-	ob.add_theme_font_override("font", UI.fonts["semi"])
-	ob.add_theme_font_size_override("font_size", 19)
-	ob.get_popup().add_theme_font_size_override("font_size", 22)
-	ob.item_selected.connect(cb)
-	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+func _option(items: Array, sel: int, cb: Callable, minw := 0, title := "Choose") -> Control:
+	var ob = UI.dropdown(items, sel, cb, 19, title, 48)
+	ob.custom_minimum_size.x = minw
 	return ob
 
 
@@ -202,11 +194,11 @@ func _you(h: HBoxContainer):
 	var years = []
 	for y in range(year - 75, year - 23):
 		years.append(str(y))
-	dr.add_child(_option(days, int(dob[2]) - 1, func(i): dob[2] = i + 1))
-	dr.add_child(_option(MONTHS, int(dob[1]) - 1, func(i): dob[1] = i + 1))
+	dr.add_child(_option(days, int(dob[2]) - 1, func(i): dob[2] = i + 1, 0, "Day"))
+	dr.add_child(_option(MONTHS, int(dob[1]) - 1, func(i): dob[1] = i + 1, 0, "Month"))
 	dr.add_child(_option(years, int(dob[0]) - (year - 75), func(i):
 		dob[0] = year - 75 + i
-		refresh()))
+		refresh(), 0, "Year"))
 	var al = UI.lbl("Age %d" % _age(), 18, UI.TEXT, "semi")
 	dr.add_child(al)
 	v.add_child(dr)
@@ -853,35 +845,28 @@ func _custom(h: HBoxContainer):
 		v.add_child(gap)
 		var row = UI.hb(8)
 		row.add_child(UI.lbl("Replaces", 15, UI.MUTED, "semi"))
-		var ob = OptionButton.new()
-		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ob.custom_minimum_size = Vector2(0, 46)
-		ob.fit_to_longest_item = false      # its width follows the card, not the longest club name
-		ob.clip_text = true
-		ob.add_theme_font_override("font", UI.fonts["semi"])
-		ob.add_theme_font_size_override("font_size", 16)
-		ob.get_popup().add_theme_font_size_override("font_size", 22)
-		ob.add_item("Nobody (not in the league)")
+		var items = ["Nobody (not in the league)"]
 		var ids = []
+		var cur = 0
 		for cid in L.clubs:
 			if taken.has(cid) and taken[cid] != F.key:
 				continue
 			if swaps.get(F.key, -1) == cid:
-				ob.add_item("%s (in its place)" % F.place)
+				items.append("%s (in its place)" % F.place)
 			else:
-				ob.add_item(world.clubs[cid].name)
+				items.append(world.clubs[cid].name)
 			ids.append(cid)
 			if swaps.get(F.key, -1) == cid:
-				ob.select(ids.size())
+				cur = ids.size()
 		var fk = F.key
-		ob.item_selected.connect(func(i):
+		var ob = UI.dropdown(items, cur, func(i):
 			if i <= 0:
 				swaps.erase(fk)
 			else:
 				swaps[fk] = ids[i - 1]
 			club_i = -1
 			_rebuild()
-			refresh())
+			refresh(), 16, "Replaces", 46)
 		row.add_child(ob)
 		v.add_child(row)
 		grid.add_child(p)
@@ -961,26 +946,22 @@ func _own_editor(h: HBoxContainer):
 	r2.add_child(gv)
 	v.add_child(r2)
 	v.add_child(UI.caps("Replaces", 14, UI.MUTED))
-	var ob = OptionButton.new()
-	ob.custom_minimum_size = Vector2(0, 46)
-	ob.fit_to_longest_item = false
-	ob.clip_text = true
-	ob.add_theme_font_override("font", UI.fonts["semi"])
-	ob.add_theme_font_size_override("font_size", UI.fs(18))
-	ob.get_popup().add_theme_font_size_override("font_size", UI.fs(22))
 	var taken = {}
 	for k in swaps:
 		taken[swaps[k]] = true
+	var items = []
 	var ids = []
+	var cur = -1
 	for cid in L.clubs:
 		if taken.has(cid):
 			continue
-		ob.add_item(world.clubs[cid].name if cid != int(own.cid) else "(the team it replaced)")
+		items.append(world.clubs[cid].name if cid != int(own.cid) else "(the team it replaced)")
 		ids.append(cid)
 		if cid == int(own.cid):
-			ob.select(ids.size() - 1)
-	if int(own.cid) < 0 and not ids.is_empty():
-		ob.select(ids.size() - 1)
+			cur = ids.size() - 1
+	if cur < 0:
+		cur = ids.size() - 1
+	var ob = UI.dropdown(items, cur, func(_i): pass, 18, "Replaces", 46)
 	v.add_child(ob)
 	# right: colours and crest with a live preview
 	var rb = _box(0, 8)
@@ -1049,7 +1030,8 @@ func _own_editor(h: HBoxContainer):
 		if own.place.strip_edges() == "" or own.nick.strip_edges() == "":
 			UI.toast("Give it a city and a nickname", UI.AMBER)
 			return
-		own.cid = ids[ob.selected] if ob.selected >= 0 and ob.selected < ids.size() else -1
+		var osel = int(ob.get_meta("sel"))
+		own.cid = ids[osel] if osel >= 0 and osel < ids.size() else -1
 		own_edit = false
 		club_i = -1
 		_rebuild()

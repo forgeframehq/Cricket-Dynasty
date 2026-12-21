@@ -1250,3 +1250,65 @@ func clubbar(right: Control = null) -> Control:
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(right)
 	return margin(h, 24, 8, 24, 12)
+
+
+func dropdown(items: Array, sel: int, cb: Callable, size := 19, title := "Choose", h := 48) -> PanelContainer:
+	# our own drop-down: tap opens a sheet list where a drag only scrolls and a clean tap picks (Godot's OptionButton
+	# picked the row under the finger as soon as a drag started on Android). The current index is meta "sel".
+	var p = panel(Color(1, 1, 1, 0.06), 10, 14, 4, LINE)
+	p.custom_minimum_size = Vector2(0, h)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sel = clampi(sel, 0, max(0, items.size() - 1))
+	p.set_meta("sel", sel)
+	var row = hb(8)
+	var l = lbl(str(items[sel]) if not items.is_empty() else "", size, TEXT, "semi")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(l)
+	row.add_child(icon("chevron-down", 20, MUTED))
+	p.add_child(row)
+	var open = func():
+		var cur = int(p.get_meta("sel"))
+		var longest = 0
+		for it in items:
+			longest = max(longest, str(it).length())
+		var cols = 1 if longest > 14 else (3 if longest > 6 else 5)
+		var build = func(v: VBoxContainer):
+			var g = GridContainer.new()
+			g.columns = cols
+			g.add_theme_constant_override("h_separation", 8)
+			g.add_theme_constant_override("v_separation", 8)
+			var mine: Control = null
+			for i in items.size():
+				var on = i == cur
+				var c = panel(accent if on else Color(1, 1, 1, 0.06), 10, 14, 10)
+				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var t = lbl(str(items[i]), 22, on_color(accent) if on else TEXT, "semi")
+				t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if cols > 1 else HORIZONTAL_ALIGNMENT_LEFT
+				t.clip_text = true
+				t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				c.add_child(t)
+				var k = i
+				tap(c, func():
+					p.set_meta("sel", k)
+					l.text = str(items[k])
+					close_sheet()
+					cb.call(k))
+				g.add_child(c)
+				if on:
+					mine = c
+			v.add_child(g)
+			if mine != null:
+				# open with the current choice in view
+				var sc = func():
+					var s = v.get_parent()
+					while s != null and not s is ScrollContainer:
+						s = s.get_parent()
+					if s != null and is_instance_valid(mine):
+						s.ensure_control_visible(mine)
+				sc.call_deferred()
+				get_tree().create_timer(0.05).timeout.connect(sc)
+		sheet(title, build)
+	tap(p, open, true)
+	return p

@@ -871,18 +871,12 @@ func _plan_bowling(v: VBoxContainer, t: Dictionary, tac: Dictionary, inn: Dictio
 		g.add_child(UI.lbl(over_txt, 16, UI.RED if used + pl > E.MAX_OVERS else UI.TEXT, "xbold"))
 		var per = tac.per.get(str(pid), {})
 		var plans = ["auto", "stumps", "yorkers", "short", "slower", "wide"]
-		var ob = OptionButton.new()
-		for pn_ in ["Bowler's choice", "Attack the stumps", "Yorkers", "Short ball", "Slower balls", "Wide line"]:
-			ob.add_item(pn_)
-		ob.select(max(0, plans.find(str(per.get("plan", "auto")))))
-		ob.add_theme_font_override("font", UI.fonts["semi"])
-		ob.add_theme_font_size_override("font_size", 15)
-		ob.get_popup().add_theme_font_size_override("font_size", 22)
-		ob.custom_minimum_size = Vector2(170, 36)
-		ob.item_selected.connect(func(i):
+		var ob = UI.dropdown(["Bowler's choice", "Attack the stumps", "Yorkers", "Short ball", "Slower balls", "Wide line"],
+				max(0, plans.find(str(per.get("plan", "auto")))), func(i):
 			var pp = tac.per.get(str(id), {})
 			pp["plan"] = plans[i]
-			tac.per[str(id)] = pp)
+			tac.per[str(id)] = pp, 15, "%s %s: plan" % [p.fn, p.ln], 36)
+		ob.custom_minimum_size.x = 170
 		g.add_child(ob)
 	v.add_child(g)
 	# the field for each phase (used when the over-break field is left on Auto)
