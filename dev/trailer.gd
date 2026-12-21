@@ -95,7 +95,7 @@ func run(m):
 		au._bid()
 		await main.get_tree().create_timer(0.8).timeout
 		au._start_ticks()
-		await main.get_tree().create_timer(7.0).timeout
+		await main.get_tree().create_timer(12.0).timeout
 		mark_end(c1)
 		au.ticking = false
 		AU_sim_rest()
@@ -108,6 +108,7 @@ func run(m):
 		guard += 1
 	main.root("home")
 	await hold("home_matchday", 3.0)
+	_boost_xi()
 	var f = G.user_fixture_today()
 	main.root("match", {"fx": f})
 	await hold("match_pre", 3.0)
@@ -212,6 +213,15 @@ func _plain_names():
 			for k in ["fn", "ln"]:
 				if FAMOUS.has(str(p.get(k, ""))):
 					p[k] = FAMOUS[p[k]]
+
+
+func _boost_xi():
+	# staged for the trailer: the user's side gets a few points everywhere so the featured match is usually a win
+	for pid in G.uc().players:
+		var p = G.s.players[pid]
+		for k in p.r:
+			p.r[k] = minf(20.0, p.r[k] + 3.0)
+		load("res://scripts/world.gd").sync(p)
 
 
 func play_over(mt):
