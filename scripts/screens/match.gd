@@ -1730,7 +1730,7 @@ func _squeeze_header():
 	for c in hdr_chips:
 		if is_instance_valid(c):
 			c.visible = true
-	var room = hdr_box.get_parent().get_parent().size.x - 32.0
+	var room = hdr_box.get_parent().get_parent().size.x - 96.0     # margins plus a notch-sized safety band
 	if room <= 0:
 		return
 	for c in hdr_chips:
