@@ -185,16 +185,29 @@ func _play_intro() -> bool:
 	gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gl.modulate.a = 0.0
+	gl.clip_contents = true
 	o.add_child(gl)
+	# the logo frame's own dark green, so the frame can shrink without a visible edge
+	var gbg = ColorRect.new()
+	gbg.color = Color8(1, 16, 11)
+	gbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gl.add_child(gbg)
 	var vp: VideoStreamPlayer = null
 	if ResourceLoader.exists("res://assets/intro.ogv"):
+		# the film fills the screen without stretching: 16:9 scaled to cover, the overflow cropped
+		var arc = AspectRatioContainer.new()
+		arc.ratio = 16.0 / 9.0
+		arc.stretch_mode = AspectRatioContainer.STRETCH_COVER
+		arc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gl.add_child(arc)
 		vp = VideoStreamPlayer.new()
 		vp.stream = _intro_stream()
 		vp.expand = true
-		vp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vp.volume_db = -80.0
-		gl.add_child(vp)
+		arc.add_child(vp)
 	var endf = TextureRect.new()
 	if ResourceLoader.exists("res://assets/intro_end.jpg"):
 		endf.texture = load("res://assets/intro_end.jpg")
@@ -204,19 +217,20 @@ func _play_intro() -> bool:
 	endf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	endf.visible = vp == null
 	gl.add_child(endf)
-	var tap = UI.lbl("TAP TO BEGIN", 34, Color.WHITE, "xbold")
+	var tap = UI.lbl("TAP TO BEGIN", 40, Color.WHITE, "xbold")
 	tap.add_theme_constant_override("outline_size", 8)
 	tap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tap.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	tap.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	tap.offset_top = -86
-	tap.offset_bottom = -40
+	tap.offset_top = -92
+	tap.offset_bottom = -44
 	tap.modulate.a = 0.0
 	tap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gl.add_child(tap)
 	intro_hold = func():
-		# the logo frame stays, TAP TO BEGIN pulses; the next tap opens the menu
+		# the film's last frame stays, then glides up and smaller to make room, and TAP TO BEGIN fades in under the
+		# logo (never on top of it); the next tap opens the menu
 		if intro_stage >= 2:
 			return
 		intro_stage = 2
@@ -225,9 +239,17 @@ func _play_intro() -> bool:
 			vp.stop()
 			vp.visible = false
 		gl.modulate.a = 1.0
-		var pt = tap.create_tween().set_loops()
-		pt.tween_property(tap, "modulate:a", 1.0, 0.7)
-		pt.tween_property(tap, "modulate:a", 0.35, 0.7)
+		endf.pivot_offset = Vector2(endf.size.x * 0.5, 0.0)
+		var mv = endf.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		mv.tween_interval(0.5)
+		mv.tween_property(endf, "scale", Vector2(0.8, 0.8), 1.1)
+		var pt = tap.create_tween()
+		pt.tween_interval(1.3)
+		pt.tween_property(tap, "modulate:a", 1.0, 0.6)
+		pt.tween_callback(func():
+			var lp = tap.create_tween().set_loops()
+			lp.tween_property(tap, "modulate:a", 0.4, 0.8)
+			lp.tween_property(tap, "modulate:a", 1.0, 0.8))
 	var start_film = func():
 		if intro_stage >= 1:
 			return
