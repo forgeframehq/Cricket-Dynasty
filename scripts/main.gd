@@ -193,21 +193,14 @@ func _play_intro() -> bool:
 	gbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gl.add_child(gbg)
-	var vp: VideoStreamPlayer = null
-	if ResourceLoader.exists("res://assets/intro.ogv"):
-		# the film fills the screen without stretching: 16:9 scaled to cover, the overflow cropped
-		var arc = AspectRatioContainer.new()
-		arc.ratio = 16.0 / 9.0
-		arc.stretch_mode = AspectRatioContainer.STRETCH_COVER
-		arc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gl.add_child(arc)
-		vp = VideoStreamPlayer.new()
-		vp.stream = _intro_stream()
-		vp.expand = true
-		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vp.volume_db = -80.0
-		arc.add_child(vp)
+	# the film: 200 WebP frames drawn by the game itself (no video decoder: Android cut the Theora film short twice)
+	var film = TextureRect.new()
+	film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gl.add_child(film)
+	var has_film = FileAccess.file_exists("res://assets/intro_film.bin")
 	var endf = TextureRect.new()
 	if ResourceLoader.exists("res://assets/intro_end.jpg"):
 		endf.texture = load("res://assets/intro_end.jpg")
@@ -215,7 +208,7 @@ func _play_intro() -> bool:
 	endf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	endf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	endf.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	endf.visible = vp == null
+	endf.visible = not has_film
 	gl.add_child(endf)
 	var tap = UI.lbl("TAP TO BEGIN", 40, Color.WHITE, "xbold")
 	tap.add_theme_constant_override("outline_size", 8)
@@ -235,9 +228,7 @@ func _play_intro() -> bool:
 			return
 		intro_stage = 2
 		endf.visible = true
-		if vp != null and is_instance_valid(vp):
-			vp.stop()
-			vp.visible = false
+		film.visible = false
 		gl.modulate.a = 1.0
 		endf.pivot_offset = Vector2(endf.size.x * 0.5, 0.0)
 		var mv = endf.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -257,21 +248,8 @@ func _play_intro() -> bool:
 		card.visible = false
 		gl.modulate.a = 1.0
 		UI.intro_song("no_saints")
-		if vp != null:
-			# the logo comes when the film has really reached its end (a phone that stopped early is sent on to the
-			# logo by the watchdog below, never cut short by a stray "finished")
-			vp.finished.connect(func():
-				if not is_instance_valid(vp) or vp.stream_position >= 9.0:
-					intro_hold.call()
-				else:
-					vp.play()
-					vp.stream_position = intro_pos)
-			vp.play()
-			# safety nets: the watchdog (film stuck for 2 s) and a 14 s limit send it on to the logo
-			get_tree().create_timer(14.0).timeout.connect(func():
-				if intro_stage == 1:
-					intro_hold.call())
-			_intro_watch(vp)
+		if has_film:
+			_play_film(film)
 		else:
 			intro_hold.call()
 	intro_film = start_film
@@ -289,51 +267,41 @@ func _play_intro() -> bool:
 	return true
 
 
-func _intro_stream() -> VideoStream:
-	# Android reads files inside the APK through a slow, compressed stream; the film plays from a plain copy in
-	# user:// instead (made once, refreshed when the film changes size)
-	var src = "res://assets/intro.ogv"
-	var dst = "user://intro.ogv"
-	var f = FileAccess.open(src, FileAccess.READ)
-	if f != null:
-		var n = f.get_length()
-		var have = FileAccess.open(dst, FileAccess.READ)
-		var same = have != null and have.get_length() == n
-		if have != null:
-			have.close()
-		if not same:
-			var buf = f.get_buffer(n)
-			var w = FileAccess.open(dst, FileAccess.WRITE)
-			if w != null:
-				w.store_buffer(buf)
-				w.close()
-		f.close()
-		if FileAccess.file_exists(dst):
-			var vs = VideoStreamTheora.new()
-			vs.file = dst
-			return vs
-	return load(src)
-
-
-var intro_pos := 0.0
-
-
-func _intro_watch(vp: VideoStreamPlayer):
-	# remembers how far the film got; if it stops moving for 2 s mid-film, the logo comes
-	var still = 0.0
-	while intro_stage == 1 and is_instance_valid(vp):
-		await get_tree().create_timer(0.25).timeout
-		if not is_instance_valid(vp) or intro_stage != 1:
-			return
-		var pos = vp.stream_position
-		if pos > intro_pos + 0.01:
-			intro_pos = pos
-			still = 0.0
-		else:
-			still += 0.25
-			if still >= 2.0:
-				intro_hold.call()
-				return
+func _play_film(film: TextureRect):
+	# reads the packed frames (dev/pack_intro.py) and shows each at its time; a slow phone skips frames instead of
+	# slowing down, so the film always takes its 10 s and always ends on the logo
+	var f = FileAccess.open("res://assets/intro_film.bin", FileAccess.READ)
+	if f == null:
+		intro_hold.call()
+		return
+	var buf = f.get_buffer(f.get_length())
+	f.close()
+	if buf.size() < 12 or buf.slice(0, 4).get_string_from_ascii() != "CBF1":
+		intro_hold.call()
+		return
+	var n = buf.decode_u32(4)
+	var fps = max(1, buf.decode_u32(8))
+	var tex: ImageTexture = null
+	var shown = -1
+	var t0 = Time.get_ticks_msec()
+	while intro_stage == 1 and is_instance_valid(film):
+		var i = int((Time.get_ticks_msec() - t0) / 1000.0 * fps)
+		if i >= n:
+			break
+		if i != shown:
+			var off = buf.decode_u32(12 + i * 8)
+			var ln = buf.decode_u32(16 + i * 8)
+			var img = Image.new()
+			if img.load_webp_from_buffer(buf.slice(off, off + ln)) == OK:
+				if tex == null or tex.get_size() != Vector2(img.get_size()):
+					tex = ImageTexture.create_from_image(img)
+					film.texture = tex
+				else:
+					tex.update(img)
+			shown = i
+		await get_tree().process_frame
+	if intro_stage == 1:
+		intro_hold.call()
 
 
 func _intro_tap():
