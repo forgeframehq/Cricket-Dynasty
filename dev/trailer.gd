@@ -9,6 +9,7 @@ var main
 var out_dir := "/tmp/trailer"
 var cues: Array = []
 var club_name := "Bengaluru Royals"
+var png := false        # png: also save a PNG still of every held shot
 
 
 func frame() -> int:
@@ -19,6 +20,10 @@ func hold(tag: String, secs: float):
 	# let the screen settle, then mark the shot and let it run for secs
 	await main.get_tree().create_timer(0.35).timeout
 	var a = frame()
+	if png:
+		# full-quality stills for store pages and hand-made trailers
+		DirAccess.make_dir_recursive_absolute(out_dir + "/stills")
+		main.get_viewport().get_texture().get_image().save_png(out_dir + "/stills/%02d_%s.png" % [cues.size(), tag])
 	await main.get_tree().create_timer(secs).timeout
 	cues.append({"tag": tag, "start": a, "end": frame()})
 	print("cue ", tag, " ", a, "-", frame())
@@ -32,6 +37,9 @@ func mark_start(tag: String) -> Dictionary:
 
 func mark_end(c: Dictionary):
 	c.end = frame()
+	if png:
+		DirAccess.make_dir_recursive_absolute(out_dir + "/stills")
+		main.get_viewport().get_texture().get_image().save_png(out_dir + "/stills/%02d_%s_end.png" % [cues.size(), c.tag])
 	print("cue ", c.tag, " ", c.start, "-", c.end)
 
 
@@ -44,6 +52,8 @@ func run(m):
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out_dir = a.substr(4)
+		if a == "png":
+			png = true
 		if a.begins_with("club="):
 			club_name = a.substr(5)
 	G.settings["mspeed"] = 1

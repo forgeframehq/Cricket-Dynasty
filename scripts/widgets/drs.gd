@@ -92,8 +92,21 @@ func _lbw(given: bool, truth: bool):
 	]
 
 
+var snd := 0          # review sounds played so far: 1 whoosh, 2 tracking, 3 decision
+
+
 func _process(d: float):
 	t += d
+	# ElevenLabs review sounds: whoosh in, tracking hum, then the decision sting
+	if snd == 0:
+		snd = 1
+		UI.sfx("m_review_start", -8.0)
+	elif snd == 1 and t > 0.6:
+		snd = 2
+		UI.sfx("m_ball_tracking", -12.0)
+	elif snd == 2 and t > 2.3 + verdict.size() * 0.6 + 0.4:
+		snd = 3
+		UI.sfx("m_review_out" if out else "m_review_not_out", -6.0)
 	queue_redraw()
 	if t > 7.5 and not done_shown:
 		_close()

@@ -1422,7 +1422,6 @@ func _show_drs(ev: Dictionary):
 	var w = DRS.new()
 	w.setup(ev.appeal, int(ev.get("inn", 0)) * 1000 + int(m.inns[m.cur].balls) + int(ev.get("bat", 0)) * 7)
 	UI.main.add_child(w)
-	UI.sfx("message", -10.0)
 	await w.finished
 
 
@@ -1431,7 +1430,6 @@ func _show_dls():
 	var w = DLS.new()
 	w.setup(G.s.clubs[m.teams[inn.bat].cid].name, m.overs, int(m.rain.target), m.rain.score, int(m.rain.at_balls), m.inns[0].runs)
 	UI.main.add_child(w)
-	UI.sfx("message", -10.0)
 	await w.finished
 
 
@@ -1532,10 +1530,7 @@ func _run():
 			if not is_inside_tree() or not running:
 				return
 		var fast = mode != "over"
-		if ev.get("wkt") != null:
-			UI.sfx("groan" if _batting() else "cheer", -12.0)
-		elif ev.get("bat_runs", 0) >= 6:
-			UI.sfx("cheer", -14.0)
+		_ball_sounds(ev, fast)
 		var wait = SPEEDS[int(G.settings.get("mspeed", 1))]
 		if fast:
 			wait = 0.04 if mode == "to" else 0.0
@@ -1550,6 +1545,32 @@ func _run():
 			return
 
 
+func _ball_sounds(ev: Dictionary, fast: bool):
+	# the crowd reacts from the user's side: their wickets and boundaries are cheered, the other side's groaned
+	# (ElevenLabs sound effects, 2026-12-21). While simming ahead only the big moments make a sound.
+	var w = ev.get("wkt")
+	var mine = _batting()
+	if w != null:
+		if not fast:
+			UI.sfx("m_bowled" if w.how == "bowled" else "m_appeal", -10.0)
+		UI.sfx("m_groan_wicket" if mine else "m_cheer_wicket", -9.0)
+	elif ev.get("bat_runs", 0) >= 6:
+		if not fast:
+			UI.sfx("m_bat_hit", -8.0)
+		UI.sfx("m_cheer_six", -9.0 if mine else -17.0)
+	elif ev.get("bat_runs", 0) == 4:
+		if not fast:
+			UI.sfx("m_bat_hit", -8.0)
+			UI.sfx("m_cheer_four", -10.0 if mine else -18.0)
+	elif not fast and ev.get("bat_runs", 0) == 0 and ev.get("extra", "") == "" and ("Beaten" in str(ev.text) or "missed" in str(ev.text) or "Inside edge" in str(ev.text)):
+		UI.sfx("m_near_miss", -12.0)
+	match str(ev.get("moment", "")):
+		"milestone", "hattrick":
+			UI.sfx("m_milestone", -8.0)
+		"last_over":
+			UI.sfx("m_last_over", -8.0)
+
+
 # ---------------------------------------------------------------- the end
 
 func _finish():
@@ -1561,7 +1582,7 @@ func _finish():
 		G.ui.erase("break_seen")
 		G.autosave()
 		var won = f.res.win_cid == G.s.user.club
-		UI.sfx("applause" if won else "groan", -8.0)
+		UI.sfx("m_win" if won else "m_loss", -6.0)
 	args["view"] = true
 	args["just"] = true
 	refresh()

@@ -457,6 +457,9 @@ func step_ball() -> Dictionary:
 	if inn.bowler == -1:
 		begin_over()
 	var ev = _deliver(inn)
+	var more = _cmore(inn, ev)
+	if more != "":
+		ev.text += "  " + more
 	events.append(ev)
 	if pending != null:
 		return ev
@@ -1172,6 +1175,7 @@ func _nm(pid: int) -> String:
 const C_DOT = ["Defended back to %B.", "Beaten outside off.", "Played and missed.", "Straight to the fielder at cover.", "Dug out. Dot ball.", "Tight line, no run.", "Pushed to mid-off, no run."]
 const C_ONE = ["Worked to deep midwicket for one.", "Dabbed to third man, a single.", "Pushed into the gap for one.", "Clipped off the pads for a single.", "Driven to long-off, one."]
 const C_TWO = ["Placed into the gap, they come back for two.", "Good running, two.", "Swept fine, they hurry back for the second."]
+const C_DOT_X = ["Good length, no run.", "Squared up, but he survives.", "Inside edge onto the pad.", "Left alone outside off."]
 const C_FOUR = ["FOUR! Cracked through the covers.", "FOUR! Pulled hard, one bounce over the rope.", "FOUR! Glanced fine, no chance for the fielder.", "FOUR! Driven straight past %B.", "FOUR! Cut away square."]
 const C_SIX = ["SIX! Launched over long-on!", "SIX! Into the second tier!", "SIX! Picked up over midwicket.", "SIX! Clean strike straight down the ground.", "SIX! Ramped over the keeper's head!"]
 
@@ -1199,7 +1203,7 @@ func _ctext(ev: Dictionary, inn: Dictionary) -> String:
 	if ev.has("dropped"):
 		return t + UI.t("DROPPED! %s puts it down." % _nm(ev.dropped))
 	var pre = "No ball! " if ev.extra == "nb" else ""
-	var L = C_DOT
+	var L = C_DOT + C_DOT_X
 	match ev.bat_runs:
 		1: L = C_ONE
 		2: L = C_TWO
@@ -1207,3 +1211,59 @@ func _ctext(ev: Dictionary, inn: Dictionary) -> String:
 		4: L = C_FOUR
 		6: L = C_SIX
 	return t + UI.t(pre) + UI.t(L[r.randi() % L.size()]).replace("%B", bw)
+
+
+func _cmore(inn: Dictionary, ev: Dictionary) -> String:
+	# a second line for the moments that matter: milestones, stands, hat-tricks, big wickets, the chase going down to the wire
+	if ev.is_empty() or inn.get("so", false):
+		return ""
+	var out = []
+	if not inn.has("hat"):
+		inn["hat"] = {}
+	var bw = ev.bwl
+	if ev.wkt != null:
+		var w = ev.wkt
+		if w.how != "run out":
+			inn.hat[bw] = int(inn.hat.get(bw, 0)) + 1
+			if inn.hat[bw] == 2:
+				out.append(UI.t("%s is on a hat-trick!") % _nm(bw))
+			elif inn.hat[bw] == 3:
+				out.append(UI.t("HAT-TRICK! Three in three for %s!") % _nm(bw))
+				ev["moment"] = "hattrick"
+		if inn.card.has(w.out) and int(inn.card[w.out].r) >= 40:
+			out.append(UI.t("Huge wicket. %s goes for %d.") % [_nm(w.out), int(inn.card[w.out].r)])
+	elif ev.get("legal", true):
+		inn.hat[bw] = 0
+	if ev.wkt == null and inn.card.has(ev.bat) and int(ev.bat_runs) > 0:
+		var c = int(inn.card[ev.bat].r)
+		var prev = c - int(ev.bat_runs)
+		for m in [50, 100, 150]:
+			if prev < m and c >= m:
+				ev["moment"] = "milestone"
+				if m == 50:
+					out.append(UI.t("FIFTY for %s! Bat raised to the crowd.") % _nm(ev.bat))
+				else:
+					out.append(UI.t("%d for %s! The whole ground is on its feet!") % [m, _nm(ev.bat)])
+	if ev.wkt == null:
+		var pt = int(inn.part[0])
+		var pp = pt - int(ev.runs)
+		for m in [50, 100]:
+			if pp < m and pt >= m:
+				out.append(UI.t("The partnership passes %d.") % m)
+	if inn.target != null and not innings_over():
+		var need = int(inn.target) - int(inn.runs)
+		var left = overs * 6 - int(inn.balls)
+		if need > 0 and left > 0:
+			if left == 1:
+				out.append(UI.t("%d needed off the final ball!") % need)
+			elif left == 6 and ev.get("legal", true):
+				out.append(UI.t("%d needed off the last over.") % need)
+				if need <= 24:
+					ev["moment"] = "last_over"
+			elif left < 6 and need <= left * 6:
+				out.append(UI.t("%d off %d now.") % [need, left])
+			elif left % 6 == 0 and left <= 48 and ev.get("legal", true):
+				var rr = need * 6.0 / left
+				if rr >= 10.0:
+					out.append(UI.t("Required rate up to %.1f.") % rr)
+	return " ".join(out)
