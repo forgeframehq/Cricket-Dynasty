@@ -986,10 +986,7 @@ func _header():
 	h.add_child(MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac")))
 	if cond.dew and m.cur >= 1:
 		h.add_child(MN.cond_chip("Dew on", Color("7dd3fc")))
-	if m.cur >= 1:
-		var first = m.inns[0]
-		var fc = G.s.clubs[m.teams[first.bat].cid]
-		h.add_child(MN.cond_chip("Target %d" % (int(m.inns[0].runs) + 1), UI.TEXT))
+	# no Target chip in the chase: the red NEED box already says it, and the bar has to fit the narrowest screens
 	body.add_child(UI.margin(h, 16, 8, 16, 2))
 
 
