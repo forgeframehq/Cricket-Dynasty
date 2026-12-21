@@ -249,6 +249,21 @@ func run(m):
 	for t in [2, 3]:
 		main.root("squad", {"tab": t})
 		await snap("squad_tab%d" % t)
+	# fielding: a saved field of the user's own, the Fielding tab, the picker and the editor (a 5-out field checked
+	# against the powerplay rules shows red fielders)
+	var FLD = load("res://scripts/field.gd")
+	var tac = load("res://scripts/screens/squad.gd").tac_of(G.uc())
+	FLD.lib(tac).append({"id": "c1", "name": "Death trap with a very long name", "spots": FLD.preset("death").spots.duplicate(true), "pp": false})
+	tac.field["death"] = "c1"
+	main.root("squad", {"tab": 5})
+	await snap("squad_fielding")
+	load("res://scripts/screens/field_edit.gd").pick(tac, true, "c1", func(_v): pass)
+	await snap("field_pick")
+	UI.close_sheet()
+	main.open("field_edit", {"id": "", "pp": true, "from": "defensive"})
+	await snap("field_edit")
+	main.open("field_edit", {"id": "c1"})
+	await snap("field_edit_saved")
 	for pg in [0, 1, 2]:
 		main.root("player", {"pid": G.uc().players[1], "page": pg})
 		await snap("player_p%d" % pg)

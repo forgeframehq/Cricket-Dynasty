@@ -23,6 +23,11 @@ var cur_over := -1             # live wagon wheel: the shots of this over are dr
 var fade_over := -1            # the over that just ended, fading out
 var fade_a := 0.0
 var names := {}                # "f": [9 fielder names], "bowl", "keep", "str", "non"
+var spots_v: Array = []        # a full field of nine [angle, distance] spots (field.gd); empty = the old preset table
+# mode "edit" (the field editor): drag the nine fielders; rule-breakers are drawn red
+var bad: Array = []
+var drag := -1
+signal spots_changed
 var _marks: Array = []         # [screen pos, radius, name] of every token drawn, for tap-to-name
 var _tip = null                # [name, pos]
 var _tip_t := 0.0
@@ -41,7 +46,7 @@ const SPOTS = {
 
 
 func _ready():
-	mouse_filter = Control.MOUSE_FILTER_PASS if mode == "live" else Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS if mode == "live" else (Control.MOUSE_FILTER_STOP if mode == "edit" else Control.MOUSE_FILTER_IGNORE)
 	resized.connect(queue_redraw)
 
 
@@ -61,6 +66,9 @@ func set_over(o: int):
 
 
 func _gui_input(e):
+	if mode == "edit":
+		_edit_input(e)
+		return
 	if mode != "live":
 		return
 	var pos = null
@@ -160,8 +168,13 @@ func play_ball(ang: float, dist: float, runs: int, wkt: bool):
 		queue_redraw(), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func set_view(f: int, sp: bool, lh: bool):
-	field = f
+func set_view(f, sp: bool, lh: bool):
+	if f is Array:
+		spots_v = f
+		field = 1
+	else:
+		spots_v = []
+		field = int(f)
 	spin = sp
 	lefty = lh
 	queue_redraw()
@@ -350,11 +363,14 @@ func _draw_play(c0: Vector2, c: Vector2, rx: float, ry: float, pw: float, ph: fl
 	var fn = names.get("f", [])
 	# the tokens, far ones first so near ones sit in front
 	var list = []
-	var spots = SPOTS.get(field, SPOTS[1])
+	var spots = spots_v if not spots_v.is_empty() else SPOTS.get(field, SPOTS[1])
+	if mode == "edit":
+		_draw_edit(c, ph, spots)
+		return
 	for i in spots.size():
 		var sp = spots[i]
 		var d = sp[1]
-		if spin and i < 2 and field == 0:
+		if spin and i < 2 and field == 0 and spots_v.is_empty():
 			d = 0.22
 		list.append(["plain", c1, _pt(sp[0], d), fn[i] if i < fn.size() else ""])
 	list.append(["ball", c1, Vector2(c.x, c.y - ph / 2 - 26), names.get("bowl", "")])
@@ -381,6 +397,72 @@ func _draw_play(c0: Vector2, c: Vector2, rx: float, ry: float, pw: float, ph: fl
 		draw_line(_proj(o_bat), p, Color(col, 0.8), 2.4, true)
 		draw_circle(p, 5.0 * _depth(o_bat.lerp(e, anim)) + 1.0, Color(0, 0, 0, 0.5))
 		draw_circle(p, 4.5 * _depth(o_bat.lerp(e, anim)) + 0.5, Color.WHITE if not last[3] else col)
+
+
+# ---------------------------------------------------------------- the field editor
+
+func _edit_pos(i: int) -> Vector2:
+	return _pt(float(spots_v[i][0]), float(spots_v[i][1]), false)
+
+
+func _draw_edit(c: Vector2, ph: float, spots: Array):
+	var FLD = load("res://scripts/field.gd")
+	var f = get_theme_default_font()
+	var S = min(size.x, size.y)
+	var r = clampf(S * 0.028, 11.0, 20.0)
+	var fs = int(clampf(S * 0.03, 13.0, 18.0))
+	# the fixed men: bowler, keeper, batters
+	for q in [[Vector2(c.x, c.y - ph / 2 - 20), UI.GOLD], [Vector2(c.x, c.y + ph / 2 + 30), UI.GOLD]]:
+		draw_circle(q[0], r * 0.8, Color(q[1], 0.9))
+	draw_circle(Vector2(c.x + 5, c.y + ph / 2 - 4), r * 0.55, Color.WHITE)
+	for i in spots.size():
+		var p = _edit_pos(i)
+		var is_bad = i < bad.size() and bad[i]
+		var col = UI.RED if is_bad else (UI.accent if i == drag else Color("e8eefc"))
+		draw_circle(p + Vector2(2, 3), r, Color(0, 0, 0, 0.35))
+		draw_circle(p, r, col)
+		draw_arc(p, r, 0, TAU, 24, Color(0, 0, 0, 0.5), 2.0, true)
+		var nm = FLD.spot_name(float(spots[i][0]), float(spots[i][1]))
+		var tw = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tp = p + Vector2(-tw / 2.0, r + fs + 2)
+		tp.x = clampf(tp.x, 2, size.x - tw - 2)
+		draw_string(f, tp + Vector2(1, 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.8))
+		draw_string(f, tp, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffd2d8") if is_bad else Color.WHITE)
+
+
+func _edit_input(e):
+	if spots_v.is_empty():
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			var best = -1
+			var bd = 1e9
+			for i in spots_v.size():
+				var dd = _edit_pos(i).distance_to(e.position)
+				if dd < bd:
+					bd = dd
+					best = i
+			var S = min(size.x, size.y)
+			drag = best if bd < max(34.0, S * 0.07) else -1
+			accept_event()
+		elif drag >= 0:
+			drag = -1
+			spots_changed.emit()
+			accept_event()
+		queue_redraw()
+	elif e is InputEventMouseMotion and drag >= 0:
+		var g = _geom()
+		var o = g[0] + Vector2(0, g[2] * (0.17 if art != null else 0.12))
+		var rel = (e.position - o) / Vector2(g[1], g[2])
+		var d = clampf(rel.length(), 0.13, 0.95)
+		var a = atan2(rel.x, -rel.y)
+		# keep inside the rope (the striker is off-centre)
+		var FLD = load("res://scripts/field.gd")
+		while FLD.gpos(a, d).length() > 0.95 and d > 0.13:
+			d -= 0.01
+		spots_v[drag] = [snappedf(a, 0.01), snappedf(d, 0.01)]
+		accept_event()
+		queue_redraw()
 
 
 func _dashed_ellipse(c: Vector2, rx: float, ry: float, col: Color):

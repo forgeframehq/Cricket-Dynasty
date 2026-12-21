@@ -12,6 +12,7 @@ const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
 	"extras": preload("res://scripts/screens/extras.gd"),
 	"howto": preload("res://scripts/screens/howto.gd"),
+	"field_edit": preload("res://scripts/screens/field_edit.gd"),
 	"editor": preload("res://scripts/screens/editor.gd"),
 	"new_career": preload("res://scripts/screens/new_career.gd"),
 	"home": preload("res://scripts/screens/home.gd"),
@@ -54,7 +55,7 @@ const DOCK_ROWS = {
 	"you": ["Owner", "Trophy Cabinet", "Records", "Jobs", "Save Game", "Settings", "Exit to Menu"],
 }
 const DOCK_OF = {"home": "home", "squad": "squad", "retain": "squad", "auction": "auction", "search": "auction", "player": "auction",
-	"fixtures": "season", "table": "season", "wcc": "season", "trades": "season", "records": "you", "stats": "season", "clubview": "season", "inbox": "club", "staff": "club",
+	"fixtures": "season", "table": "season", "wcc": "season", "trades": "season", "records": "you", "stats": "season", "clubview": "season", "inbox": "club", "staff": "club", "field_edit": "squad",
 	"finances": "club", "club": "club", "owner": "you", "history": "you", "jobs": "you", "settings": "you"}
 
 var holder: Control
@@ -526,7 +527,7 @@ func reskin():
 
 func _update_chrome():
 	# no music over a match: crowd sounds only (the song pauses and comes back after)
-	var in_match = stack.size() > 0 and stack[-1].sname == "match"
+	var in_match = stack.any(func(x): return is_instance_valid(x) and x.sname == "match")
 	if in_match != UI.ducked:
 		UI.music_duck(in_match)
 	UI.apply_accent()

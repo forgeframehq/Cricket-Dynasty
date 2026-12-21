@@ -1,4 +1,6 @@
 extends "res://scripts/screens/screen.gd"
+const FLD = preload("res://scripts/field.gd")
+const FE = preload("res://scripts/screens/field_edit.gd")
 const DLS = preload("res://scripts/widgets/dls.gd")
 const DRS = preload("res://scripts/widgets/drs.gd")
 # A match: the toss, then over by over. At each over break the user sets the plan (bowler, field and plan when
@@ -666,6 +668,20 @@ func _stats_page(v: VBoxContainer):
 	h.add_child(rc)
 
 
+func _field_chip(tac: Dictionary, pp: bool, cur, cb: Callable, h := 40) -> Control:
+	# the field in use; tap for the ready-made fields, your own, or a new one (the editor)
+	var p = UI.panel(Color(1, 1, 1, 0.07), 10, 12, 4, UI.LINE)
+	p.custom_minimum_size = Vector2(0, h)
+	var row = UI.hb(8)
+	row.add_child(UI.icon("move", 18, UI.accent))
+	var l = UI.lbl_fill(FLD.name_of(cur, tac), 17 if h < 50 else 19, UI.TEXT, "semi")
+	row.add_child(l)
+	row.add_child(UI.icon("chevron-down", 18, UI.MUTED))
+	p.add_child(row)
+	UI.tap(p, func(): FE.pick(tac, pp, cur, cb, tac), true)
+	return p
+
+
 func _plan_page(v: VBoxContainer):
 	var t = _uteam()
 	if not t.has("tac"):
@@ -878,9 +894,9 @@ func _plan_bowling(v: VBoxContainer, t: Dictionary, tac: Dictionary, inn: Dictio
 		fv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fv.add_child(MN.tag(ph[1], UI.GOLD, 13))
 		var key = ph[0]
-		fv.add_child(UI.seg(["Auto"] + E.FIELDS, int(tac.field.get(key, -1)) + 1, func(i):
-			tac.field[key] = i - 1
-			_fill_page(), 13, 3))
+		fv.add_child(_field_chip(tac, key == "pp", tac.field.get(key, -1), func(val):
+			tac.field[key] = val
+			_fill_page()))
 		fr.add_child(fv)
 	v.add_child(fr)
 	# the twenty overs: who bowled each one, and who is planned for the rest
@@ -1039,7 +1055,7 @@ func _update_live(ev):
 	if gr != null and is_instance_valid(gr):
 		var striker_p = G.s.players.get(inn.striker, null)
 		var bw = G.s.players.get(bid, null) if bid != -1 else null
-		gr.set_view(inn.field, bw != null and W.is_spin(bw), striker_p != null and striker_p.hand == "L")
+		gr.set_view(inn.spots if inn.has("spots") else inn.field, bw != null and W.is_spin(bw), striker_p != null and striker_p.hand == "L")
 		gr.shots = inn.shots
 		gr.set_over(inn.overs.size())
 		gr.names = _ground_names(inn, bid)
@@ -1278,9 +1294,11 @@ func _bowl_controls(r: VBoxContainer, inn: Dictionary, t: Dictionary):
 	var fv = UI.vb(4)
 	fv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fv.add_child(MN.tag("Field", UI.GOLD, 16))
-	fv.add_child(UI.seg(["Auto"] + E.FIELDS, int(t.bowl.field) + 1, func(i):
-		t.bowl.field = i - 1
-		refresh(), 19, 8))
+	if not t.has("tac"):
+		t["tac"] = {}
+	fv.add_child(_field_chip(t.tac, m.phase(inn.balls / 6) == "pp", t.bowl.field, func(val):
+		t.bowl.field = val
+		refresh(), 54))
 	fp.add_child(fv)
 	var pv = UI.vb(4)
 	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL

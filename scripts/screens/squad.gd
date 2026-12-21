@@ -7,7 +7,9 @@ const W = preload("res://scripts/world.gd")
 const MN = preload("res://scripts/mn.gd")
 
 var tab := 1           # internal ids: 0 squad, 1 XI, 2 batting plan, 3 bowling plan, 4 medical
-const TABS = [[1, "Playing XI"], [0, "Squad"], [2, "Batting plan"], [3, "Bowling plan"], [4, "Medical"]]
+const TABS = [[1, "Playing XI"], [0, "Squad"], [2, "Batting"], [3, "Bowling"], [5, "Fielding"], [4, "Medical"]]
+const FLD = preload("res://scripts/field.gd")
+const FE = preload("res://scripts/screens/field_edit.gd")
 var sort_k := 0
 var sort_up := false
 var pick_out := -1      # XI player chosen to be replaced
@@ -29,6 +31,7 @@ func build():
 		2: _batting()
 		3: _bowling()
 		4: _medical()
+		5: _fielding()
 
 
 func _squad():
@@ -363,9 +366,9 @@ func _bowling():
 		v.add_child(UI.lbl(ph[1], 20, UI.TEXT, "semi"))
 		v.add_child(UI.lbl(ph[2], 14, UI.DIM))
 		v.add_child(UI.caps("Field", 13, UI.MUTED))
-		v.add_child(UI.seg(["Auto", "Attack", "Bal.", "Def."], int(t.field[k]) + 1, func(i):
-			t.field[k] = i - 1
-			refresh(), 13, 5))
+		v.add_child(_field_chip(t, k == "pp", t.field.get(k, -1), func(val):
+			t.field[k] = val
+			refresh()))
 		v.add_child(UI.caps("Bowlers, first choice first", 13, UI.MUTED))
 		for i in t.bowl[k].size():
 			var pid = t.bowl[k][i]
@@ -390,6 +393,83 @@ func _bowling():
 			v.add_child(UI.wrap("Empty: the best options are chosen as the match goes.", 13, UI.DIM))
 	var note = UI.wrap("Backups are automatic: if a planned bowler is injured, not picked or has bowled his four overs, the next best takes over.", 14, UI.DIM)
 	body.add_child(UI.margin(note, 24, 0, 24, 8))
+
+
+func _field_chip(t: Dictionary, pp: bool, cur, cb: Callable) -> Control:
+	# the chosen field's name; tap to choose another (or make one)
+	var p = UI.panel(Color(1, 1, 1, 0.06), 10, 12, 6, UI.LINE)
+	var h = UI.hb(8)
+	h.add_child(UI.icon("move", 18, UI.accent))
+	h.add_child(UI.lbl_fill(FLD.name_of(cur, t), 17, UI.TEXT, "semi"))
+	h.add_child(UI.icon("chevron-down", 18, UI.MUTED))
+	p.add_child(h)
+	UI.tap(p, func(): FE.pick(t, pp, cur, cb), true)
+	return p
+
+
+func _fielding():
+	var s = G.s
+	var c = G.uc()
+	var t = tac_of(c)
+	if not t.has("per"):
+		t["per"] = {}
+	var h = panes()
+	var lp = pane(0, 8)
+	h.add_child(lp[0])
+	var v = lp[1]
+	v.add_child(UI.wrap("The field for each phase. A bowler's own field (middle) wins over the phase field, and you can still change it at any over break.", 15, UI.MUTED))
+	for ph in PH:
+		var k = ph[0]
+		var hd = UI.hb(8)
+		hd.add_child(UI.lbl(ph[1], 19, UI.TEXT, "semi"))
+		hd.add_child(UI.lbl(ph[2], 14, UI.DIM))
+		v.add_child(hd)
+		v.add_child(_field_chip(t, k == "pp", t.field.get(k, -1), func(val):
+			t.field[k] = val
+			refresh()))
+	var mp = pane(0, 6)
+	h.add_child(mp[0])
+	var m = mp[1]
+	m.add_child(UI.caps("Each bowler's field", 14, UI.accent))
+	var bowlers = c.xi.filter(func(pid): return s.players[pid].style != "")
+	if bowlers.is_empty():
+		m.add_child(UI.wrap("Pick your XI first.", 15, UI.DIM))
+	for pid in bowlers:
+		var p = s.players[pid]
+		var row = UI.hb(8)
+		var nm = UI.lbl_fill("%s %s" % [p.fn[0], p.ln], 17, UI.TEXT, "semi")
+		row.add_child(nm)
+		row.add_child(UI.lbl(p.style, 13, UI.MUTED, "cond"))
+		m.add_child(row)
+		var key = str(pid)
+		m.add_child(_field_chip(t, false, t.per.get(key, {}).get("field", -1), func(val):
+			var pp = t.per.get(key, {})
+			pp["field"] = val
+			t.per[key] = pp
+			refresh()))
+	var rp = pane(330, 6)
+	h.add_child(rp[0])
+	var r = rp[1]
+	r.add_child(UI.caps("Your fields", 14, UI.accent))
+	var lib = FLD.lib(t)
+	if lib.is_empty():
+		r.add_child(UI.wrap("None yet. Make one: drag the fielders where you want them.", 15, UI.DIM))
+	for f in lib:
+		var row = UI.panel(Color(1, 1, 1, 0.04), 10, 10, 6)
+		var rh = UI.hb(8)
+		var tv = UI.vb(-3)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_child(UI.lbl_fill(f.name, 18, UI.TEXT, "semi"))
+		var n = FLD.count(f.spots)
+		tv.add_child(UI.lbl_fill("%d out · %d close · %s" % [n.out, n.close, "powerplay" if f.get("pp", false) else "after the powerplay"], 14, UI.MUTED))
+		rh.add_child(tv)
+		rh.add_child(UI.icon("pencil", 18, UI.MUTED))
+		row.add_child(rh)
+		var fid = f.id
+		UI.tap(row, func(): UI.main.open("field_edit", {"id": fid}), true)
+		r.add_child(row)
+	r.add_child(UI.btn("New field", func(): UI.main.open("field_edit", {"id": ""}), "gold", "plus", 50))
+	r.add_child(UI.wrap("Ready-made fields: %s." % ", ".join(FLD.PRESETS.map(func(p): return p.name)), 14, UI.DIM))
 
 
 func _add_bowler_sheet(k: String, opts: Array):

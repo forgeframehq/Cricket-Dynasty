@@ -487,11 +487,26 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	auto_select(c)
 	var lg0 = ul()
 	var games = (lg0.clubs.size() - 1) * 2
+	_sponsor_mail(c, lg0)
 	if lg0.auction_done:
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. The %s auction was on %s, so the squad is already built: %d players, %s left in the purse.\n\nThe season starts on %s: %d league games, then the top four go into the playoffs." % [c.name, lg0.name, fmt_date(SN.auction_day(lg0)), c.players.size(), money(c.purse), fmt_date(SN.cal_day(lg0, "start")), games], "owner", null, true)
 	else:
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s, %d days from now. Scout the pool and plan your buys before then.\n\nBuild a squad of %d to %d players. Then %d league games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), lg0.name, fmt_date(SN.auction_day(lg0)), SN.auction_day(lg0) - s.day, SQUAD_MIN, SQUAD_MAX, games], "owner", null, true)
 	return s
+
+
+func _sponsor_mail(c: Dictionary, lg: Dictionary):
+	# the owner points a new coach at the sponsor offers waiting on the desk (Sudhi: players won't know it's there)
+	SP.refresh_offers(c, lg)
+	var open = SP.open_slots(c)
+	if open.is_empty():
+		return
+	var best = 0
+	for slot in open:
+		var offs = c.get("sp_offers", {}).get(slot, [])
+		if not offs.is_empty():
+			best += int(offs[0].get("per_year", 0))
+	msg("Pick our sponsors", "We have %d sponsor slots open (shirt front, helmet, boundary boards and more) and companies are waiting for an answer. The safe offers alone are worth about %s a season, and that money goes into the bank, not the auction purse.\n\nEach slot has three offers: guaranteed money, a mix, or bigger win bonuses. Choose before the season starts, or I'll take the guaranteed ones for you." % [open.size(), money(best)], "owner", "sponsors", true)
 
 
 func _real_retentions(year: int):

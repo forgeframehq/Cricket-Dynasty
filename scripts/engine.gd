@@ -12,6 +12,7 @@ const W = preload("res://scripts/world.gd")
 
 const INTENTS = ["Defend", "Rotate", "Balanced", "Attack", "All-out"]
 const FIELDS = ["Attacking", "Balanced", "Defensive"]
+const FLD = preload("res://scripts/field.gd")
 const PLANS = ["auto", "stumps", "yorkers", "short", "slower", "wide"]
 const PLAN_NAMES = {"auto": "Bowler's choice", "stumps": "Attack the stumps", "yorkers": "Yorkers", "short": "Short ball", "slower": "Slower balls", "wide": "Wide line"}
 const OVERS = 20
@@ -319,8 +320,8 @@ func _auto_field(inn: Dictionary) -> int:
 	var ov = inn.balls / 6
 	var ph = phase(ov)
 	var tac = teams[inn.bowl].get("tac", {})
-	if not tac.is_empty() and int(tac.get("field", {}).get(ph, -1)) >= 0:
-		return int(tac.field[ph])
+	if not tac.is_empty() and not FLD.is_auto(tac.get("field", {}).get(ph, -1)):
+		return tac.field[ph]
 	if inn.target != null:
 		var need = rrr()
 		if need > 12: return 0
@@ -406,12 +407,20 @@ func begin_over():
 	if not inn.bowling.has(b):
 		inn.bowling[b] = {"balls": 0, "r": 0, "w": 0, "dots": 0, "wd": 0, "nb": 0, "maid": 0, "4": 0, "6": 0}
 		inn.bowl_order.append(b)
-	var f = int(t.bowl.get("field", -1)) if t.user else -1
+	var f = t.bowl.get("field", -1) if t.user else -1
 	# the game plan's field and plan for this bowler, used when the over-break choice is left on Auto
 	var per = t.get("tac", {}).get("per", {}).get(str(b), {})
-	if f < 0 and t.user:
-		f = int(per.get("field", -1))
-	inn.field = f if f >= 0 else _auto_field(inn)
+	if FLD.is_auto(f) and t.user:
+		f = per.get("field", -1)
+	if FLD.is_auto(f):
+		f = _auto_field(inn)
+	# the nine spots (made legal for the phase), who stands in each, and the old three-way label
+	var pp = phase(inn.balls / 6) == "pp"
+	inn["field_id"] = f
+	inn["spots"] = FLD.spots_of(f, t.get("tac", {}), pp)
+	var wk = _keeper(inn)
+	inn["spot_who"] = FLD.assign(inn.spots, t.xi.filter(func(pid): return pid != wk and pid != b), P)
+	inn.field = FLD.kind_of(inn.spots)
 	var pl = str(t.bowl.get("plan", "auto")) if t.user else "auto"
 	if pl == "auto" and t.user:
 		pl = str(per.get("plan", "auto"))
@@ -576,11 +585,8 @@ func _probs(inn: Dictionary, bat: Dictionary, bwl: Dictionary, intent: int) -> A
 	if ph == "death" and "death_hitter" in bat.traits: pr[5] *= 1.25
 	if ph == "pp" and "pp_hitter" in bat.traits: pr[4] *= 1.18
 	# field
-	match inn.field:
-		0:
-			pr[6] *= 1.12; pr[4] *= 1.12; pr[5] *= 1.04; pr[1] *= 0.92
-		2:
-			pr[6] *= 0.88; pr[4] *= 0.8; pr[5] *= 0.92; pr[1] *= 1.13; pr[2] *= 1.15
+	if inn.has("spots"):
+		FLD.effect(inn.spots, pr, str(inn.plan), spin, ph == "pp")
 	# plan
 	match inn.plan:
 		"yorkers":
@@ -791,7 +797,7 @@ func _runs(inn: Dictionary, ev: Dictionary, bat_id: int, runs: int, bc: Dictiona
 		var hand = 1.0 if P[bat_id].hand == "R" else -1.0
 		var ang = r.randf_range(-PI, PI)
 		if runs >= 4:
-			ang = r.randfn(0.6 * hand, 1.1)
+			ang = FLD.gap_angle(inn.spots, hand, r) if inn.has("spots") else r.randfn(0.6 * hand, 1.1)
 		var dist = 1.0 if runs >= 4 else (r.randf_range(0.55, 0.95) if runs >= 2 else r.randf_range(0.25, 0.65))
 		if runs == 0: dist = r.randf_range(0.08, 0.35)
 		ev.ang = ang
@@ -827,6 +833,7 @@ func _how_out(inn: Dictionary, bat: Dictionary, bwl: Dictionary, spin: bool) -> 
 		elif x < 0.99: how = "caught"
 		else: how = "hit wicket"
 	var f = -1
+	var at := ""
 	if how == "caught":
 		var behind = (not spin and r.randf() < 0.24) or (spin and r.randf() < 0.08)
 		if behind:
@@ -837,6 +844,7 @@ func _how_out(inn: Dictionary, bat: Dictionary, bwl: Dictionary, spin: bool) -> 
 			how = "caught and bowled"
 		else:
 			f = _fielder(inn, true)
+			at = str(inn.get("catch_at", ""))
 		# a catch can go down
 		var fp = P[f]
 		var drop = 0.085 * (1.45 - fp.a.fd / 100.0)
@@ -847,7 +855,7 @@ func _how_out(inn: Dictionary, bat: Dictionary, bwl: Dictionary, spin: bool) -> 
 		f = _keeper(inn)
 		if r.randf() < 0.18 * (1.3 - P[f].a.kp / 100.0):
 			return {"how": "dropped", "fielder": f, "out": -1}
-	return {"how": how, "fielder": f, "out": bat.id}
+	return {"how": how, "fielder": f, "out": bat.id, "at": at}
 
 
 func _keeper(inn: Dictionary) -> int:
@@ -863,6 +871,14 @@ func _keeper(inn: Dictionary) -> int:
 
 
 func _fielder(inn: Dictionary, catch: bool) -> int:
+	# with a field set: the man at the spot the ball went to
+	if catch and inn.has("spots") and inn.has("spot_who"):
+		var bw = P.get(inn.bowler, null)
+		var i = FLD.catch_spot(inn.spots, bw != null and W.is_spin(bw), r)
+		var who = int(inn.spot_who[i])
+		if who >= 0:
+			inn["catch_at"] = FLD.spot_name(float(inn.spots[i][0]), float(inn.spots[i][1]))
+			return who
 	var t = teams[inn.bowl]
 	var tot = 0.0
 	var wk = _keeper(inn)
@@ -1192,7 +1208,10 @@ func _ctext(ev: Dictionary, inn: Dictionary) -> String:
 		var w = ev.wkt
 		var f = _nm(w.fielder) if w.fielder >= 0 else ""
 		match w.how:
-			"caught": return t + UI.t("OUT! Caught by %s." % f)
+			"caught":
+				if str(w.get("at", "")) != "":
+					return t + UI.t("OUT! Caught by %s at %s." % [f, w.at])
+				return t + UI.t("OUT! Caught by %s." % f)
 			"caught behind": return t + UI.t("OUT! Edged and taken by %s behind the stumps." % f)
 			"caught and bowled": return t + UI.t("OUT! Caught and bowled!")
 			"bowled": return t + UI.t("OUT! Bowled him! The stumps are rattled.")

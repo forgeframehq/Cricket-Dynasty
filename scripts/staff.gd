@@ -90,42 +90,87 @@ static func budget(c: Dictionary) -> int:
 static func spend(c: Dictionary) -> int:
 	var t = 0
 	for role in ROLES:
-		var sid = int(c.staff.get(role, -1))
-		if sid >= 0:
+		for sid in ids(c, role):
 			t += G.s.staff[sid].wage
 	return t
 
 
+# Each job can hold two people (Sudhi, 2026-12-21): the head coach in c.staff and a second one in c.staff2.
+# The second adds half of his stars on top, so two good coaches help more than one but cost two wages.
+const SECOND_SHARE := 0.5
+
+
+static func ids(c: Dictionary, role: String) -> Array:
+	var out = []
+	for d in [c.get("staff", {}), c.get("staff2", {})]:
+		var sid = int(d.get(role, -1))
+		if sid >= 0:
+			out.append(sid)
+	return out
+
+
 static func stars(c: Dictionary, role: String) -> float:
-	var sid = int(c.get("staff", {}).get(role, -1))
-	return G.s.staff[sid].stars if sid >= 0 else 0.0
+	var a = int(c.get("staff", {}).get(role, -1))
+	var b = int(c.get("staff2", {}).get(role, -1))
+	var t = G.s.staff[a].stars if a >= 0 else 0.0
+	if b >= 0:
+		t += G.s.staff[b].stars * SECOND_SHARE
+	return t
 
 
-static func hire(c: Dictionary, sid: int) -> String:
+static func replace_slot(c: Dictionary, role: String) -> int:
+	# where a new hire goes: an empty job first (head, then second), else in place of the weaker of the two
+	var a = int(c.get("staff", {}).get(role, -1))
+	var b = int(c.get("staff2", {}).get(role, -1))
+	if a < 0: return 0
+	if b < 0: return 1
+	return 1 if G.s.staff[b].stars <= G.s.staff[a].stars else 0
+
+
+static func _slot_dict(c: Dictionary, slot: int) -> Dictionary:
+	if slot == 1:
+		if not c.has("staff2"):
+			c["staff2"] = {}
+		return c.staff2
+	return c.staff
+
+
+static func hire(c: Dictionary, sid: int, slot := -1) -> String:
 	var s = G.s
 	var st = s.staff[sid]
 	if st.club != -1:
 		return "Already working for a franchise"
-	var old = int(c.staff.get(st.role, -1))
+	if slot < 0:
+		slot = replace_slot(c, st.role)
+	var d = _slot_dict(c, slot)
+	var old = int(d.get(st.role, -1))
 	var room = c.staff_budget - spend(c) + (s.staff[old].wage if old >= 0 else 0)
 	if st.wage > room:
 		return "Over the staff budget: %s left" % G.money(max(0, room))
 	if old >= 0:
-		fire(c, st.role)
-	c.staff[st.role] = sid
+		s.staff[old].club = -1          # replaced: back on the market (no stepping up, the new hire takes the job)
+		s.staff_pool.append(old)
+	d[st.role] = sid
 	st.club = c.id
 	s.staff_pool.erase(sid)
 	return ""
 
 
-static func fire(c: Dictionary, role: String):
+static func fire(c: Dictionary, role: String, slot := 0):
 	var s = G.s
-	var sid = int(c.staff.get(role, -1))
+	var d = _slot_dict(c, slot)
+	var sid = int(d.get(role, -1))
 	if sid < 0:
 		return
 	s.staff[sid].club = -1
 	s.staff_pool.append(sid)
-	c.staff[role] = -1
+	d[role] = -1
+	if slot == 0:
+		# the second coach steps up to head the job
+		var b = int(c.get("staff2", {}).get(role, -1))
+		if b >= 0:
+			c.staff[role] = b
+			c.staff2[role] = -1
 
 
 static func fill(c: Dictionary, max_stars := 5.0):
@@ -135,7 +180,7 @@ static func fill(c: Dictionary, max_stars := 5.0):
 	roles.shuffle()
 	for role in roles:
 		if int(c.staff.get(role, -1)) >= 0:
-			continue
+			continue          # AI franchises (and empty user jobs) only fill the head job
 		var empty = roles.filter(func(x): return int(c.staff.get(x, -1)) < 0).size()
 		var share = (c.staff_budget - spend(c)) / max(1, empty)
 		var best = -1
@@ -144,7 +189,7 @@ static func fill(c: Dictionary, max_stars := 5.0):
 			if st.role == role and st.wage <= share and st.stars <= max_stars and (best == -1 or st.stars > s.staff[best].stars):
 				best = sid
 		if best >= 0:
-			hire(c, best)
+			hire(c, best, 0)
 
 
 static func season_start(lg: Dictionary):
