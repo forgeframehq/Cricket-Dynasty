@@ -130,20 +130,15 @@ func _ready():
 # ---------------------------------------------------------------- studio card
 
 var intro_stage := 0
-var intro_press := -1
-var intro_film: Callable
-var intro_hold: Callable
-var intro_tw: Tween = null
 var intro_node: Control = null
 
 
 func _play_intro() -> bool:
-	# the ForgeFrame card and the film, then the logo holding with TAP TO BEGIN. "Skip it" in Settings skips only the
-	# card and the film: the logo hold always shows (Sudhi 2026-12-21: stand at our logo, tap, then the menu).
-	var skip_film = not G.settings.get("intro", true)
+	# Sudhi 2026-12-21: ForgeFrame card, then the film plays in full and nothing can skip it (no taps, no keys, no
+	# setting), then it fades straight into the main menu. No Saints starts under the film and flows on.
 	var o = Control.new()
 	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	o.mouse_filter = Control.MOUSE_FILTER_STOP
+	o.mouse_filter = Control.MOUSE_FILTER_STOP	# swallows every tap until the menu shows
 	o.z_index = 100
 	var black = ColorRect.new()
 	black.color = Color.BLACK
@@ -168,152 +163,74 @@ func _play_intro() -> bool:
 	card.modulate.a = 0.0
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	o.add_child(card)
-	o.gui_input.connect(func(e):
-		# one tap = one step: a step happens on release, and only if the press began in the same step (so a tap,
-		# or Android's touch plus emulated click, can never jump two steps at once)
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				intro_press = intro_stage
-			elif intro_press == intro_stage:
-				intro_press = -1
-				_intro_tap())
+	# which build this is, so a phone test can be matched to it
+	var bl = UI.lbl("Version %s" % str(ProjectSettings.get_setting("application/config/version", "dev")), 13, Color(1, 1, 1, 0.45), "semi")
+	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	bl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bl.offset_right = -48
+	bl.offset_bottom = -20
+	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	o.add_child(bl)
 	add_child(o)
 	intro_node = o
-	# then the game's intro film (Sudhi, 2026-12-21): 10 s of match footage ending on the Cricket Boss 27 logo,
-	# with No Saints starting under it and flowing on into the menu. The logo frame holds with TAP TO BEGIN.
-	var gl = Control.new()
-	gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gl.modulate.a = 0.0
-	gl.clip_contents = true
-	o.add_child(gl)
-	# the logo frame's own dark green, so the frame can shrink without a visible edge
-	var gbg = ColorRect.new()
-	gbg.color = Color8(1, 16, 11)
-	gbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	gbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gl.add_child(gbg)
-	# the film: 200 WebP frames drawn by the game itself (no video decoder: Android cut the Theora film short twice)
+	# the film: 200 WebP frames drawn by the game itself (no video decoder: Android cut the Theora film short)
 	var film = TextureRect.new()
 	film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gl.add_child(film)
-	var has_film = FileAccess.file_exists("res://assets/intro_film.bin")
-	var endf = TextureRect.new()
-	if ResourceLoader.exists("res://assets/intro_end.jpg"):
-		endf.texture = load("res://assets/intro_end.jpg")
-	endf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	endf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	endf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	endf.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	endf.visible = not has_film
-	gl.add_child(endf)
-	var tap = UI.lbl("TAP TO BEGIN", 40, Color.WHITE, "xbold")
-	tap.add_theme_constant_override("outline_size", 8)
-	tap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tap.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	tap.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	tap.offset_top = -92
-	tap.offset_bottom = -44
-	tap.modulate.a = 0.0
-	tap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gl.add_child(tap)
-	intro_hold = func():
-		# the film's last frame stays, then glides up and smaller to make room, and TAP TO BEGIN fades in under the
-		# logo (never on top of it); the next tap opens the menu
-		if intro_stage >= 2:
-			return
-		intro_stage = 2
-		endf.visible = true
-		film.visible = false
-		gl.modulate.a = 1.0
-		endf.pivot_offset = Vector2(endf.size.x * 0.5, 0.0)
-		var mv = endf.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		mv.tween_interval(0.5)
-		mv.tween_property(endf, "scale", Vector2(0.8, 0.8), 1.1)
-		var pt = tap.create_tween()
-		pt.tween_interval(1.3)
-		pt.tween_property(tap, "modulate:a", 1.0, 0.6)
-		pt.tween_callback(func():
-			var lp = tap.create_tween().set_loops()
-			lp.tween_property(tap, "modulate:a", 0.4, 0.8)
-			lp.tween_property(tap, "modulate:a", 1.0, 0.8))
-	var start_film = func():
-		if intro_stage >= 1:
-			return
-		intro_stage = 1
-		card.visible = false
-		gl.modulate.a = 1.0
-		UI.intro_song("no_saints")
-		if has_film:
-			_play_film(film)
-		else:
-			intro_hold.call()
-	intro_film = start_film
-	if skip_film:
-		card.visible = false
-		UI.music(true)
-		intro_hold.call()
-		return true
+	film.visible = false
+	o.add_child(film)
 	var tw = o.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.5)
 	tw.tween_interval(1.4)
 	tw.tween_property(card, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(func(): start_film.call())
-	intro_tw = tw
+	tw.tween_callback(func():
+		intro_stage = 1
+		card.visible = false
+		bl.visible = false
+		film.visible = true
+		UI.intro_song("no_saints")
+		_play_film(film))
 	return true
 
 
 func _play_film(film: TextureRect):
 	# reads the packed frames (dev/pack_intro.py) and shows each at its time; a slow phone skips frames instead of
-	# slowing down, so the film always takes its 10 s and always ends on the logo
+	# slowing down, so the film always takes its 10 s and ends on the logo, which then fades into the menu
 	var f = FileAccess.open("res://assets/intro_film.bin", FileAccess.READ)
-	if f == null:
-		intro_hold.call()
-		return
-	var buf = f.get_buffer(f.get_length())
-	f.close()
-	if buf.size() < 12 or buf.slice(0, 4).get_string_from_ascii() != "CBF1":
-		intro_hold.call()
-		return
-	var n = buf.decode_u32(4)
-	var fps = max(1, buf.decode_u32(8))
-	var tex: ImageTexture = null
-	var shown = -1
-	var t0 = Time.get_ticks_msec()
-	while intro_stage == 1 and is_instance_valid(film):
-		var i = int((Time.get_ticks_msec() - t0) / 1000.0 * fps)
-		if i >= n:
-			break
-		if i != shown:
-			var off = buf.decode_u32(12 + i * 8)
-			var ln = buf.decode_u32(16 + i * 8)
-			var img = Image.new()
-			if img.load_webp_from_buffer(buf.slice(off, off + ln)) == OK:
-				if tex == null or tex.get_size() != Vector2(img.get_size()):
-					tex = ImageTexture.create_from_image(img)
-					film.texture = tex
-				else:
-					tex.update(img)
-			shown = i
-		await get_tree().process_frame
-	if intro_stage == 1:
-		intro_hold.call()
-
-
-func _intro_tap():
-	# a tap moves the intro on one step: ForgeFrame card -> film -> logo with TAP TO BEGIN -> menu
-	if intro_stage == 0:
-		if intro_tw != null and intro_tw.is_valid():
-			intro_tw.kill()
-		intro_film.call()
-	elif intro_stage == 1:
-		intro_hold.call()
-	else:
-		_end_intro()
+	var buf := PackedByteArray()
+	if f != null:
+		buf = f.get_buffer(f.get_length())
+		f.close()
+	if buf.size() >= 12 and buf.slice(0, 4).get_string_from_ascii() == "CBF1":
+		var n = buf.decode_u32(4)
+		var fps = max(1, buf.decode_u32(8))
+		var tex: ImageTexture = null
+		var shown = -1
+		var t0 = Time.get_ticks_msec()
+		while is_instance_valid(film):
+			var i = int((Time.get_ticks_msec() - t0) / 1000.0 * fps)
+			if i >= n:
+				break
+			if i != shown:
+				var off = buf.decode_u32(12 + i * 8)
+				var ln = buf.decode_u32(16 + i * 8)
+				var img = Image.new()
+				if img.load_webp_from_buffer(buf.slice(off, off + ln)) == OK:
+					if tex == null or tex.get_size() != Vector2(img.get_size()):
+						tex = ImageTexture.create_from_image(img)
+						film.texture = tex
+					else:
+						tex.update(img)
+				shown = i
+			await get_tree().process_frame
+	elif ResourceLoader.exists("res://assets/intro_end.jpg"):
+		film.texture = load("res://assets/intro_end.jpg")
+	# a short moment on the logo, then fade into the game
+	await get_tree().create_timer(0.6).timeout
+	_end_intro()
 
 
 func _end_intro():
@@ -323,7 +240,7 @@ func _end_intro():
 	intro_node = null
 	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tw = create_tween()
-	tw.tween_property(o, "modulate:a", 0.0, 0.45)
+	tw.tween_property(o, "modulate:a", 0.0, 0.9)
 	tw.tween_callback(func():
 		o.queue_free()
 		UI.music(true))
@@ -583,8 +500,7 @@ func open(sname: String, args := {}):
 
 func back():
 	if intro_node != null:
-		_end_intro()
-		return
+		return	# the intro can't be skipped (Sudhi 2026-12-21)
 	if sheet_node != null:
 		close_sheet()
 		UI.sfx("back", -12.0)

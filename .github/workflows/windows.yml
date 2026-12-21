@@ -101,6 +101,8 @@ jobs:
       - name: Export Windows build
         run: |
           mkdir -p build/windows
+          V="0.1.${{ github.run_number }}"
+          sed -i "s/^config\/version=.*/config\/version=\"pc-$V\"/" project.godot
           godot --headless --path . --export-release "Windows Desktop" build/windows/CricketBoss.exe
           ls -la build/windows
           test -s build/windows/CricketBoss.exe

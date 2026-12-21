@@ -122,6 +122,11 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
+          # every APK gets a new version (shown on the logo screen and in Android's app info)
+          V="0.1.${{ github.run_number }}"
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name=\"$V\"/" export_presets.cfg
+          sed -i "s/^config\/version=.*/config\/version=\"$V\"/" project.godot
+          grep -n "version/code\|version/name" export_presets.cfg; grep -n "config/version" project.godot
           godot --headless --path . --export-debug "Android" build/CricketBoss.apk
           ls -la build
           test -s build/CricketBoss.apk
