@@ -94,6 +94,9 @@ func _ready():
 	if "--seasontest" in ua:
 		load("res://dev/seasontest.gd").new().run(self)
 		return
+	if "--starcount" in ua:
+		load("res://dev/starcount.gd").new().run(self)
+		return
 	if "--backtest" in ua:
 		load("res://dev/backtest.gd").new().run(self)
 		return
