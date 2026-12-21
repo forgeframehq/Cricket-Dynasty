@@ -169,7 +169,7 @@ func _fill_songs():
 	var tv = UI.vb(-4)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_child(UI.caps("Music", 15, UI.GOLD))
-	tv.add_child(UI.lbl_fill("Muted" if muted else (tr[now].title if now >= 0 else "Paused"), 22, UI.TEXT, "disp"))
+	tv.add_child(UI.lbl_fill("Muted" if muted else "Paused", 22, UI.TEXT, "disp") if (muted or now < 0) else UI.song_lbl(tr[now].title, 22, UI.TEXT, "disp"))
 	h.add_child(tv)
 	var btns = [["volume-x" if muted else "volume-2", _mute]]
 	if not muted:
@@ -194,7 +194,7 @@ func _fill_songs():
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var rh = UI.hb(6)
 		rh.add_child(UI.lbl("%d" % (i + 1), 15, UI.accent if playing else UI.DIM, "disp"))
-		var tl = UI.lbl_fill(tr[i].title, 16, UI.TEXT if playing else (UI.MUTED if UI.song_on(tr[i].id) else UI.DIM), "semi" if playing else "body")
+		var tl = UI.song_lbl(tr[i].title, 16, UI.TEXT if playing else (UI.MUTED if UI.song_on(tr[i].id) else UI.DIM), "semi" if playing else "body")
 		UI.fit(tl, 0.7)
 		rh.add_child(tl)
 		r.add_child(rh)

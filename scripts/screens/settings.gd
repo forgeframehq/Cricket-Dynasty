@@ -184,7 +184,7 @@ func _fill_songs():
 		var r = UI.panel(Color(UI.accent, 0.16) if playing else Color(1, 1, 1, 0.035), 10, 10, 5, Color(UI.accent, 0.55) if playing else Color(0, 0, 0, 0))
 		var rh = UI.hb(10)
 		rh.add_child(UI.icon("pause" if playing else "play", 20, UI.accent if playing else UI.MUTED))
-		var nm = UI.lbl_fill(sg.title, 21, UI.TEXT if on or playing else UI.DIM, "semi")
+		var nm = UI.song_lbl(sg.title, 21, UI.TEXT if on or playing else UI.DIM, "semi")
 		rh.add_child(nm)
 		if playing:
 			rh.add_child(UI.caps("Playing", 14, UI.accent))

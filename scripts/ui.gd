@@ -96,9 +96,9 @@ signal song_changed
 
 # The soundtrack (Sudhi's Suno songs, paid plan; OGG ~64 kbps). Each entry is [file in assets/music, title, length, language].
 const SONGS = [
-	["koi_nahi_aayega", "Koi Nahi Aayega", "3:28", "Hindi"],
-	["rong_dour", "Rong Dour", "3:06", "Bengali"],
-	["raat_hamari_hai", "Raat Hamari Hai", "3:02", "Urdu"],
+	["koi_nahi_aayega", "कोई नहीं आएगा", "3:28", "Hindi"],
+	["rong_dour", "রং দৌড়", "3:06", "Bengali"],
+	["raat_hamari_hai", "رات ہماری ہے", "3:02", "Urdu"],
 	["no_saints", "No Saints", "4:52", ""],
 	["golden_hour", "Golden Hour", "4:37", ""],
 	["fever_dream", "Fever Dream", "4:22", ""],
@@ -212,6 +212,38 @@ func songs() -> Array:
 		if ResourceLoader.exists(p2):
 			song_cache.append({"id": "track_%d" % i, "title": "Track %d" % i, "len": "", "path": p2})
 	return song_cache
+
+
+var _song_fonts := {}
+
+
+func song_font(kind := "semi") -> Font:
+	# song titles keep their own script (Sudhi 2026-12-21: regional songs in their native language). Only these
+	# labels get the Devanagari/Bengali/Arabic fallbacks, so the rest of the UI keeps its line heights.
+	if _song_fonts.has(kind):
+		return _song_fonts[kind]
+	var fv = FontVariation.new()
+	fv.base_font = fonts[kind]
+	var fb = []
+	for nm in ["NotoSansDevanagari", "NotoSansBengali", "NotoNaskhArabic"]:
+		var path = "res://assets/fonts/noto/%s.ttf" % nm
+		if ResourceLoader.exists(path):
+			fb.append(load(path))
+	fv.fallbacks = fb
+	_song_fonts[kind] = fv
+	return fv
+
+
+func song_lbl(text: String, size := 18, color := TEXT, kind := "semi") -> Label:
+	# a song title in its own script, shrinking to fit its row like lbl_fill
+	var l = Label.new()
+	l.text = text
+	l.add_theme_font_override("font", song_font(kind))
+	l.add_theme_font_size_override("font_size", fs(size))
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return fit(l)
 
 
 func song_on(id: String) -> bool:
