@@ -102,6 +102,10 @@ func _ready():
 	if UI.rtl():
 		layout_direction = Control.LAYOUT_DIRECTION_RTL
 	root("menu")
+	if "--trailer" in ua:
+		dev = load("res://dev/trailer.gd").new()
+		dev.run(self)
+		return
 	if "--shots" in ua and not ("--intro" in ua):
 		UI.music(true)
 	elif not _play_intro():
