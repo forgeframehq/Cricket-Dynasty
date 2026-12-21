@@ -619,7 +619,7 @@ func _stats_page(v: VBoxContainer):
 		prev = fw[1]
 		prev_b = fw[3]
 	if inn.striker >= 0 and inn.non >= 0 and not m.innings_over():
-		parts.append(["Now: %s & %s" % [_nm(inn.striker), _nm(inn.non)], inn.runs - prev, inn.balls - prev_b, "Now: %s & %s" % [_ln(inn.striker), _ln(inn.non)]])
+		parts.append(["Now: %s & %s" % [_nm(inn.striker), _nm(inn.non)], inn.runs - prev, inn.balls - prev_b, "%s & %s" % [_ln(inn.striker), _ln(inn.non)]])
 	var top = 1
 	for x in parts:
 		top = max(top, x[1])
@@ -627,7 +627,7 @@ func _stats_page(v: VBoxContainer):
 		var row = UI.hb(8)
 		var nl = UI.lbl(x[0], 15, UI.TEXT if x[0].begins_with("Now") else UI.MUTED, "semi")
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nl.size_flags_stretch_ratio = 1.6
+		nl.size_flags_stretch_ratio = 2.2
 		UI.fit(nl, 0.6, x[3] if x.size() > 3 else "")
 		row.add_child(nl)
 		var bar = UI.bar(float(x[1]) / top, UI.GOLD if x[0].begins_with("Now") else UI.accent, 10)
