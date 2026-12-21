@@ -149,8 +149,9 @@ func _fact(label: String, value: String, col: Color) -> Control:
 	var p = UI.panel(Color(0, 0, 0, 0.35), 10, 14, 6)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v = UI.vb(-4)
-	v.add_child(UI.lbl(label.to_upper(), 13, UI.MUTED, "xbold"))
-	v.add_child(MN.big(value, 28, col))
+	# both lines shrink to the cell (three cells share a column; big money values at Extra large text pushed it)
+	v.add_child(UI.fit(UI.lbl(label.to_upper(), 13, UI.MUTED, "xbold"), 0.8))
+	v.add_child(UI.fit(MN.big(value, 28, col), 0.6))
 	p.add_child(v)
 	return p
 
