@@ -1,4 +1,4 @@
-# Cricket Boss 2027 on Steam
+# Cricket Boss 27 on Steam
 
 The Windows build is made by `.github/workflows/windows.yml` (run it by hand). It runs the desktop fit test
 (`dev/layout_check.sh pc_*`) first and publishes `CricketBoss-Windows.zip` to the `pc-latest` release.

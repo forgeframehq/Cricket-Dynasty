@@ -310,6 +310,19 @@ func _launch_song(tr: Array):
 	G.save_settings()
 
 
+func intro_song(id: String):
+	# the intro film opens on this song (Sudhi: No Saints under the film, flowing on into the menu)
+	if not music_on():
+		return
+	var tr = songs()
+	for i in tr.size():
+		if tr[i].id == id:
+			first_song = false
+			music_i = i
+			_start_song(tr[i].path)
+			return
+
+
 func music(on: bool):
 	var tr = songs()
 	if tr.is_empty():

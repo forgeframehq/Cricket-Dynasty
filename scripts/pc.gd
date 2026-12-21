@@ -135,6 +135,15 @@ func _input(e):
 func _unhandled_input(e):
 	if UI.main == null:
 		return
+	# the intro film: any key or pad button moves it on (Esc / B skip straight to the menu)
+	var im = UI.main.intro_node
+	if im != null and is_instance_valid(im) and ((e is InputEventKey or e is InputEventJoypadButton) and e.pressed):
+		if (e is InputEventKey and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B):
+			UI.main._end_intro()
+		else:
+			UI.main._intro_tap()
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventJoypadMotion:
 		if abs(e.axis_value) > 0.5 and not pad:
 			_set_pad(true)

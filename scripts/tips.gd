@@ -6,7 +6,7 @@ const TIPS = {
 		"Continue (top right) moves the calendar on to the next thing that needs you: the auction, a match day or a message.",
 		"The owner sets goals three weeks before the season starts. Meet them and confidence rises. Miss them and it falls; at zero you are sacked.",
 		"The menus on the left hold your squad, plans, staff, scouting, the ground and the finances.",
-		"Every league, franchise and player in Cricket Boss 2027 is made up."]],
+		"Every league, franchise and player in Cricket Boss 27 is made up."]],
 	"auction": ["The auction", [
 		"Players come up one at a time. Bid, pass, or let the AI bid for you until the next lot.",
 		"Watch the purse, the squad limits and the overseas count on the right. You need at least 18 players.",

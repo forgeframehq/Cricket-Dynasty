@@ -1,4 +1,4 @@
-Cricket Boss 2027 - Windows test build (ForgeFrame)
+Cricket Boss 27 - Windows test build (ForgeFrame)
 
 Unzip anywhere and run CricketBoss.exe. Windows may warn that the app is from an unknown publisher
 (the test build is not code-signed): choose "More info" then "Run anyway".

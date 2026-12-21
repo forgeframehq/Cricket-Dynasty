@@ -129,6 +129,10 @@ func _ready():
 
 # ---------------------------------------------------------------- studio card
 
+var intro_stage := 0
+var intro_film: Callable
+var intro_hold: Callable
+var intro_tw: Tween = null
 var intro_node: Control = null
 
 
@@ -165,43 +169,88 @@ func _play_intro() -> bool:
 	o.add_child(card)
 	o.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
-			_end_intro())
+			_intro_tap())
 	add_child(o)
 	intro_node = o
-	# then the game's own logo (Sudhi, 2026-12-21), on the night-stadium painting
+	# then the game's intro film (Sudhi, 2026-12-21): 10 s of match footage ending on the Cricket Boss 27 logo,
+	# with No Saints starting under it and flowing on into the menu. The logo frame holds with TAP TO BEGIN.
 	var gl = Control.new()
 	gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gl.modulate.a = 0.0
-	if ResourceLoader.exists("res://assets/title_bg.jpg"):
-		var bgi = TextureRect.new()
-		bgi.texture = load("res://assets/title_bg.jpg")
-		bgi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bgi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		bgi.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		bgi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bgi.modulate = Color(0.45, 0.45, 0.5)
-		gl.add_child(bgi)
-	if ResourceLoader.exists("res://assets/logo.png"):
-		var lgo = TextureRect.new()
-		lgo.texture = load("res://assets/logo.png")
-		lgo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lgo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lgo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lgo.offset_top = 70
-		lgo.offset_bottom = -70
-		lgo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gl.add_child(lgo)
 	o.add_child(gl)
+	var vp: VideoStreamPlayer = null
+	if ResourceLoader.exists("res://assets/intro.ogv"):
+		vp = VideoStreamPlayer.new()
+		vp.stream = load("res://assets/intro.ogv")
+		vp.expand = true
+		vp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vp.volume_db = -80.0
+		gl.add_child(vp)
+	var endf = TextureRect.new()
+	if ResourceLoader.exists("res://assets/intro_end.jpg"):
+		endf.texture = load("res://assets/intro_end.jpg")
+	endf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	endf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	endf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	endf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	endf.visible = vp == null
+	gl.add_child(endf)
+	var tap = UI.lbl("TAP TO BEGIN", 30, Color.WHITE, "xbold")
+	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tap.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tap.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tap.offset_top = -86
+	tap.offset_bottom = -40
+	tap.modulate.a = 0.0
+	tap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gl.add_child(tap)
+	intro_hold = func():
+		# the logo frame stays, TAP TO BEGIN pulses; the next tap opens the menu
+		if intro_stage >= 2:
+			return
+		intro_stage = 2
+		endf.visible = true
+		if vp != null and is_instance_valid(vp):
+			vp.stop()
+			vp.visible = false
+		gl.modulate.a = 1.0
+		var pt = tap.create_tween().set_loops()
+		pt.tween_property(tap, "modulate:a", 1.0, 0.7)
+		pt.tween_property(tap, "modulate:a", 0.35, 0.7)
+	var start_film = func():
+		if intro_stage >= 1:
+			return
+		intro_stage = 1
+		card.visible = false
+		gl.modulate.a = 1.0
+		UI.intro_song("no_saints")
+		if vp != null:
+			vp.finished.connect(func(): intro_hold.call())
+			vp.play()
+		else:
+			intro_hold.call()
+	intro_film = start_film
 	var tw = o.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.5)
 	tw.tween_interval(1.4)
 	tw.tween_property(card, "modulate:a", 0.0, 0.4)
-	tw.tween_property(gl, "modulate:a", 1.0, 0.5)
-	tw.tween_interval(1.6)
-	tw.tween_property(gl, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(_end_intro)
+	tw.tween_callback(func(): start_film.call())
+	intro_tw = tw
 	return true
+
+
+func _intro_tap():
+	# a tap moves the intro on one step: ForgeFrame card -> film -> logo with TAP TO BEGIN -> menu
+	if intro_stage == 0:
+		if intro_tw != null and intro_tw.is_valid():
+			intro_tw.kill()
+		intro_film.call()
+	elif intro_stage == 1:
+		intro_hold.call()
+	else:
+		_end_intro()
 
 
 func _end_intro():
