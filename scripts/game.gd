@@ -488,6 +488,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	var lg0 = ul()
 	var games = (lg0.clubs.size() - 1) * 2
 	_sponsor_mail(c, lg0)
+	msg("Club perks", "Your medical team, scouts and commercial staff can do a few favours: a World Class Doctor to speed up an injury, a spa day for a tired player, an extra sponsor call, a full report on a player's potential, and more.\n\nEach one is optional and paid for by a short advert you choose to watch. Find them all under Club > Club Perks.", "owner", "perks")
 	if lg0.auction_done:
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. The %s auction was on %s, so the squad is already built: %d players, %s left in the purse.\n\nThe season starts on %s: %d league games, then the top four go into the playoffs." % [c.name, lg0.name, fmt_date(SN.auction_day(lg0)), c.players.size(), money(c.purse), fmt_date(SN.cal_day(lg0, "start")), games], "owner", null, true)
 	else:
@@ -1020,7 +1021,11 @@ func _gate(f: Dictionary):
 	var lg = s.leagues[c.lg]
 	var cap = capacity(c)
 	var tk = int(c.get("ticket", 2))
-	var fill = clampf(0.55 + c.fans / 200.0 + (0.15 if f.stage != "" else 0.0) + TICKET_FILL[tk], 0.25, 1.0)
+	var fd = c.get("fan_day", false)       # the Fan Day perk: a fuller ground and happier fans, once
+	var fill = clampf(0.55 + c.fans / 200.0 + (0.15 if f.stage != "" else 0.0) + TICKET_FILL[tk] + (0.25 if fd else 0.0), 0.25, 1.0)
+	if fd:
+		c.erase("fan_day")
+		c.fans = clampf(c.fans + 3.0, 5.0, 100.0)
 	var price = [0, 14, 30, 26][lg.tier]
 	if lg.tier == 2 and lg.country == "England": price = 34
 	price *= TICKET_MULT[tk]
@@ -1463,6 +1468,8 @@ func _daily():
 		if p.inj > 0:
 			p.inj -= 1
 			if p.inj == 0 and p.club == s.user.club:
+				# the World Class Doctor perk is once per injury
+				s.user.get("perks", {}).get("used", {}).erase("doctor:%d" % p.id)
 				msg("%s is fit again" % pname(p), "%s has recovered and is available for selection." % pfull(p), "medical", p.id)
 	var d = cur
 	if d.weekday == 1:

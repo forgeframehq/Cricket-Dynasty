@@ -8,6 +8,7 @@ const W = preload("res://scripts/world.gd")
 const ST = preload("res://scripts/staff.gd")
 const AU = preload("res://scripts/auction.gd")
 const MN = preload("res://scripts/mn.gd")
+const PK = preload("res://scripts/perks.gd")
 
 var page := 0
 
@@ -242,6 +243,21 @@ func _profile(h: HBoxContainer, p: Dictionary):
 	var r = UI.vb(6)
 	rp.add_child(UI.scroll(r))
 	h.add_child(rp)
+	# club perks (opt-in adverts): the doctor and the spa for your own players, the scout report for anyone else's
+	var pid = int(p.id)
+	if p.club == s.user.club and not s.user.sacked:
+		if int(p.inj) > 0:
+			r.add_child(PK.button("doctor", str(pid), func():
+				PK.doctor(pid)
+				refresh(), "Out for %d days: halve it" % p.inj))
+		elif FT.fresh(p) < 95.0:
+			r.add_child(PK.button("spa", str(pid), func():
+				PK.spa(pid)
+				refresh(), "Fitness %d: +30" % int(FT.fresh(p))))
+	elif G.know(p) < 1.0:
+		r.add_child(PK.button("scout", str(pid), func():
+			PK.scout(pid)
+			refresh(), "Potential now %s stars: see it exactly" % CW.pot_text(p)))
 	r.add_child(MN.tag("Traits", UI.GOLD, 18))
 	if p.traits.is_empty():
 		r.add_child(UI.lbl("No special traits", 18, UI.MUTED, "semi"))

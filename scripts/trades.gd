@@ -45,7 +45,8 @@ static func worth(p: Dictionary, lg: Dictionary) -> float:
 	return G.value(p, lg) * (0.9 + p.form / 250.0)
 
 
-static func evaluate(other: Dictionary, give: Array, want: Array, cash: int) -> Array:
+static func evaluate(other: Dictionary, give: Array, want: Array, cash: int, fair := false) -> Array:
+	# fair: the Second Opinion perk, they take fair value (no premium, a smaller one for their best two)
 	# -> [ok, reason]. give: the user's players; want: theirs; cash: money from the user's purse (negative: they pay)
 	var s = G.s
 	var me = G.uc()
@@ -94,6 +95,8 @@ static func evaluate(other: Dictionary, give: Array, want: Array, cash: int) -> 
 	premium -= (G.coach("man") - 5) * 0.01
 	if star:
 		premium *= 1.5
+	if fair:
+		premium = 1.2 if star else 1.0
 	var offer = v_give + cash
 	var need = v_get * premium
 	if offer >= need:

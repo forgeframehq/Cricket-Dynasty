@@ -329,6 +329,17 @@ func run(m):
 	await snap("auction_done", 0.6)
 	main.root("squad")
 	await snap("squad_after")
+	# club perks: the sheet, and the placeholder advert
+	var PKS = load("res://scripts/perks.gd")
+	PKS.open_sheet()
+	await snap("perks_sheet")
+	UI.close_sheet()
+	PKS._show_ad("Recovery Spa Day", func(): pass)
+	await snap("perk_ad", 1.3)
+	for n in main.overlay.get_children():
+		n.queue_free()
+	if UI.has_meta("ad_open"):
+		UI.remove_meta("ad_open")
 	# to the first match
 	var guard = 0
 	while G.user_fixture_today() == null and guard < 400:

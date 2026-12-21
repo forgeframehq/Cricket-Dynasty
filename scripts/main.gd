@@ -7,6 +7,7 @@ const ST = preload("res://scripts/staff.gd")
 const W = preload("res://scripts/world.gd")
 const TIPS = preload("res://scripts/tips.gd")
 const NIGHTBG = preload("res://scripts/widgets/nightbg.gd")
+const PK = preload("res://scripts/perks.gd")
 
 const SCREENS = {
 	"menu": preload("res://scripts/screens/menu.gd"),
@@ -51,7 +52,7 @@ const DOCK_ROWS = {
 	"squad": ["Squad", "Playing XI", "Batting plan", "Bowling plan", "Medical", "Contracts"],
 	"auction": ["Auction", "Auction Pool", "Player Search", "Scouting"],
 	"season": ["Fixtures", "Points Table", "Other leagues", "World Club Championship", "Leaders", "Trade window"],
-	"club": ["Inbox", "Staff", "Finances", "Ground", "Academy", "Sponsors", "Tickets"],
+	"club": ["Inbox", "Club Perks", "Staff", "Finances", "Ground", "Academy", "Sponsors", "Tickets"],
 	"you": ["Owner", "Trophy Cabinet", "Records", "Jobs", "Save Game", "Settings", "Exit to Menu"],
 }
 const DOCK_OF = {"home": "home", "squad": "squad", "retain": "squad", "auction": "auction", "search": "auction", "player": "auction",
@@ -1079,6 +1080,9 @@ func _rows(key: String) -> Array:
 		a.append(_row("graduation-cap", "Academy", "%d graduate%s in the auction pool" % [grads, "" if grads == 1 else "s"], func(): root("club", {"tab": 1})))
 		var nsp = c.get("sponsors", {}).size()
 		a.append(_row("handshake", "Sponsors", "%d of 4 deals signed" % nsp, func(): root("club", {"tab": 2})))
+		a.append(_row("sparkles", "Club Perks", "Doctor, spa day, scouts and more" if not G.owned("perkpass") else "Perks Pass: no adverts", func():
+			close_menu()
+			PK.open_sheet()))
 		a.append(_row("tags", "Tickets", "%s prices" % G.TICKET_NAMES[int(c.get("ticket", 2))], func(): root("club", {"tab": 3})))
 	elif key == "manager":
 		a.append(_row("user", "Owner", "%d%% confidence · %s" % [int(s.user.conf), s.user.goal.get("text", "No goal yet")], func(): root("owner")))

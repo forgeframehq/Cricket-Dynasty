@@ -1,5 +1,5 @@
 extends "res://scripts/screens/screen.gd"
-# Extras: one-time buys (Sudhi, 2026-12-19). No adverts anywhere and the full career is free; these are optional.
+# Extras: one-time buys (Sudhi, 2026-12-19). The full career is free; adverts only as opt-in club perks (2026-12-21).
 # Google Play Billing is not connected yet: buying stays locked until the products exist in Play Console.
 # Test builds can unlock everything to try it.
 
@@ -7,6 +7,7 @@ const TEST_BUILD = true
 const ITEMS = [
 	["editor", "pencil", "In-game Editor", "Rename players, teams and nicknames, and change player ratings. Make the world your own.", "once"],
 	["wheeler", "hand-coins", "Wheeler Dealer", "A tenth more purse at every auction, for every season of every career.", "once"],
+	["perkpass", "sparkles", "Club Perks Pass", "Every club perk works straight away, with no advert and no daily limit. Cooldowns still apply.", "once"],
 	["boost_s", "wallet", "Purse Boost", "A one-off top-up of your current purse: 5% of the league cap.", "boost"],
 	["boost_l", "banknote", "Big Purse Boost", "A one-off top-up of your current purse: 15% of the league cap.", "boost"],
 	["looks", "shirt", "Kits and themes", "Extra kit designs and colour themes. Coming in a later update.", "soon"],
@@ -61,7 +62,7 @@ func build():
 	var gap = Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	r.add_child(gap)
-	r.add_child(UI.wrap("No adverts, ever. The whole career is free; extras are optional.", 16, UI.DIM))
+	r.add_child(UI.wrap("The whole career is free. Adverts only play when you choose a club perk; extras are optional.", 16, UI.DIM))
 	if it[4] == "soon":
 		r.add_child(UI.btn("Coming soon", func(): pass, "secondary", "clock", 56))
 	elif G.owned(it[0]) and it[4] == "once":

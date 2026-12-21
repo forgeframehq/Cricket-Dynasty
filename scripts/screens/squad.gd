@@ -5,6 +5,7 @@ const FITBAR = preload("res://scripts/widgets/fitbar.gd")
 const CW = preload("res://scripts/cw.gd")
 const W = preload("res://scripts/world.gd")
 const MN = preload("res://scripts/mn.gd")
+const PK = preload("res://scripts/perks.gd")
 
 var tab := 1           # internal ids: 0 squad, 1 XI, 2 batting plan, 3 bowling plan, 4 medical
 const TABS = [[1, "Playing XI"], [0, "Squad"], [2, "Batting"], [3, "Bowling"], [5, "Fielding"], [4, "Medical"]]
@@ -303,6 +304,17 @@ func _medical():
 	r.add_child(UI.kv("Level", str(c.fac.medical), UI.TEXT, 18))
 	r.add_child(UI.wrap(G.fac_effect("medical", c.fac.medical), 16, UI.MUTED))
 	r.add_child(UI.btn("Facilities", func(): UI.main.root("club"), "secondary", "", 48))
+	# club perks (opt-in adverts)
+	r.add_child(UI.sp(0, 6))
+	r.add_child(UI.caps("Club perks", 15, UI.accent))
+	for p in inj.slice(0, 3):
+		var id = int(p.id)
+		r.add_child(PK.button("doctor", str(id), func():
+			PK.doctor(id)
+			refresh(), "%s: out %d days" % [G.pname(p), p.inj]))
+	r.add_child(PK.button("icebath", "", func():
+		PK.icebath()
+		refresh()))
 
 
 # ---------------------------------------------------------------- plans used whenever your side plays on automatic

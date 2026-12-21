@@ -54,6 +54,8 @@ func build():
 			rv.add_child(UI.btn("See the player", func(): UI.main.open("player", {"pid": pid}), "secondary", "", 48))
 		if typeof(cur.ref) == TYPE_STRING and cur.ref == "sponsors":
 			rv.add_child(UI.btn("See the sponsor offers", func(): UI.main.root("club", {"tab": 2}), "primary", "tags", 52))
+		if typeof(cur.ref) == TYPE_STRING and cur.ref == "perks":
+			rv.add_child(UI.btn("See the club perks", func(): load("res://scripts/perks.gd").open_sheet(), "primary", "sparkles", 52))
 	rv.add_child(UI.sp(0, 6))
 	rv.add_child(UI.caps("Around the leagues", 15, UI.accent))
 	for n in s.news.slice(0, 10):

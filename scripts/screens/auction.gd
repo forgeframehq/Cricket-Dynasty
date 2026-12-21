@@ -7,6 +7,7 @@ const W = preload("res://scripts/world.gd")
 const AU = preload("res://scripts/auction.gd")
 const SN = preload("res://scripts/season.gd")
 const MN = preload("res://scripts/mn.gd")
+const PK = preload("res://scripts/perks.gd")
 
 var ticking := false
 var calls := 0             # 0 open, 1 going once, 2 going twice, 3 sold
@@ -290,7 +291,22 @@ func _room(c: Dictionary) -> Control:
 	var tv = UI.vb(4)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.size_flags_stretch_ratio = 1.6
-	tv.add_child(MN.tag("Teams interested", UI.MUTED, 15))
+	var th = UI.hb(8)
+	th.add_child(MN.tag("Teams interested", UI.MUTED, 15))
+	var tgap = Control.new()
+	tgap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	th.add_child(tgap)
+	# Auction Insider perk (opt-in advert): how high each team will go on this lot
+	var ik = "%d_%d" % [int(s.year), int(a.i)]
+	var iused = PK.why_not("insider", ik) == "Already used"
+	var ich = UI.chip(("▶ " if not PK.has_pass() and not iused else "") + "INSIDER", Color(UI.GOLD, 0.16), UI.GOLD, 12)
+	UI.tap(ich, func():
+		if PK.why_not("insider", ik) == "Already used":
+			PK.insider_sheet()
+		else:
+			PK.watch("insider", ik, PK.insider_sheet), true)
+	th.add_child(ich)
+	tv.add_child(th)
 	var ids = a.max.keys()
 	for b in a.get("bids", []):
 		if not b[0] in ids:
@@ -417,6 +433,9 @@ func _ticks(id: int):
 		await get_tree().create_timer(0.8).timeout
 		if not ticking or id != tick_id or not is_inside_tree() or G.s.auction == null:
 			return
+		# the bidding waits while a perk advert or a sheet (e.g. the Auction Insider) is open
+		if UI.has_meta("ad_open") or (UI.main != null and UI.main.sheet_node != null and is_instance_valid(UI.main.sheet_node)):
+			continue
 		if AU.ai_step(r):
 			calls = 0
 		else:

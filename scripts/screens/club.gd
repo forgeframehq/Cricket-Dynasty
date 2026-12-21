@@ -6,6 +6,7 @@ const W = preload("res://scripts/world.gd")
 const GROUND = preload("res://scripts/widgets/ground.gd")
 const SP = preload("res://scripts/sponsors.gd")
 const MN = preload("res://scripts/mn.gd")
+const PK = preload("res://scripts/perks.gd")
 
 var tab := 0
 
@@ -203,6 +204,11 @@ func _sponsors():
 	r.add_child(UI.sp(0, 6))
 	r.add_child(UI.wrap("Guaranteed deals pay the same whatever happens. Balanced and Win bonus deals pay less up front and more for the playoffs or the title.", 15, UI.MUTED))
 	r.add_child(UI.wrap("Slots you leave open are filled by the board with the guaranteed offer when the season starts. Sponsor money goes to the bank, not the auction purse.", 15, UI.DIM))
+	if not SP.open_slots(c).is_empty():
+		r.add_child(UI.sp(0, 6))
+		r.add_child(PK.button("agent", "", func():
+			PK.agent()
+			refresh()))
 
 
 func _offer_sheet(slot: String):

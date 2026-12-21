@@ -4,6 +4,7 @@ extends "res://scripts/screens/screen.gd"
 
 const CW = preload("res://scripts/cw.gd")
 const TR = preload("res://scripts/trades.gd")
+const PK = preload("res://scripts/perks.gd")
 
 var other := -1
 var want := []
@@ -106,6 +107,20 @@ func build():
 		UI.toast("Trade done", UI.GREEN)
 		refresh(), "gold" if ev[0] else "secondary", "arrow-left-right", 54)
 	d.add_child(go)
+	# Second Opinion perk (opt-in advert): when only the price is in the way, ask again at fair value
+	if not ev[0] and TR.evaluate(oc, give, want, cash, true)[0]:
+		var dk = "%d_%d_%s_%s_%d" % [int(G.s.day), int(oc.id), str(give), str(want), cash]
+		d.add_child(PK.button("second", dk, func():
+			var e3 = TR.evaluate(oc, give, want, cash, true)
+			if not e3[0]:
+				UI.toast(e3[1], UI.AMBER)
+				return
+			TR.make(oc, give, want, cash)
+			want = []
+			give = []
+			cash = 0
+			UI.toast("%s said yes on a second look" % oc.name, UI.GREEN)
+			refresh(), "%s would take this at fair value" % oc.name))
 
 
 func _chip_row(pid: int, arr: Array) -> Control:

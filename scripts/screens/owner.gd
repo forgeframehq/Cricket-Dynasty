@@ -3,6 +3,7 @@ extends "res://scripts/screens/screen.gd"
 
 const SN = preload("res://scripts/season.gd")
 const MN = preload("res://scripts/mn.gd")
+const PK = preload("res://scripts/perks.gd")
 
 
 func build():
@@ -34,6 +35,10 @@ func build():
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gv.add_child(cl)
 	gv.add_child(UI.wrap("Wins lift it a little and defeats cost a little; each goal met or missed at the end of the season counts most. At zero you are sacked, even mid-season.", 15, UI.MUTED))
+	if not u.sacked:
+		gv.add_child(PK.button("dinner", "", func():
+			PK.dinner()
+			refresh()))
 	# how confidence has moved: each result and each season's goals
 	var lg_ = u.get("conf_log", [])
 	if lg_.size() >= 2:
