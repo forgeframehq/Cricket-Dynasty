@@ -30,6 +30,8 @@ var stop_note := ""        # why play stopped, shown above the controls
 var gr: Control = null
 var l_score: Label
 var l_sub: Label
+var hdr_box: HBoxContainer = null
+var hdr_chips: Array = []
 var l_bat: VBoxContainer
 var l_over: HBoxContainer
 var l_need: Label
@@ -976,12 +978,21 @@ func _header():
 	l_over.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(l_over)
 	var cond = G.conditions(f)
-	h.add_child(MN.cond_chip("Night" if cond.night else "Day"))
-	h.add_child(MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac")))
+	hdr_chips = []
+	var c_night = MN.cond_chip("Night" if cond.night else "Day")
+	h.add_child(c_night)
+	var c_pitch = MN.cond_chip(W.PITCH_NAMES[cond.pitch], Color("86efac"))
+	h.add_child(c_pitch)
+	hdr_chips = [c_night, c_pitch]
 	if cond.dew and m.cur >= 1:
-		h.add_child(MN.cond_chip("Dew on", Color("7dd3fc")))
+		var c_dew = MN.cond_chip("Dew on", Color("7dd3fc"))
+		h.add_child(c_dew)
+		hdr_chips.append(c_dew)
 	# no Target chip in the chase: the red NEED box already says it, and the bar has to fit the narrowest screens
-	body.add_child(UI.margin(h, 16, 8, 16, 2))
+	hdr_box = h
+	var hm = UI.margin(h, 16, 8, 16, 2)
+	body.add_child(hm)
+	hm.resized.connect(_squeeze_header)
 
 
 func _update_live(ev):
@@ -1005,6 +1016,7 @@ func _update_live(ev):
 	elif not inn.get("so", false):
 		sub += "  ·  %s" % PHASE_NAME[m.phase(m.over_no())].to_upper()
 	l_sub.text = sub
+	_squeeze_header.call_deferred()
 	for c in l_over.get_children():
 		c.queue_free()
 	if not inn.over_balls.is_empty():
@@ -1708,3 +1720,21 @@ func _how(b: Array, short := false) -> String:
 		"run out": return "run out (%s)" % fld if fld != "" else "run out"
 		"hit wicket": return "hit wicket b " + bwl
 	return how
+
+
+func _squeeze_header():
+	# the condition chips (day/night, pitch, dew) give way, one at a time, when the score bar runs out of room
+	# (long pitch names, DLS par, Extra large text on narrow screens)
+	if hdr_box == null or not is_instance_valid(hdr_box):
+		return
+	for c in hdr_chips:
+		if is_instance_valid(c):
+			c.visible = true
+	var room = hdr_box.get_parent().get_parent().size.x - 32.0
+	if room <= 0:
+		return
+	for c in hdr_chips:
+		if hdr_box.get_combined_minimum_size().x <= room:
+			break
+		if is_instance_valid(c):
+			c.visible = false
