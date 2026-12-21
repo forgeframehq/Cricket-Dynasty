@@ -40,7 +40,7 @@ jobs:
 
       - name: Install xvfb and Mesa
         run: |
-          sudo apt-get update -qq
+          sudo apt-get update -qq || true   # a broken third-party apt source on the runner must not stop the build
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 >/dev/null
           chmod +x ~/godot-bin/godot
 
