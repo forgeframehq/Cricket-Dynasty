@@ -4,10 +4,11 @@ extends "res://scripts/screens/screen.gd"
 # Test builds can unlock everything to try it.
 
 const TEST_BUILD = true
+const PASS_PRICE = "₹149"     # suggested; the real price comes from Play Console once billing is connected
 const ITEMS = [
+	["perkpass", "sparkles", "Club Perks Pass", "Every club perk works straight away, with no advert and no daily limit. Cooldowns still apply.", "once"],
 	["editor", "pencil", "In-game Editor", "Rename players, teams and nicknames, and change player ratings. Make the world your own.", "once"],
 	["wheeler", "hand-coins", "Wheeler Dealer", "A tenth more purse at every auction, for every season of every career.", "once"],
-	["perkpass", "sparkles", "Club Perks Pass", "Every club perk works straight away, with no advert and no daily limit. Cooldowns still apply.", "once"],
 	["boost_s", "wallet", "Purse Boost", "A one-off top-up of your current purse: 5% of the league cap.", "boost"],
 	["boost_l", "banknote", "Big Purse Boost", "A one-off top-up of your current purse: 15% of the league cap.", "boost"],
 	["looks", "shirt", "Kits and themes", "Extra kit designs and colour themes. Coming in a later update.", "soon"],
@@ -29,9 +30,14 @@ func build():
 	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
-	lp.add_child(g)
+	var lv = UI.vb(10)
+	lp.add_child(lv)
+	lv.add_child(_pass_hero())
+	lv.add_child(g)
 	for i in ITEMS.size():
 		var it = ITEMS[i]
+		if it[0] == "perkpass":
+			continue
 		var on = i == sel
 		var c = UI.panel(Color(UI.accent, 0.18) if on else Color(1, 1, 1, 0.04), 12, 14, 10, Color(UI.accent, 0.7) if on else UI.LINE)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -56,6 +62,10 @@ func build():
 	var r = UI.vb(12)
 	rp.add_child(r)
 	var it = ITEMS[sel]
+	if it[0] == "perkpass":
+		_pass_panel(r)
+		h.add_child(rp)
+		return
 	r.add_child(UI.icon(it[1], 64, UI.accent))
 	r.add_child(UI.lbl(UI.t(it[2]).to_upper(), 34, UI.TEXT, "xbold"))
 	r.add_child(UI.wrap(it[3], 20, UI.MUTED))
@@ -116,3 +126,70 @@ func _use_boost(id: String):
 	G.save_game()
 	UI.toast("%s added to your purse" % G.money(add), UI.GREEN)
 	refresh()
+
+
+func _pass_hero() -> Control:
+	# the Club Perks Pass gets the big gold card on top (Sudhi: it should look like a great deal)
+	var it = ITEMS[0]
+	var owned = G.owned("perkpass")
+	var on = sel == 0
+	var p = UI.panel(Color(UI.GOLD, 0.22 if on else 0.14), 14, 18, 12, UI.GOLD)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h = UI.hb(14)
+	h.add_child(UI.icon("sparkles", 46, UI.GOLD))
+	var v = UI.vb(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top = UI.hb(10)
+	top.add_child(UI.lbl("CLUB PERKS PASS", 26, UI.GOLD, "xbold"))
+	top.add_child(UI.chip("BEST VALUE" if not owned else "OWNED", UI.GOLD if not owned else UI.GREEN, UI.on_color(UI.GOLD), 13))
+	v.add_child(top)
+	v.add_child(UI.lbl_fill("All 12 club perks, no adverts, no daily limit. Every season, every career, forever.", 16, UI.TEXT, "semi"))
+	h.add_child(v)
+	var pv = UI.vb(0)
+	pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pr = UI.lbl("Owned" if owned else PASS_PRICE, 30, UI.GOLD, "xbold")
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pv.add_child(pr)
+	if not owned:
+		var once = UI.lbl("ONE TIME", 13, UI.MUTED, "xbold")
+		once.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pv.add_child(once)
+	h.add_child(pv)
+	p.add_child(h)
+	UI.tap(p, func():
+		sel = 0
+		refresh(), true)
+	return p
+
+
+func _pass_panel(r: VBoxContainer):
+	var PK = load("res://scripts/perks.gd")
+	var owned = G.owned("perkpass")
+	var hd = UI.hb(10)
+	hd.add_child(UI.icon("sparkles", 44, UI.GOLD))
+	hd.add_child(UI.fit(UI.lbl_fill("CLUB PERKS PASS", 30, UI.GOLD, "xbold"), 0.7))
+	r.add_child(hd)
+	r.add_child(UI.wrap("Every perk works the moment you tap it.", 18, UI.TEXT))
+	var g = GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 2)
+	for k in PK.PERKS:
+		var row = UI.hb(6)
+		row.add_child(UI.icon("check", 16, UI.GREEN))
+		row.add_child(UI.fit(UI.lbl_fill(PK.PERKS[k][0].replace("Treatment with a ", ""), 14, UI.MUTED), 0.8))
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(row)
+	r.add_child(g)
+	r.add_child(UI.wrap("No adverts  ·  No daily limit  ·  Yours on every career", 15, UI.GOLD))
+	var gap = Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.add_child(gap)
+	if owned:
+		r.add_child(UI.btn("Owned: perks need no adverts", func(): pass, "secondary", "check", 56))
+		return
+	r.add_child(UI.lbl("One payment. No subscription.", 15, UI.DIM))
+	r.add_child(UI.btn("Get the pass  ·  %s" % PASS_PRICE, func():
+		UI.toast("Buying opens when the game is on Google Play", UI.AMBER), "gold", "sparkles", 58))
+	if TEST_BUILD:
+		r.add_child(UI.btn("Unlock (test build)", func(): _unlock("perkpass"), "ghost", "", 46))

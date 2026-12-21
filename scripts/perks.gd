@@ -129,6 +129,24 @@ static func button(id: String, key: String, reward: Callable, note := "") -> Con
 	return p
 
 
+static func pass_card() -> Control:
+	# the upsell: skip every advert for good
+	var p = UI.panel(Color(UI.GOLD, 0.18), 12, 14, 8, UI.GOLD)
+	var h = UI.hb(10)
+	h.add_child(UI.icon("sparkles", 24, UI.GOLD))
+	var v = UI.vb(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.lbl_fill("Club Perks Pass: skip every advert", 17, UI.GOLD, "xbold"))
+	v.add_child(UI.lbl_fill("All 12 perks instantly, no daily limit, forever. One payment.", 14, UI.TEXT))
+	h.add_child(v)
+	h.add_child(UI.chip("SEE DEAL", UI.GOLD, UI.on_color(UI.GOLD), 13))
+	p.add_child(h)
+	UI.tap(p, func():
+		UI.close_sheet()
+		UI.main.open("extras"), true)
+	return p
+
+
 static func _show_ad(title: String, done: Callable):
 	# placeholder advert until AdMob is in: a full-screen card with a countdown. Closing early gives nothing.
 	var main = UI.main
@@ -171,6 +189,9 @@ static func _show_ad(title: String, done: Callable):
 	collect.visible = false
 	row.add_child(collect)
 	v.add_child(row)
+	var up = UI.lbl("No adverts ever with the Club Perks Pass (Extras)", 15, UI.GOLD, "semi")
+	up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(up)
 	main.overlay.add_child(root_c)
 	var left = [AD_SECONDS]
 	var tick = func(): pass
@@ -372,7 +393,8 @@ static func _fill_sheet(v: VBoxContainer):
 	if has_pass():
 		v.add_child(UI.wrap("Club Perks Pass: every perk works straight away, no adverts.", 16, UI.GREEN))
 	else:
-		v.add_child(UI.wrap("Optional: watch a short advert for a club perk. %d left today. Never during a match, and you can win everything without them. No adverts with the Club Perks Pass in Extras." % left_today(), 16, UI.MUTED))
+		v.add_child(UI.wrap("Optional: watch a short advert for a club perk. %d left today. Never during a match, and you can win everything without them." % left_today(), 16, UI.MUTED))
+		v.add_child(pass_card())
 	var inj = c.players.filter(func(pid): return int(G.s.players[pid].inj) > 0)
 	for pid in inj.slice(0, 4):
 		var id = pid
