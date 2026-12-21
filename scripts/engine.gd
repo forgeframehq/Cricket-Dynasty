@@ -316,7 +316,7 @@ func _auto_bowler(inn: Dictionary) -> int:
 	return best
 
 
-func _auto_field(inn: Dictionary) -> int:
+func _auto_field(inn: Dictionary) -> Variant:
 	var ov = inn.balls / 6
 	var ph = phase(ov)
 	var tac = teams[inn.bowl].get("tac", {})
