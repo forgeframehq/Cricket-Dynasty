@@ -130,6 +130,7 @@ func _ready():
 # ---------------------------------------------------------------- studio card
 
 var intro_stage := 0
+var intro_press := -1
 var intro_film: Callable
 var intro_hold: Callable
 var intro_tw: Tween = null
@@ -137,9 +138,9 @@ var intro_node: Control = null
 
 
 func _play_intro() -> bool:
-	# the ForgeFrame card, then the title screen. Tap to skip.
-	if not G.settings.get("intro", true):
-		return false
+	# the ForgeFrame card and the film, then the logo holding with TAP TO BEGIN. "Skip it" in Settings skips only the
+	# card and the film: the logo hold always shows (Sudhi 2026-12-21: stand at our logo, tap, then the menu).
+	var skip_film = not G.settings.get("intro", true)
 	var o = Control.new()
 	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	o.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -168,8 +169,14 @@ func _play_intro() -> bool:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	o.add_child(card)
 	o.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed:
-			_intro_tap())
+		# one tap = one step: a step happens on release, and only if the press began in the same step (so a tap,
+		# or Android's touch plus emulated click, can never jump two steps at once)
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				intro_press = intro_stage
+			elif intro_press == intro_stage:
+				intro_press = -1
+				_intro_tap())
 	add_child(o)
 	intro_node = o
 	# then the game's intro film (Sudhi, 2026-12-21): 10 s of match footage ending on the Cricket Boss 27 logo,
@@ -197,7 +204,9 @@ func _play_intro() -> bool:
 	endf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	endf.visible = vp == null
 	gl.add_child(endf)
-	var tap = UI.lbl("TAP TO BEGIN", 30, Color.WHITE, "xbold")
+	var tap = UI.lbl("TAP TO BEGIN", 34, Color.WHITE, "xbold")
+	tap.add_theme_constant_override("outline_size", 8)
+	tap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tap.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	tap.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -229,9 +238,21 @@ func _play_intro() -> bool:
 		if vp != null:
 			vp.finished.connect(func(): intro_hold.call())
 			vp.play()
+			# safety nets: a phone that can't play the film goes to the logo at once; the film is 10 s long
+			get_tree().create_timer(0.8).timeout.connect(func():
+				if intro_stage == 1 and is_instance_valid(vp) and not vp.is_playing():
+					intro_hold.call())
+			get_tree().create_timer(11.5).timeout.connect(func():
+				if intro_stage == 1:
+					intro_hold.call())
 		else:
 			intro_hold.call()
 	intro_film = start_film
+	if skip_film:
+		card.visible = false
+		UI.music(true)
+		intro_hold.call()
+		return true
 	var tw = o.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.5)
 	tw.tween_interval(1.4)

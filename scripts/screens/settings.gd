@@ -102,7 +102,7 @@ func _audio(row: Control):
 	v.add_child(UI.sp(0, 4))
 	_head(v, "Intro film")
 	var it = 0 if G.settings.get("intro", true) else 1
-	v.add_child(UI.seg(["Play at start", "Skip it"], it, func(i):
+	v.add_child(UI.seg(["Play at start", "Straight to the logo"], it, func(i):
 		_put("intro", i == 0)
 		refresh(), 19, 5))
 
