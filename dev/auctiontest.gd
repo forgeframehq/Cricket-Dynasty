@@ -38,8 +38,28 @@ func run(main):
 					pr[0] = min(pr[0], c0.purse)
 					pr[1] = max(pr[1], c0.purse)
 					pr[2] = min(pr[2], (c0.purse - max(0, G.SQUAD_MAX - c0.players.size()) * u) / u)
-				AU.sim_rest(true)
+				if sd % 2 == 1 and lg.country == "India":
+					# the live room path: AI raises one step at a time (the user passes), checked bid by bid
+					var rr = RandomNumberGenerator.new()
+					rr.seed = sd
+					while not a.done:
+						while AU.ai_step(rr):
+							var ld = s.clubs[a.leader]
+							if a.price > ld.purse - AU.reserve(ld):
+								fails += 1
+								print("  FAIL live bid %s %s with %s left" % [ld.short, G.money(a.price), G.money(ld.purse)])
+						AU.close_lot()
+						if not AU.next_lot():
+							break
+				else:
+					AU.sim_rest(true)
 				AU.finish()
+				var share = 0.0
+				for e in a.sold:
+					share = max(share, float(e[2]) / float(max(1, purse0[e[1]])))
+				var pv = purse0.values()
+				print("  seed %d %s %d: purses %s to %s" % [sd, lg.short, s.year, G.money(pv.min()), G.money(pv.max())])
+				print("  seed %d %s: biggest buy %s, most of a purse on one player %d%%" % [sd, lg.short, G.money(a.sold.map(func(e): return e[2]).max() if not a.sold.is_empty() else 0), int(share * 100)])
 				var prices = a.sold.map(func(e): return e[2])
 				prices.sort()
 				prices.reverse()

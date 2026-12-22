@@ -230,6 +230,33 @@ static func make_player(r: RandomNumberGenerator, id: int, role: String, nat: St
 	return p
 
 
+static func can_keep(p: Dictionary) -> bool:
+	# only a wicket-keeper keeps (Sudhi 2026-12-22: a spin bowler can't be made the keeper)
+	return p.role == "WK"
+
+
+static func unique_names(w: Dictionary, r: RandomNumberGenerator):
+	# no two players share a full name: lookalike stars keep theirs, made-up players are named again
+	var seen = {}
+	var ids = w.players.keys()
+	ids.sort_custom(func(x, y): return (1 if w.players[x].get("star", false) else 0) > (1 if w.players[y].get("star", false) else 0))
+	for id in ids:
+		var p = w.players[id]
+		if not p.has("fn"):
+			continue
+		var full = "%s %s" % [p.fn, p.ln]
+		if seen.has(full) and not p.get("star", false):
+			for t in 40:
+				var nm = NM.person(p.nat, r)
+				var f2 = "%s %s" % [nm[0], nm[1]]
+				if not seen.has(f2):
+					p.fn = nm[0]
+					p.ln = nm[1]
+					full = f2
+					break
+		seen[full] = true
+
+
 static func value(p: Dictionary, year: int) -> int:
 	# auction worth in dollars: rises steeply with quality, falls with age past 31
 	var o = float(ovr(p))
@@ -318,6 +345,7 @@ static func new_world(r: RandomNumberGenerator, year: int) -> Dictionary:
 		apply_stars(w, r, year)
 		place_stars(w, r, year)
 	tune_strength(w, r)
+	unique_names(w, r)
 	BADGE.assign(w.clubs)
 	assign_codes(w)
 	return w

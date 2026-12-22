@@ -314,9 +314,28 @@ func run(m):
 		var au = top()
 		au._bid()
 		await snap("auction_bid", 0.2)
+		# a busy room: every franchise keen, several raises (Sudhi's phone: the list ran under the BID button)
+		var a = s.auction
+		for cid in G.ul().clubs:
+			if cid != G.uc().id:
+				a.max[cid] = max(int(a.max.get(cid, 0)), a.price * 3)
+		var rr = RandomNumberGenerator.new()
+		for i in 8:
+			AU.ai_step(rr)
+		au.refresh()
+		await snap("auction_busy", 0.4)
 		au._start_ticks()
-		await main.get_tree().create_timer(3.5).timeout
+		await main.get_tree().create_timer(4.5).timeout
 		await snap("auction_later")
+		# pick a player in the pool, then "Bid for this player"
+		if vals.size() > 60 and AU.lot_ahead(vals[60]):
+			au.ticking = false
+			main.root("player", {"pid": vals[60]})
+			await snap("player_bid")
+			main.root("auction", {"jump": vals[60]})
+			await snap("auction_jump", 0.5)
+			UI.close_sheet()
+			au = top()
 		if AU.next_short() >= 0:
 			au.ticking = false
 			au._skip()

@@ -164,7 +164,7 @@ func _xi():
 	if pick_out >= 0:
 		var po = s.players[pick_out]
 		r.add_child(UI.wrap("%s chosen. Tap another player in the XI to swap batting places, or one below to bring him in." % G.pname(po), 15, UI.accent))
-		if pick_out in c.xi and pick_out != c.wk:
+		if pick_out in c.xi and pick_out != c.wk and W.can_keep(po):
 			r.add_child(UI.btn("Make %s the keeper" % G.pname(po), func():
 				c.wk = pick_out
 				pick_out = -1
@@ -273,7 +273,14 @@ func _bench_tap(pid: int):
 		if pid in c.subs:
 			c.subs[c.subs.find(pid)] = pick_out
 		if c.wk == pick_out:
-			c.wk = pid if p.role == "WK" else c.xi[0]
+			# the gloves go to a wicket-keeper in the XI, else whoever keeps best
+			var best = c.xi[0]
+			for q in c.xi:
+				var qa = G.s.players[q]
+				var qb = G.s.players[best]
+				if (qa.role == "WK" and qb.role != "WK") or (qa.role == qb.role and qa.a.kp > qb.a.kp):
+					best = q
+			c.wk = best
 		pick_out = -1
 	elif pid in c.subs:
 		c.subs.erase(pid)

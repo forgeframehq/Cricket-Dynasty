@@ -15,6 +15,10 @@ var r := RandomNumberGenerator.new()
 var sold_note := ""
 var tick_id := 0
 var match_offer := false
+var room_rows := []        # the teams-in-the-room rows; the last ones give way when the lot panel runs out of room
+var room_scroll: ScrollContainer = null
+var room_fit := 5          # how many rows fitted last time, so a rebuild doesn't flash the extra rows
+var lot_seen := -1
 var skip_bids := true      # when skipping to a shortlisted player: your scouts bid on the lots in between
 
 
@@ -31,6 +35,11 @@ func build():
 	if pid < 0:
 		_end()
 		return
+	if args.has("jump"):
+		var jp = int(args.jump)
+		args.erase("jump")
+		if jp != pid and AU.lot_ahead(jp):
+			_jump.call_deferred(jp)
 	var lg = s.leagues[a.lg]
 	var c = G.uc()
 	var p = s.players[pid]
@@ -48,6 +57,9 @@ func build():
 	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(lsc)
 	lp.add_child(outer)
+	room_scroll = lsc
+	lsc.resized.connect(_squeeze_later)
+	_squeeze_later()
 	h.add_child(lp)
 	var top = UI.hb(18)
 	top.add_child(MN.rating_block(p, 190, 104, 70))
@@ -308,50 +320,112 @@ func _room(c: Dictionary) -> Control:
 	th.add_child(ich)
 	tv.add_child(th)
 	var ids = a.max.keys()
-	for b in a.get("bids", []):
+	var bids = a.get("bids", [])
+	var last_bid = {}
+	for b in bids:
 		if not b[0] in ids:
 			ids.append(b[0])
+		if not last_bid.has(b[0]):
+			last_bid[b[0]] = b[1]      # bids are newest first
 	if a.leader >= 0 and not a.leader in ids:
 		ids.append(a.leader)
 	var live = AU.still_in()
-	ids.sort_custom(func(x, y): return (1 if x in live else 0) > (1 if y in live else 0))
+	# the leader first, then teams still in by their last bid, then the ones who dropped out
+	ids.sort_custom(func(x, y):
+		var kx = (2 if x == a.leader else 0) + (1 if x in live else 0)
+		var ky = (2 if y == a.leader else 0) + (1 if y in live else 0)
+		if kx != ky:
+			return kx > ky
+		return last_bid.get(x, 0) > last_bid.get(y, 0))
 	if ids.is_empty():
-		tv.add_child(UI.lbl("Nobody has raised a paddle yet", 16, UI.MUTED))
+		tv.add_child(UI.lbl("Nobody has raised a paddle yet. Opens at %s" % G.money(a.base), 16, UI.MUTED))
+	room_rows = []
 	for cid in ids.slice(0, 5):
 		var k = s.clubs[cid]
 		var on = cid in live
 		var row = UI.hb(8)
 		row.add_child(UI.badge(k, 26))
-		row.add_child(UI.fit(UI.lbl_fill(k.name, 17, UI.TEXT if on else UI.DIM, "semi"), 0.75))
+		row.add_child(UI.fit(UI.lbl_fill(k.name, 17, (UI.accent if k.id == c.id else UI.TEXT) if on else UI.DIM, "semi"), 0.75))
 		var cnt = AU.counts(k)
 		var info = UI.lbl("%s  ·  OS %d" % [G.money(k.purse), max(0, lg.overseas_squad - cnt.os)], 15, UI.MUTED if on else UI.DIM)
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(info)
+		# the team's last bid on this lot, so no separate bids list is needed
+		var bl = UI.lbl(G.money(last_bid[cid]) if last_bid.has(cid) else "–", 17, UI.GOLD if cid == a.leader else UI.MUTED, "semi")
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bl.custom_minimum_size.x = 104
+		row.add_child(bl)
 		var st = UI.chip("IN" if on else "OUT", Color(UI.GREEN if on else UI.DIM, 0.16), UI.GREEN if on else UI.DIM, 12, 44)
 		row.add_child(st)
+		row.visible = room_rows.size() < max(1, room_fit)
 		tv.add_child(row)
+		room_rows.append(row)
 	hb.add_child(tv)
-	var bl = UI.vb(4)
-	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bl.add_child(MN.tag("Bids", UI.MUTED, 15))
-	var bids = a.get("bids", [])
-	if bids.is_empty():
-		bl.add_child(UI.lbl("Opens at %s" % G.money(a.base), 16, UI.MUTED))
-	for i in min(5, bids.size()):
-		var b = bids[i]
-		var row2 = UI.hb(6)
-		row2.add_child(UI.lbl_fill(s.clubs[b[0]].short, 17, (UI.accent if b[0] == c.id else UI.TEXT) if i == 0 else UI.MUTED, "xbold"))
-		row2.add_child(UI.lbl(G.money(b[1]), 17, UI.GOLD if i == 0 else UI.MUTED, "semi"))
-		bl.add_child(row2)
-	hb.add_child(bl)
 	return hb
 
 
-func _skip():
+func _squeeze_later():
+	# wrapped labels only know their height once the panel has its width: measure a couple of frames later
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree():
+		_squeeze_room()
+
+
+func _squeeze_room():
+	# Sudhi's phone (2026-12-22): the room list ran under the BID button. Rows at the bottom (teams already out first)
+	# hide one at a time until the lot fits without scrolling; the leader's row always stays.
+	if room_scroll == null or not is_instance_valid(room_scroll) or room_scroll.get_child_count() == 0:
+		return
+	var inner = room_scroll.get_child(0) as Control
+	for rw in room_rows:
+		if is_instance_valid(rw):
+			rw.visible = true
+	var avail = room_scroll.size.y
+	if avail <= 0:
+		return
+	room_fit = room_rows.size()
+	for i in range(room_rows.size() - 1, 0, -1):
+		if inner.get_combined_minimum_size().y <= avail:
+			break
+		if is_instance_valid(room_rows[i]):
+			room_rows[i].visible = false
+			room_fit = i
+
+
+func _jump(pid: int):
+	# from the pool's "Bid for this player": settle the lots before him, then stop on his lot
+	var s = G.s
+	var a = s.auction
+	if AU.lot_pid() == pid or not AU.lot_ahead(pid):
+		return
+	var j = a.lots.find(pid, a.i)
+	var n = (j - a.i) if j >= 0 else (a.lots.size() - a.i)
+	var p = s.players[pid]
+	ticking = false
+	UI.sheet("Bid for %s" % G.pname(p), func(v):
+		v.add_child(UI.wrap(("%s comes up at lot %d, %d lots from now." % [G.pfull(p), j + 1, n]) if j >= 0 else ("%s went unsold and comes back on day two." % G.pfull(p)), 18, UI.TEXT))
+		v.add_child(UI.wrap("On the lots before him:", 16, UI.MUTED))
+		var b1 = UI.btn("My scouts bid for me", func():
+			UI.close_sheet()
+			skip_bids = true
+			_skip(pid), "gold", "", 56)
+		v.add_child(b1)
+		var b2 = UI.btn("Sit them out", func():
+			UI.close_sheet()
+			skip_bids = false
+			_skip(pid), "secondary", "", 56)
+		v.add_child(b2)
+		v.add_child(UI.btn("Stay on this lot", func():
+			UI.close_sheet()
+			_start_ticks(), "ghost", "", 48)))
+
+
+func _skip(target := -1):
 	ticking = false
 	match_offer = false
 	var before = G.uc().players.size()
-	var res = AU.skip_to_short(skip_bids)
+	var res = AU.skip_to_short(skip_bids, target)
 	calls = 0
 	sold_note = ""
 	var s = G.s
@@ -430,7 +504,13 @@ func _start_ticks():
 func _ticks(id: int):
 	r.seed = G.s.seed + G.s.auction.i * 17 + calls
 	while ticking and id == tick_id and is_inside_tree():
-		await get_tree().create_timer(0.8).timeout
+		# a new lot waits a moment before anyone bids, and the hammer counts down slower than the bidding, so
+		# there is time to bid (Sudhi 2026-12-22: "the lot skips, we miss out")
+		var wait = 0.8 if calls == 0 else 1.5
+		if lot_seen != G.s.auction.i:
+			lot_seen = G.s.auction.i
+			wait = 2.2
+		await get_tree().create_timer(wait).timeout
 		if not ticking or id != tick_id or not is_inside_tree() or G.s.auction == null:
 			return
 		# the bidding waits while a perk advert or a sheet (e.g. the Auction Insider) is open

@@ -41,13 +41,15 @@ static func worth(p: Dictionary, lg: Dictionary) -> int:
 	# (real IPL: a handful at 10-25 Cr, most under 2 Cr). Steeper than W.value, which pays salaries.
 	var o = float(W.ovr(p))
 	var age = G.s.year - p.born
-	var v = pow(max(0.0, o - 52.0) / 38.0, 4.2) * 2600000.0 + 20000.0
+	# scaled so a 90+ star is worth about 12-18 Cr of a 125 Cr cap (Sudhi 2026-12-22)
+	var v = pow(max(0.0, o - 52.0) / 38.0, 4.2) * 1560000.0 + 20000.0
 	if age <= 23:
 		v *= 1.0 + max(0, p.pot - o) * 0.03
 	if age >= 32:
 		v *= max(0.35, 1.0 - (age - 31) * 0.12)
 	v *= 0.85 + float(p.form) / 333.0
 	v *= W.league_factor(lg)
+	v = min(v, lg.purse * 0.15)
 	return int(max(min_base(lg), round(v / 10000.0) * 10000))
 
 
@@ -126,7 +128,7 @@ static func limit(c: Dictionary, p: Dictionary, r: RandomNumberGenerator) -> int
 	var top = v
 	var spend = c.purse - reserve(c)
 	# don't blow the whole purse on one player unless the squad is nearly done
-	var share = 0.42 if slots_left > 6 else (0.7 if slots_left > 2 else 1.0)
+	var share = 0.4 if slots_left > 6 else (0.6 if slots_left > 2 else 1.0)
 	top = min(top, spend * share)
 	return int(max(0.0, top))
 
@@ -224,7 +226,7 @@ static func ai_step(r: RandomNumberGenerator) -> bool:
 	var np = next_price()
 	var keen = []
 	for cid in a.max:
-		if cid != a.leader and a.max[cid] >= np:
+		if cid != a.leader and a.max[cid] >= np and can_afford(G.s.clubs[cid], np):
 			keen.append(cid)
 	if keen.is_empty():
 		return false
@@ -244,13 +246,18 @@ static func _log_bid(cid: int, price: int):
 		a.bids.resize(12)
 
 
+static func can_afford(c: Dictionary, price: int) -> bool:
+	# checked on every bid against the purse as it is now, keeping enough back to fill the squad
+	return price <= c.purse - reserve(c)
+
+
 static func still_in() -> Array:
 	# the franchises whose paddles are still up for this lot (the leader and anyone keen at the next price)
 	var a = G.s.auction
 	var np = next_price()
 	var out = []
 	for cid in a.max:
-		if cid == a.leader or a.max[cid] >= np:
+		if cid == a.leader or (a.max[cid] >= np and can_afford(G.s.clubs[cid], np)):
 			out.append(cid)
 	if a.leader >= 0 and not a.leader in out:
 		out.append(a.leader)
@@ -268,7 +275,18 @@ static func next_short() -> int:
 	return -1
 
 
-static func skip_to_short(ai_bids: bool) -> Array:
+static func lot_ahead(pid: int) -> bool:
+	# is this player still to come in this auction (this lot, a later one, or back on day two)?
+	var s = G.s
+	var a = s.auction
+	if a == null or a.done or s.players[pid].club != -1:
+		return false
+	if pid in a.lots.slice(a.i):
+		return true
+	return not a.get("round2", false) and pid in a.unsold
+
+
+static func skip_to_short(ai_bids: bool, target := -1) -> Array:
 	# fast-forward in the real lot order: every lot before the next shortlisted player is settled at once (your scouts
 	# bid for you on them if ai_bids), then the auction stops on him. Returns what happened: [pid, club or -1, price]
 	var s = G.s
@@ -276,13 +294,15 @@ static func skip_to_short(ai_bids: bool) -> Array:
 	var from = a.sold.size()
 	var before_unsold = a.unsold.duplicate()
 	var seen = []
+	if target >= 0 and (lot_pid() == target or not lot_ahead(target)):
+		return []
 	a["auto_user"] = ai_bids
 	if lot_pid() >= 0 and not a.done:
 		seen.append(lot_pid())
 		resolve_quick()
 	while next_lot():
 		var pid = lot_pid()
-		if G.is_short(pid):
+		if (pid == target) if target >= 0 else G.is_short(pid):
 			break
 		seen.append(pid)
 		resolve_quick()
@@ -374,7 +394,10 @@ static func resolve_quick():
 	var a = G.s.auction
 	var tops = []
 	for cid in a.max:
-		tops.append([a.max[cid], cid])
+		var k = G.s.clubs[cid]
+		var m = min(a.max[cid], k.purse - reserve(k))
+		if m >= a.base:
+			tops.append([m, cid])
 	tops.sort_custom(func(x, y): return x[0] > y[0])
 	if tops.is_empty():
 		if a.leader == -1:

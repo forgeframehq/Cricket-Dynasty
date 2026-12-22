@@ -479,6 +479,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 		advance_day()
 	s.erase("catchup")
 	_real_retentions(year)
+	_even_purses()
 	for c2 in s.clubs:
 		if not s.leagues[c2.lg].get("auction_done", false):
 			fair_purse(c2, s.leagues[c2.lg])
@@ -492,6 +493,7 @@ func new_game(profile: Dictionary, world: Dictionary, club_id: int, year: int):
 	if lg0.auction_done:
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. The %s auction was on %s, so the squad is already built: %d players, %s left in the purse.\n\nThe season starts on %s: %d league games, then the top four go into the playoffs." % [c.name, lg0.name, fmt_date(SN.auction_day(lg0)), c.players.size(), money(c.purse), fmt_date(SN.cal_day(lg0, "start")), games], "owner", null, true)
 	else:
+		_auction_week_mail(lg0)
 		msg("Welcome to %s" % c.name, "The owner of %s has handed you the job. You have %d players under contract and %s to spend at the %s auction on %s, %d days from now. Scout the pool and plan your buys before then.\n\nBuild a squad of %d to %d players. Then %d league games decide who makes the top four and the playoffs." % [c.name, c.players.size(), money(c.purse), lg0.name, fmt_date(SN.auction_day(lg0)), SN.auction_day(lg0) - s.day, SQUAD_MIN, SQUAD_MAX, games], "owner", null, true)
 	return s
 
@@ -508,6 +510,26 @@ func _sponsor_mail(c: Dictionary, lg: Dictionary):
 		if not offs.is_empty():
 			best += int(offs[0].get("per_year", 0))
 	msg("Pick our sponsors", "We have %d sponsor slots open (shirt front, helmet, boundary boards and more) and companies are waiting for an answer. The safe offers alone are worth about %s a season, and that money goes into the bank, not the auction purse.\n\nEach slot has three offers: guaranteed money, a mix, or bigger win bonuses. Choose before the season starts, or I'll take the guaranteed ones for you." % [open.size(), money(best)], "owner", "sponsors", true)
+
+
+func _auction_week_mail(lg: Dictionary):
+	var c = uc()
+	msg("One week to the auction", "The %s auction is on %s, one week from today. You have %s to spend and %d places to fill (squads are %d to %d players, up to %d from overseas).\n\nUse the week to scout the Auction Pool and shortlist the players you want. On auction day, open a player's page and tap \"Bid for this player\" to go straight to his lot." % [lg.name, fmt_date(SN.auction_day(lg)), money(c.purse), max(0, SQUAD_MAX - c.players.size()), SQUAD_MIN, SQUAD_MAX, lg.overseas_squad], "owner", "pool", true)
+
+
+func _even_purses():
+	# Sudhi 2026-12-22: going into a career's first auction no team is far richer than another. Every league whose
+	# auction is still to come gets purses between 28% and 36% of its cap (Rs 35-45 Cr in India), in the same order
+	# as their real money left, so the richest real side is still a little richer.
+	for lg in s.leagues:
+		if lg.get("auction_done", false):
+			continue
+		var cl = lg.clubs.map(func(cid): return s.clubs[cid])
+		cl.sort_custom(func(x, y): return x.purse < y.purse)
+		var n = cl.size()
+		for i in n:
+			var f = 0.28 + (0.08 * float(i) / float(max(1, n - 1)))
+			cl[i].purse = int(lg.purse * f / 10000.0) * 10000
 
 
 func _real_retentions(year: int):
@@ -1483,6 +1505,14 @@ func _daily():
 			c.upgrade = null
 			if c.id == s.user.club:
 				msg("%s upgraded" % FAC_NAME[up.key], "Work is finished: the %s is now level %d. %s" % [FAC_NAME[up.key].to_lower(), c.fac[up.key], fac_effect(up.key, c.fac[up.key])], "club", null, true)
+	# the week before your auction (Sudhi 2026-12-22): a heads-up a week out and the day before
+	var ulg = ul()
+	if not s.has("catchup") and not ulg.auction_done and not s.user.sacked:
+		var togo = SN.auction_day(ulg) - s.day
+		if togo == 7:
+			_auction_week_mail(ulg)
+		elif togo == 1:
+			msg("The auction is tomorrow", "The %s auction starts tomorrow. You have %s in the purse and %d places to fill. Check your shortlist in the Auction Pool: from a player's page, \"Bid for this player\" takes you straight to his lot." % [ulg.name, money(uc().purse), max(0, SQUAD_MAX - uc().players.size())], "owner", "pool", true)
 	# auctions
 	for lg in s.leagues:
 		if not lg.auction_done and s.day >= SN.auction_day(lg):
@@ -1882,6 +1912,7 @@ func _new_year():
 		s.players[p.id] = p
 		s.next_pid += 1
 		s.pool.append(p.id)
+	W.unique_names(s, rng)
 	SN.make_fixtures(s.year)
 	make_intl(s.year)
 	if u.sacked and s.user.get("club", -1) >= 0:
@@ -2187,6 +2218,7 @@ func load_game(i = null) -> bool:
 		load_err = "old"
 		return false
 	s = d
+	W.unique_names(s, rng)	# older careers could hold two players with one name
 	set_date()
 	build_index()
 	active = true
