@@ -82,19 +82,14 @@ func _card(h: HBoxContainer, p: Dictionary):
 		var on = G.is_short(p.id)
 		var a = s.auction
 		var live = a != null and a.lg == G.uc().lg and AU.lot_ahead(p.id)
-		var sb = UI.btn(("On shortlist" if on else "Shortlist") if live else ("On your shortlist" if on else "Add to shortlist"), func():
+		var sb = UI.btn("On your shortlist" if on else "Add to shortlist", func():
 			G.toggle_short(p.id)
 			refresh(), "secondary" if on or live else "gold", "star-f" if on else "star", 50)
 		if live:
 			# Sudhi 2026-12-22: pick a player in the pool, then go straight to his lot in the live auction
-			var br = UI.hb(10)
-			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			br.add_child(sb)
-			var bb = UI.btn("Bid for this player", func(): UI.main.root("auction", {"jump": p.id}), "gold", "hammer", 50)
-			bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bb.size_flags_stretch_ratio = 1.6
-			br.add_child(bb)
-			v.add_child(br)
+			# stacked, so the two buttons never make this column wider than the stats beside it
+			v.add_child(UI.btn("Bid for this player", func(): UI.main.root("auction", {"jump": p.id}), "gold", "hammer", 50))
+			v.add_child(sb)
 		else:
 			v.add_child(sb)
 	if not p.traits.is_empty():
